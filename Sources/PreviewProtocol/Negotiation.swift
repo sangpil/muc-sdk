@@ -17,8 +17,8 @@ import ProjectFormat
 /// 프로토콜 판 — **한 자리**. 메시지 꼴(선택 칸 포함 · 층 보고에 실리는 콜아웃 값의 꼴 포함)이 바뀌면 올리고 꼴 지문 한 줄을 더한다.
 /// 엔진은 이 판의 호스트만 받는다 — 호스트는 같은 SDK 판으로 함께 옮긴다.
 public enum PreviewProtocolVersion {
-    /// 판 10 — hello 의 IA 낱말(`IAInfo`)에 옛 낱말 별칭 칸이 없다.
-    public static let current = 10
+    /// 판 11 — hello 의 IA 낱말(`IAInfo`)에 앱 화면의 상태 목록 칸(`states` · `AppScreenState`)이 있다.
+    public static let current = 11
 }
 
 /// 판이 맞지 않는다 — 사람 말 한 줄(`description` — 엔진의 창이 그대로 보인다 · 호스트가 엔진에 오류로 보낸다).
