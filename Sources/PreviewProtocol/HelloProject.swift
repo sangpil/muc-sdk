@@ -152,7 +152,8 @@ public struct AppScreenState: Codable, Equatable, Sendable {
         for s in states {
             if s.screen.isEmpty { out.append("화면이 빈 상태 — id \(s.id)"); continue }
             if s.id.isEmpty { out.append("\(s.screen) — id 가 빈 상태") ; continue }
-            if s.screen.contains("#") || s.id.contains("#") { out.append("\(s.key) — 화면 · id 에 # 을 쓰지 않는다") }
+            // `#` 은 바이트로 잰다(결합 글자가 붙어 글자 군집 하나가 된 `#` 도 — 합친 열쇠를 가르는 것은 바이트다)
+            if s.screen.utf8.contains(UInt8(ascii: "#")) || s.id.utf8.contains(UInt8(ascii: "#")) { out.append("\(s.key) — 화면 · id 에 # 을 쓰지 않는다") }
             if !seen.insert(Pair(screen: s.screen, id: s.id)).inserted { out.append("\(s.key) — 한 화면 안에서 겹친 id") }
             if let src = s.source {
                 if !isInside(src) { out.append("\(s.key) — source 는 프로젝트 뿌리 기준 상대 경로다(\(src))") }

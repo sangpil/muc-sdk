@@ -177,5 +177,8 @@ import Testing
         // 다른 화면의 `#` 든 이름이 합친 열쇠로 겹치지 않는다 — 겹침은 (화면, id) 쌍으로 · `#` 은 제 까닭으로만
         let hash = AppScreenState.problems([AppScreenState(screen: "a#b", id: "c", label: ""), AppScreenState(screen: "a", id: "b#c", label: "")])
         #expect(!hash.contains { $0.contains("겹친 id") } && hash.filter { $0.contains("# 을") }.count == 2, "\(hash)")
+        // 결합 글자가 붙어 글자 군집 하나가 된 `#` 도 잰다 — 합친 열쇠가 같은 두 상태
+        let fused = AppScreenState.problems([AppScreenState(screen: "a", id: "\u{0301}#\u{0301}", label: ""), AppScreenState(screen: "a#\u{0301}", id: "\u{0301}", label: "")])
+        #expect(fused.filter { $0.contains("# 을") }.count == 2, "\(fused)")
     }
 }
