@@ -116,7 +116,7 @@ import Testing
     @Test func projectDataCellsAreOptionalAndKeepUnknownCells() throws {
         let ia = try JSONDecoder().decode(IAInfo.self, from: Data(#"{"appScreens":["home"],"tabs":3}"#.utf8))
         #expect(ia.appScreens == ["home"] && ia.entryWords.isEmpty && ia.extra == ["tabs": 3])
-        #expect(try JSONValue.from(ia) == ["appScreens": ["home"], "entryWords": [], "entryHands": [:], "planned": [], "tabs": 3])
+        #expect(try JSONValue.from(ia) == ["appScreens": ["home"], "entryWords": [], "entryHands": [:], "planned": [], "states": [], "tabs": 3])
         let mac = try JSONDecoder().decode(DeviceFrameInfo.self, from: Data(#"{"id":"desk","platform":"mac","size":{"w":1280,"h":800},"titleBar":28}"#.utf8))
         #expect(mac.formFactor == .mac && mac.safeTop == 0 && mac.corner == 0 && mac.extra == ["titleBar": 28], "안전영역 없는 틀(맥 창)도 선다")
         #expect(try JSONDecoder().decode(DeviceFrameInfo.self, from: JSONEncoder().encode(mac)) == mac)
@@ -136,5 +136,38 @@ import Testing
         #expect(o["anchor"] == nil, "없으면 싣지 않는다")
         o["anchor"] = nil
         #expect(try CalloutValues(data: .object(o)).anchor == nil)
+    }
+
+    /// 상태 목록(선택 칸) — 왕복 · 화면마다 차례(첫째가 대표) · 빠진 칸은 기본(대표 · 화면 전체) · 모르는 낱말 · 칸 보존 · 문제 재기.
+    @Test func appScreenStatesRoundTripAndReadInOrder() throws {
+        let list = [AppScreenState(screen: "home", id: "main", label: "대표", source: "Sources/Home.swift"),
+                    AppScreenState(screen: "home", id: "empty", label: "빈", kind: .empty, data: "none", source: "Sources/Home.swift"),
+                    AppScreenState(screen: "add", id: "main", label: "대표", present: .sheet)]
+        let ia = IAInfo(appScreens: ["home", "add"], entryWords: [], entryHands: [:], planned: [], states: list)
+        let back = try JSONDecoder().decode(IAInfo.self, from: JSONEncoder().encode(ia))
+        #expect(back == ia)
+        #expect(back.states(of: "home").map(\.id) == ["main", "empty"] && back.states(of: "gone").isEmpty)
+        #expect(list[1].key == "home#empty")
+        // 칸이 빠진 상태 — 대표 · 화면 전체 · 데이터 · 소스 없음 · 모르는 낱말과 칸은 그대로
+        let thin = try JSONDecoder().decode(AppScreenState.self, from: Data(#"{"screen":"a","id":"x","present":"popover","note":1}"#.utf8))
+        #expect(thin.kind == .main && thin.present.rawValue == "popover" && thin.data == nil && thin.source == nil && thin.extra == ["note": 1])
+        #expect(try JSONDecoder().decode(AppScreenState.self, from: JSONEncoder().encode(thin)) == thin)
+        // 칸이 없는 IA 낱말 — 빈 목록
+        #expect(try JSONDecoder().decode(IAInfo.self, from: Data("{}".utf8)).states.isEmpty)
+    }
+
+    @Test func appScreenStateProblemsNameEachMistake() {
+        #expect(AppScreenState.problems([]).isEmpty)
+        let ok = [AppScreenState(screen: "a", id: "main", label: "", source: "S/A.swift"), AppScreenState(screen: "a", id: "empty", label: "", source: "S/A.swift")]
+        #expect(AppScreenState.problems(ok).isEmpty)
+        let bad = [AppScreenState(screen: "", id: "x", label: ""), AppScreenState(screen: "a", id: "", label: ""),
+                   AppScreenState(screen: "a", id: "m", label: ""), AppScreenState(screen: "a", id: "m", label: ""),
+                   AppScreenState(screen: "b", id: "x#y", label: ""),
+                   AppScreenState(screen: "c", id: "m", label: "", source: "/abs.swift"),
+                   AppScreenState(screen: "d", id: "m", label: "", source: "D.swift"), AppScreenState(screen: "d", id: "n", label: "", source: "E.swift"),
+                   AppScreenState(screen: "e", id: "m", label: "", source: "x/../../y.swift")]
+        let p = AppScreenState.problems(bad)
+        #expect(p.count == 7, "\(p)")
+        #expect(p.contains { $0.contains("겹친 id") } && p.contains { $0.contains("# 을") } && p.contains { $0.contains("다른 source") })
     }
 }

@@ -34,7 +34,7 @@ import Testing
     static let style = DrawnStyle(id: "a", background: "#ffffff", radius: 1)
     static let shared = SharedMemoryInfo(kind: .posix, name: "/m", slotBytes: 1, slots: 3)
     static let ia = IAInfo(appScreens: ["s"], entryWords: [.init(control: "plus", label: "＋")], entryHands: ["s": ["plus"]],
-                           planned: ["p"])
+                           planned: ["p"], states: [AppScreenState(screen: "s", id: "main", label: "대표", kind: .main, data: "d", present: .sheet, source: "a.swift")])
     static let frame = DeviceFrameInfo(id: "phone", platform: "iphone", name: "Phone", symbol: "iphone", size: Size(w: 1, h: 2), corner: 1,
                                        safeTop: 1, safeBottom: 1, scene: .init(name: "Phone", bands: Insets(top: 1)))
     static let built = BuiltTokens(scales: ["space": [.init(name: "md", pt: 1, doc: "d", apple: "a")]], layout: [.init(name: "gap-wide", pt: 1, doc: "d", apple: "a")],

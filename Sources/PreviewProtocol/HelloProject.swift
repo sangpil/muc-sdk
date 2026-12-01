@@ -8,7 +8,7 @@ import ProjectFormat
 // 보존) — 프로젝트가 다듬을 때마다 바뀌는 칸을 필수 칸으로 얼리지 않는다. 자료 안의 꼴은 제 판을 싣는다(콜아웃 값의 칸 `v` — 판 칸만은 필수 ·
 // IA 문서 `IADoc.version`).
 //
-//   hello.ia            IA 낱말 — 앱이 실제로 여는 화면 · 진입 손의 낱말과 이름 · 탭마다 손 · 앱에 뷰가 아직 없는 화면
+//   hello.ia            IA 낱말 — 앱이 실제로 여는 화면 · 진입 손의 낱말과 이름 · 탭마다 손 · 앱에 뷰가 아직 없는 화면 · 화면마다 상태 목록
 //   hello.frames        기기 틀 — 틀의 낱말 · 폼팩터 · 크기 · 코너 · 안전영역 · 편집기 기기 틀의 씬 띠
 //   hello.tokensBuilt   빌드된 표 요약 — 호스트(와 같은 소스로 빌드되는 앱)가 굳혀 든 토큰 값. 엔진이 읽은 정본과 다르면 「재빌드 필요」(`BuiltTokens.differs`)
 //   screens[].fixtureColorUsage   픽스처가 데이터로 고른 색 역할의 수(`ScreenInfo`)
@@ -33,6 +33,8 @@ public struct IAInfo: Codable, Equatable, Sendable {
     public var entryHands: [String: [String]] = [:]
     /// 앱에 뷰가 아직 없는 화면(IA id · 이름 차례).
     public var planned: [String] = []
+    /// 앱이 여는 화면의 상태 목록(`AppScreenState` — 화면마다 앱이 적은 차례 · 화면의 첫 상태가 그 화면의 대표). 정본은 앱 코드(그 상태를 여는 손과 한 자리).
+    public var states: [AppScreenState] = []
     /// 이 SDK 가 모르는 칸.
     public var extra: [String: JSONValue] = [:]
 
@@ -41,11 +43,19 @@ public struct IAInfo: Codable, Equatable, Sendable {
     public init(appScreens: [String], entryWords: [EntryWord], entryHands: [String: [String]], planned: [String]) {
         self.appScreens = appScreens; self.entryWords = entryWords; self.entryHands = entryHands; self.planned = planned
     }
+    /// 상태 목록까지 — `states` 는 기본값 없이 받는다(위의 손과 겹치지 않게 · 5.x 의 공개 손은 그대로 둔다).
+    public init(appScreens: [String], entryWords: [EntryWord], entryHands: [String: [String]], planned: [String], states: [AppScreenState]) {
+        self.init(appScreens: appScreens, entryWords: entryWords, entryHands: entryHands, planned: planned)
+        self.states = states
+    }
 
     /// 진입 손의 낱말(차례 그대로).
     public var controls: [String] { entryWords.map(\.control) }
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case appScreens, entryWords, entryHands, planned }
+    /// 한 화면의 상태들 — 목록의 차례 그대로(첫째가 대표) · 없으면 빈 목록.
+    public func states(of screen: String) -> [AppScreenState] { states.filter { $0.screen == screen } }
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case appScreens, entryWords, entryHands, planned, states }
     static let known = Set(CodingKeys.allCases.map(\.rawValue))
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -53,12 +63,124 @@ public struct IAInfo: Codable, Equatable, Sendable {
         entryWords = try c.decodeIfPresent([EntryWord].self, forKey: .entryWords) ?? []
         entryHands = try c.decodeIfPresent([String: [String]].self, forKey: .entryHands) ?? [:]
         planned = try c.decodeIfPresent([String].self, forKey: .planned) ?? []
+        states = try c.decodeIfPresent([AppScreenState].self, forKey: .states) ?? []
         extra = try ExtraKeys.decode(from: decoder, known: Self.known)
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(appScreens, forKey: .appScreens); try c.encode(entryWords, forKey: .entryWords); try c.encode(entryHands, forKey: .entryHands)
         try c.encode(planned, forKey: .planned)
+        try c.encode(states, forKey: .states)
+        try ExtraKeys.encode(extra, to: encoder, known: Self.known)
+    }
+}
+
+// MARK: hello.ia.states
+
+/// 앱 화면의 상태 하나 — 앱이 그 화면을 그 꼴로 여는 손이 있는 것. 정본은 앱 코드다(여는 손과 목록이 한 자리 — 적힌 것과 열리는 것이 갈리지 않게).
+/// 엔진은 이 값으로 상태를 청하고(앱의 실행 인자 · 링크) 그 상태의 그림을 찍어 보인다 · 뜻(데이터 벌 · 띄우는 꼴 · 소스 자리)은 프로젝트가 정한다.
+/// 칸은 모두 선택(빠지면 빈 글 · 기본 · nil — 모르는 칸은 `extra` 로 보존).
+public struct AppScreenState: Codable, Equatable, Sendable {
+    /// 상태의 종류 — 열린 꼴: 아는 낱말 다섯(`known`) · 프로젝트가 더한 낱말도 글자 그대로 든다(엔진은 모르는 낱말을 글자 그대로 보인다).
+    public struct Kind: RawRepresentable, Codable, Hashable, Sendable {
+        public let rawValue: String
+        public init(rawValue: String) { self.rawValue = rawValue }
+        /// 대표 — 그 화면을 보통 꼴로 연 것
+        public static let main = Kind(rawValue: "main")
+        /// 빈 — 보일 것이 없을 때
+        public static let empty = Kind(rawValue: "empty")
+        /// 많음 — 보일 것이 넘칠 때
+        public static let many = Kind(rawValue: "many")
+        /// 오류 — 실패를 알릴 때
+        public static let error = Kind(rawValue: "error")
+        /// 모드 — 부모 화면이 다른 꼴로 바뀐 것
+        public static let mode = Kind(rawValue: "mode")
+        /// 이 SDK 가 아는 낱말 — 차례 그대로.
+        public static let known: [Kind] = [.main, .empty, .many, .error, .mode]
+        public init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+        public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    }
+    /// 띄우는 꼴 — 열린 꼴: 아는 낱말 넷(`known`). 앱이 적는다(모드 · 얹힘은 앱만 안다).
+    public struct Present: RawRepresentable, Codable, Hashable, Sendable {
+        public let rawValue: String
+        public init(rawValue: String) { self.rawValue = rawValue }
+        /// 화면 전체(기본)
+        public static let screen = Present(rawValue: "screen")
+        /// 시트 — 부모 화면 위에 뜬 그대로
+        public static let sheet = Present(rawValue: "sheet")
+        /// 부모 화면의 모드
+        public static let mode = Present(rawValue: "mode")
+        /// 얹힘 — 부모 화면 위의 띠 · 카드 · 막대
+        public static let band = Present(rawValue: "band")
+        /// 이 SDK 가 아는 낱말 — 차례 그대로.
+        public static let known: [Present] = [.screen, .sheet, .mode, .band]
+        public init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+        public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    }
+
+    /// 화면 — IA 문서 마디 id.
+    public var screen: String = ""
+    /// 상태 id — 그 화면 안에서 하나뿐인 짧은 낱말.
+    public var id: String = ""
+    /// 사람이 읽는 이름.
+    public var label: String = ""
+    public var kind: Kind = .main
+    /// 예시 데이터 벌의 이름 — nil = 프로젝트의 기본 예시.
+    public var data: String?
+    public var present: Present = .screen
+    /// 그 화면 뷰가 사는 소스 파일(프로젝트 뿌리 기준 상대 경로) — nil = 적지 않음. 한 화면의 상태는 같은 파일을 적는다.
+    public var source: String?
+    /// 이 SDK 가 모르는 칸.
+    public var extra: [String: JSONValue] = [:]
+
+    /// 빈 값 — 칸은 하나씩 채운다.
+    public init() {}
+    public init(screen: String, id: String, label: String, kind: Kind = .main, data: String? = nil, present: Present = .screen, source: String? = nil) {
+        self.screen = screen; self.id = id; self.label = label; self.kind = kind; self.data = data; self.present = present; self.source = source
+    }
+
+    /// 상태를 부르는 한 낱말 — `<화면>#<상태 id>`(앱의 상태 여는 문이 받는 값과 같은 글자).
+    public var key: String { screen + "#" + id }
+
+    /// 상태 목록 하나를 잰다 — 빈 화면 · 빈 id · 한 화면 안에서 겹친 id · `#` 이 든 화면 · id · 한 화면의 상태들이 다른 `source` ·
+    /// 소스가 프로젝트 뿌리 밖(절대 경로 · `~` · `..` 토막)이면 까닭 한 줄씩(목록 차례). 빈 목록이면 문제 없음.
+    public static func problems(_ states: [AppScreenState]) -> [String] {
+        var out: [String] = []
+        var seen: Set<String> = []
+        var sources: [String: String] = [:]
+        for s in states {
+            if s.screen.isEmpty { out.append("화면이 빈 상태 — id \(s.id)"); continue }
+            if s.id.isEmpty { out.append("\(s.screen) — id 가 빈 상태") ; continue }
+            if s.screen.contains("#") || s.id.contains("#") { out.append("\(s.key) — 화면 · id 에 # 을 쓰지 않는다") }
+            if !seen.insert(s.key).inserted { out.append("\(s.key) — 한 화면 안에서 겹친 id") }
+            if let src = s.source {
+                if src.isEmpty || src.hasPrefix("/") || src.hasPrefix("~") || src.split(separator: "/").contains("..") {
+                    out.append("\(s.key) — source 는 프로젝트 뿌리 기준 상대 경로다(\(src))")
+                }
+                if let first = sources[s.screen], first != src { out.append("\(s.key) — 한 화면의 상태가 다른 source 를 적었다(\(first) ⟂ \(src))") }
+                else { sources[s.screen] = src }
+            }
+        }
+        return out
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable { case screen, id, label, kind, data, present, source }
+    static let known = Set(CodingKeys.allCases.map(\.rawValue))
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        screen = try c.decodeIfPresent(String.self, forKey: .screen) ?? ""
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        kind = try c.decodeIfPresent(Kind.self, forKey: .kind) ?? .main
+        data = try c.decodeIfPresent(String.self, forKey: .data)
+        present = try c.decodeIfPresent(Present.self, forKey: .present) ?? .screen
+        source = try c.decodeIfPresent(String.self, forKey: .source)
+        extra = try ExtraKeys.decode(from: decoder, known: Self.known)
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(screen, forKey: .screen); try c.encode(id, forKey: .id); try c.encode(label, forKey: .label); try c.encode(kind, forKey: .kind)
+        try c.encodeIfPresent(data, forKey: .data); try c.encode(present, forKey: .present); try c.encodeIfPresent(source, forKey: .source)
         try ExtraKeys.encode(extra, to: encoder, known: Self.known)
     }
 }
