@@ -143,25 +143,32 @@ public struct AppScreenState: Codable, Equatable, Sendable {
     public var key: String { screen + "#" + id }
 
     /// 상태 목록 하나를 잰다 — 빈 화면 · 빈 id · 한 화면 안에서 겹친 id · `#` 이 든 화면 · id · 한 화면의 상태들이 다른 `source` ·
-    /// 소스가 프로젝트 뿌리 밖(절대 경로 · `~` · `..` 토막)이면 까닭 한 줄씩(목록 차례). 빈 목록이면 문제 없음.
+    /// 소스가 프로젝트 뿌리 밖(절대 경로 · `~` · `..` 토막 · NUL — 파일 시스템이 보는 바이트로 잰다)이면 까닭 한 줄씩(목록 차례). 빈 목록이면 문제 없음.
     public static func problems(_ states: [AppScreenState]) -> [String] {
+        struct Pair: Hashable { let screen: String, id: String }
         var out: [String] = []
-        var seen: Set<String> = []
+        var seen: Set<Pair> = []
         var sources: [String: String] = [:]
         for s in states {
             if s.screen.isEmpty { out.append("화면이 빈 상태 — id \(s.id)"); continue }
             if s.id.isEmpty { out.append("\(s.screen) — id 가 빈 상태") ; continue }
             if s.screen.contains("#") || s.id.contains("#") { out.append("\(s.key) — 화면 · id 에 # 을 쓰지 않는다") }
-            if !seen.insert(s.key).inserted { out.append("\(s.key) — 한 화면 안에서 겹친 id") }
+            if !seen.insert(Pair(screen: s.screen, id: s.id)).inserted { out.append("\(s.key) — 한 화면 안에서 겹친 id") }
             if let src = s.source {
-                if src.isEmpty || src.hasPrefix("/") || src.hasPrefix("~") || src.split(separator: "/").contains("..") {
-                    out.append("\(s.key) — source 는 프로젝트 뿌리 기준 상대 경로다(\(src))")
-                }
+                if !isInside(src) { out.append("\(s.key) — source 는 프로젝트 뿌리 기준 상대 경로다(\(src))") }
                 if let first = sources[s.screen], first != src { out.append("\(s.key) — 한 화면의 상태가 다른 source 를 적었다(\(first) ⟂ \(src))") }
                 else { sources[s.screen] = src }
             }
         }
         return out
+    }
+
+    /// 프로젝트 뿌리 안의 상대 경로인가 — UTF-8 바이트로(글자 군집이 아니라 파일 시스템이 보는 꼴): 비지 않고 · `/` · `~` 로 시작하지 않고 ·
+    /// NUL 이 없고 · `/` 로 가른 토막에 `..` 가 없다.
+    static func isInside(_ path: String) -> Bool {
+        let bytes = Array(path.utf8)
+        guard let first = bytes.first, first != UInt8(ascii: "/"), first != UInt8(ascii: "~"), !bytes.contains(0) else { return false }
+        return !bytes.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).contains { $0.elementsEqual("..".utf8) }
     }
 
     enum CodingKeys: String, CodingKey, CaseIterable { case screen, id, label, kind, data, present, source }

@@ -169,5 +169,13 @@ import Testing
         let p = AppScreenState.problems(bad)
         #expect(p.count == 7, "\(p)")
         #expect(p.contains { $0.contains("겹친 id") } && p.contains { $0.contains("# 을") } && p.contains { $0.contains("다른 source") })
+        // 바이트로 잰다 — 결합 글자가 붙은 머리 `/` · 결합 글자 뒤 `..` 토막 · NUL
+        for src in ["/\u{0301}abs.swift", "x/../\u{0301}y.swift", "a/..\0/b.swift", "a/\0b.swift"] {
+            #expect(AppScreenState.problems([AppScreenState(screen: "s", id: "m", label: "", source: src)]).count == 1, "\(src.debugDescription)")
+        }
+        #expect(AppScreenState.problems([AppScreenState(screen: "s", id: "m", label: "", source: "a/.../b.swift")]).isEmpty, "`...` 는 토막 이름")
+        // 다른 화면의 `#` 든 이름이 합친 열쇠로 겹치지 않는다 — 겹침은 (화면, id) 쌍으로 · `#` 은 제 까닭으로만
+        let hash = AppScreenState.problems([AppScreenState(screen: "a#b", id: "c", label: ""), AppScreenState(screen: "a", id: "b#c", label: "")])
+        #expect(!hash.contains { $0.contains("겹친 id") } && hash.filter { $0.contains("# 을") }.count == 2, "\(hash)")
     }
 }
