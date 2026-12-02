@@ -456,9 +456,11 @@ final class Inbox: @unchecked Sendable {
         _ = server.mailbox.push(.render(RenderRequest(seq: 1, screen: "sheet", state: "n", size: Size(w: 4, h: 6), scale: 1, layersOnly: true,
                                                       safeArea: inset)), recv: 0)
         _ = server.mailbox.push(.render(RenderRequest(seq: 2, screen: "sheet", state: "n", size: Size(w: 4, h: 6), scale: 1)), recv: 0)
+        _ = server.mailbox.push(.render(RenderRequest(seq: 3, screen: "sheet", state: "n", size: Size(w: 4, h: 6), scale: 1, page: true, safeArea: inset)), recv: 0)
         await server.drain()
         let s = try #require(made.session)
-        #expect(s.safeAreas == [inset, nil], "실은 장은 그 값 · 싣지 않은 장은 nil")
+        #expect(s.safeAreas == [inset, nil, nil], "실은 장은 그 값 · 싣지 않은 장은 nil · 쪽은 안전 영역 0 이 이겨 넘기지 않는다")
+        #expect(s.viewed.last == true, "쪽 표지는 그대로")
         #expect(RenderContext(size: CGSize(width: 1, height: 1)).safeArea == nil)
         #expect(RenderContext(size: CGSize(width: 1, height: 1), page: true).safeArea == nil)
         #expect(RenderContext(size: CGSize(width: 1, height: 1), safeArea: inset).safeArea == inset)

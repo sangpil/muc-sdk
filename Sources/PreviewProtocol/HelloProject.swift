@@ -431,11 +431,12 @@ public struct CompositionField: Codable, Equatable, Sendable {
     }
 
     /// 층이 낸 요소 id 하나가 이 칸의 조각인가 — 표식 앞머리와 같거나 그 뒤가 `.` 로 이어진다(`bar.top` 은 `bar.top` · `bar.top.title` 이지 `bar.topline` 이 아니다).
-    /// 바이트로 잰다(결합 글자가 붙은 경계도 글자 군집이 아니라 id 의 바이트로 가른다).
+    /// 글자로 잰다 — 칸의 같음(`==` — 정준 동치)과 같은 셈이라 정규화 꼴만 다른 표식(`é` ⟂ `e` + 결합 부호)은 같은 조각을 갖는다 · 결합 부호가 붙은 글자는 경계가 아니다.
+    /// 표식이 없거나 빈 칸은 아무 조각도 갖지 않는다.
     public func owns(element id: String) -> Bool {
-        guard let snap, !snap.isEmpty, id.utf8.starts(with: snap.utf8) else { return false }
-        let rest = id.utf8.dropFirst(snap.utf8.count)
-        return rest.isEmpty || rest.first == UInt8(ascii: ".")
+        guard let snap, !snap.isEmpty, id.hasPrefix(snap) else { return false }
+        let rest = id.dropFirst(snap.count)
+        return rest.isEmpty || rest.first == "."
     }
 }
 

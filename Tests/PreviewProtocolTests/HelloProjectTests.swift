@@ -111,9 +111,13 @@ import Testing
         #expect(!f.owns(element: "bar.tabs") && !f.owns(element: "bar.ta") && !f.owns(element: "x.bar.tab"))
         #expect(!CompositionField(key: "a", kind: .bool, label: "a").owns(element: "bar.tab"))
         #expect(!CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "").owns(element: "bar.tab"))
-        // 바이트 경계 — 결합 글자가 붙은 id 도 표식의 바이트 뒤 `.` 로만 가른다
+        // 글자 경계 — 결합 부호가 붙은 글자는 경계가 아니다 · 정규화 꼴만 다른 표식은 같은 조각을 갖는다(칸의 `==` 와 같은 셈)
         let accent = CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "e")
-        #expect(!accent.owns(element: "e\u{301}") && accent.owns(element: "e.\u{301}"))
+        #expect(!accent.owns(element: "e\u{301}") && !accent.owns(element: "e\u{301}.title") && accent.owns(element: "e.x") && !accent.owns(element: "e.\u{301}"), "경계의 점에 결합 부호가 붙으면 경계가 아니다")
+        let composed = CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "\u{E9}")
+        let decomposed = CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "e\u{301}")
+        #expect(composed == decomposed)
+        for id in ["\u{E9}.title", "e\u{301}.title"] { #expect(composed.owns(element: id) && decomposed.owns(element: id), "\(id)") }
     }
 
     /// render 의 안전 영역 — 왕복 · 싣지 않으면 nil 이고 줄에 쓰지 않는다(호스트의 기기 틀 값).

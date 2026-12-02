@@ -162,6 +162,7 @@ public struct RenderRequest: Codable, Equatable, Sendable {
     public var page: Bool?
     /// 이 장의 안전 영역(pt — 위 · 왼쪽 · 아래 · 오른쪽) — 엔진이 다른 손이 그린 장(앱이 찍은 크롬 없는 장) 위에 층을 얹을 때 그 장의 기기 값을 싣는다.
     /// 호스트는 `RenderContext.safeArea` 로 옮기고 층 · 화면은 기기 틀의 안전 영역 대신 이 값으로 선다. nil = 호스트의 기기 틀 값(지금처럼).
+    /// **쪽 표지(`page`)가 이긴다** — 쪽은 안전 영역이 0 이라 호스트는 이 값을 넘기지 않는다(`RenderContext.safeArea` = nil).
     public var safeArea: Insets?
     public init(seq: UInt64, screen: String, state: String, style: StyleValues? = nil, theme: String? = nil, size: Size, scale: Double,
                 layers: [LayerState]? = nil, frames: Bool? = nil, scroll: Double? = nil, fixture: JSONValue? = nil, layersOnly: Bool? = nil) {

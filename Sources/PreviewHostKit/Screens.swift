@@ -24,7 +24,7 @@ public struct RenderContext: Sendable {
     /// 기본 false(기기 화면).
     public var page: Bool = false
     /// 이 장의 안전 영역(`RenderRequest.safeArea` — pt · 엔진이 다른 손이 그린 장 위에 층을 얹을 때 그 장의 기기 값) — 있으면 층 · 화면은 기기 틀의 안전 영역
-    /// 대신 이 값으로 선다. nil = 호스트의 기기 틀 값(지금처럼).
+    /// 대신 이 값으로 선다. nil = 호스트의 기기 틀 값(지금처럼). 쪽(`page`)이면 호스트가 넘기지 않는다(쪽의 안전 영역 0 이 이긴다).
     public var safeArea: Insets?
     /// 자기 창에서 요소(snapID)를 눌렀다 — 엔진의 「고르기」로 넘긴다(창 없는 렌더는 엔진이 경계로 직접 가린다)
     public var onElementTap: (@MainActor @Sendable (String) -> Void)?
