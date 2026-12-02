@@ -351,7 +351,7 @@ public struct LayerComposition: Codable, Equatable, Sendable {
     }
 }
 
-/// 구성 칸 하나 — 키 · 종류 · 사람이 읽는 이름 · 고를 값(`choice`) · 기본값 · 도움말 · 보이는 조건 · 기준 칸.
+/// 구성 칸 하나 — 키 · 종류 · 사람이 읽는 이름 · 고를 값(`choice`) · 기본값 · 도움말 · 보이는 조건 · 기준 칸 · 앱이 읽나 · 그 칸이 정하는 조각의 표식.
 public struct CompositionField: Codable, Equatable, Sendable {
     /// 칸 종류 — JSON 꼴과 편집기의 컨트롤을 함께 정한다. 열린 꼴: 아는 종류 여덟(`known`) · 프로젝트가 서술로 더한 종류도 글자 그대로 든다
     /// (엔진의 일반 편집기는 모르는 종류를 글 칸으로 세운다 · 꼴은 재지 않는다).
@@ -411,11 +411,32 @@ public struct CompositionField: Codable, Equatable, Sendable {
     public var when: String?
     /// `labels` · `subset` 의 기준 칸(같은 객체의 `symbols` 칸 이름).
     public var of: String?
+    /// 앱이 이 칸을 읽나 — 참 = 앱이 이 칸의 값으로 그린다 · 거짓 = 앱은 제 코드로 정한다(이 칸은 미리보기에만 선다) · nil = 밝히지 않음(모름).
+    /// 엔진은 거짓인 칸에 「미리보기만」 표지를 단다 — 값의 꼴 · 저장은 그대로다.
+    public var appReads: Bool?
+    /// 이 칸이 정하는 크롬 조각의 표식 앞머리(층이 낸 요소 id 가 이 글자로 시작하면 그 칸의 조각) — 미리보기에서 그 조각을 누르면 엔진이 이 칸을 고른다.
+    /// nil = 짝 없음.
+    public var snap: String?
 
     public init(key: String, kind: Kind, label: String, choices: [Choice]? = nil, defaultValue: JSONValue? = nil, help: String? = nil,
                 when: String? = nil, of: String? = nil) {
         self.key = key; self.kind = kind; self.label = label; self.choices = choices; self.defaultValue = defaultValue
         self.help = help; self.when = when; self.of = of
+    }
+    /// 앱이 읽나 · 조각의 표식까지 — `appReads` 는 기본값 없이 받는다(위의 손과 겹치지 않게 · 6.x 의 공개 손은 그대로 둔다).
+    public init(key: String, kind: Kind, label: String, choices: [Choice]? = nil, defaultValue: JSONValue? = nil, help: String? = nil,
+                when: String? = nil, of: String? = nil, appReads: Bool?, snap: String? = nil) {
+        self.init(key: key, kind: kind, label: label, choices: choices, defaultValue: defaultValue, help: help, when: when, of: of)
+        self.appReads = appReads; self.snap = snap
+    }
+
+    /// 층이 낸 요소 id 하나가 이 칸의 조각인가 — 표식 앞머리와 같거나 그 뒤가 `.` 로 이어진다(`bar.top` 은 `bar.top` · `bar.top.title` 이지 `bar.topline` 이 아니다).
+    /// 글자로 잰다 — 칸의 같음(`==` — 정준 동치)과 같은 셈이라 정규화 꼴만 다른 표식(`é` ⟂ `e` + 결합 부호)은 같은 조각을 갖는다 · 결합 부호가 붙은 글자는 경계가 아니다.
+    /// 표식이 없거나 빈 칸은 아무 조각도 갖지 않는다.
+    public func owns(element id: String) -> Bool {
+        guard let snap, !snap.isEmpty, id.hasPrefix(snap) else { return false }
+        let rest = id.dropFirst(snap.count)
+        return rest.isEmpty || rest.first == "."
     }
 }
 

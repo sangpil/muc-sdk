@@ -393,11 +393,13 @@ final class Inbox: @unchecked Sendable {
         var viewed: [Bool] = []
         var prepared: [Bool] = []
         var fixtures: [JSONValue?] = []
+        var safeAreas: [Insets?] = []
         func load(style: StyleValues?, layers: [LayerState], fixture: JSONValue?) throws { fixtures.append(fixture) }
         func apply(_ edit: Edit) throws {}
         func prepare(_ context: RenderContext) async { prepared.append(context.page) }
         func view(_ context: RenderContext) -> AnyView {
             viewed.append(context.page)
+            safeAreas.append(context.safeArea)
             return AnyView(Color.red.frame(width: context.size.width, height: context.size.height))
         }
         func snapFrames() -> [SnapFrame] { [] }
@@ -438,5 +440,29 @@ final class Inbox: @unchecked Sendable {
         // 틀의 기본값 — 옛 손으로 세운 틀은 기기 화면
         #expect(RenderContext(size: CGSize(width: 1, height: 1)).page == false)
         #expect(RenderContext(size: CGSize(width: 1, height: 1), page: true).page == true)
+    }
+
+    /// 안전 영역 — `render.safeArea` 가 그리는 틀(`RenderContext.safeArea`)로 간다 · 싣지 않은 render 는 nil(호스트의 기기 틀 값) · 옛 손으로 세운 틀도 nil.
+    @MainActor @Test func theSafeAreaReachesTheContext() async throws {
+        let (a, b) = try UnixSocket.pair()
+        let made = Made()
+        let server = HostServer(screens: [Screen(made: made)], onTokensChanged: {})
+        server.conn = Connection(fd: a)
+        let engine = Connection(fd: b)
+        let got = Inbox()
+        engine.start(name: "test.engine", onInbound: { got.put($0.message) }, onClose: { _ in got.close() })
+        defer { engine.close(); server.conn.close() }
+        let inset = Insets(top: 62, left: 0, bottom: 34, right: 0)
+        _ = server.mailbox.push(.render(RenderRequest(seq: 1, screen: "sheet", state: "n", size: Size(w: 4, h: 6), scale: 1, layersOnly: true,
+                                                      safeArea: inset)), recv: 0)
+        _ = server.mailbox.push(.render(RenderRequest(seq: 2, screen: "sheet", state: "n", size: Size(w: 4, h: 6), scale: 1)), recv: 0)
+        _ = server.mailbox.push(.render(RenderRequest(seq: 3, screen: "sheet", state: "n", size: Size(w: 4, h: 6), scale: 1, page: true, safeArea: inset)), recv: 0)
+        await server.drain()
+        let s = try #require(made.session)
+        #expect(s.safeAreas == [inset, nil, nil], "실은 장은 그 값 · 싣지 않은 장은 nil · 쪽은 안전 영역 0 이 이겨 넘기지 않는다")
+        #expect(s.viewed.last == true, "쪽 표지는 그대로")
+        #expect(RenderContext(size: CGSize(width: 1, height: 1)).safeArea == nil)
+        #expect(RenderContext(size: CGSize(width: 1, height: 1), page: true).safeArea == nil)
+        #expect(RenderContext(size: CGSize(width: 1, height: 1), safeArea: inset).safeArea == inset)
     }
 }

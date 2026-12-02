@@ -42,9 +42,9 @@ import Testing
     static let composition = LayerComposition(
         nodeKeys: [.init(key: "chrome", label: "끝")],
         fields: [CompositionField(key: "topLeft", kind: .choice, label: "상단 좌", choices: [.init(value: "a", label: "A", symbol: "a")],
-                                  defaultValue: json, help: "h", when: "bottom", of: "topButtons")],
+                                  defaultValue: json, help: "h", when: "bottom", of: "topButtons", appReads: false, snap: "bar.top")],
         hubItem: [CompositionField(key: "label", kind: .text, label: "이름", choices: [.init(value: "a", label: "A", symbol: "a")],
-                                   defaultValue: json, help: "h", when: "w", of: "o")])
+                                   defaultValue: json, help: "h", when: "w", of: "o", appReads: true, snap: "bar.tab")])
 
     /// 층 보고의 콜아웃 값 — 칸을 빠짐없이 채운 표본.
     static let callout = CalloutValues(panelColor: "#ffffff", textColor: "#000000", lineColor: "#000000", textSize: 1, padding: Size(w: 1, h: 1),
@@ -59,7 +59,7 @@ import Testing
                      formats: [.rgba8sRGB], shared: shared, ia: ia, frames: [frame], tokensBuilt: built)),
         .render(RenderRequest(seq: 1, screen: "s", state: "normal", style: values, theme: "dark", size: Size(w: 1, h: 1), scale: 2,
                               layers: [LayerState(name: "chrome", style: values, data: json)], frames: true, scroll: 1, fixture: json, layersOnly: true,
-                              drawn: true, page: true)),
+                              drawn: true, page: true, safeArea: Insets(top: 1, left: 1, bottom: 1, right: 1))),
         .frame(FrameHeader(seq: 1, applied: 1, w: 1, h: 1, stride: 4, scale: 2, format: .rgba8sRGB,
                            snapFrames: [SnapFrame(id: "a", rect: CGRect(x: 0, y: 0, width: 1, height: 1))], elements: ["a"],
                            layers: [LayerReport(name: "chrome", elements: ["a"], data: json, cover: Insets(top: 1))],

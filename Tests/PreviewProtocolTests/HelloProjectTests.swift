@@ -90,6 +90,46 @@ import Testing
         #expect(wire.flatMap { try? JSONDecoder().decode(CompositionField.self, from: $0) }?.kind == gauge)
     }
 
+    /// 구성 칸의 「앱이 읽나」 · 조각의 표식 — 왕복 · 밝히지 않은 칸은 nil 이고 줄에 쓰지 않는다(옛 서술과 같은 바이트) · 거짓도 값이다(모름과 다르다).
+    @Test func appReadsAndSnapAreOptionalCells() throws {
+        let read = CompositionField(key: "bottom", kind: .bool, label: "아래", appReads: true, snap: "bar.tab")
+        let preview = CompositionField(key: "top", kind: .choice, label: "위", appReads: false)
+        let unknown = CompositionField(key: "tools", kind: .symbols, label: "도구")
+        for f in [read, preview, unknown] { #expect(try JSONDecoder().decode(CompositionField.self, from: JSONEncoder().encode(f)) == f) }
+        #expect(read.appReads == true && preview.appReads == false && unknown.appReads == nil)
+        let line = String(decoding: try JSONEncoder().encode(unknown), as: UTF8.self)
+        #expect(!line.contains("appReads") && !line.contains("snap"), "밝히지 않은 칸은 쓰지 않는다")
+        let old = try JSONDecoder().decode(CompositionField.self, from: Data(#"{"key":"top","kind":"choice","label":"위"}"#.utf8))
+        #expect(old.appReads == nil && old.snap == nil, "옛 서술은 모름")
+        #expect(String(decoding: try JSONEncoder().encode(preview), as: UTF8.self).contains(#""appReads":false"#), "거짓은 쓴다")
+    }
+
+    /// 조각의 표식 — 앞머리와 같거나 `.` 로 이어진 id 만 그 칸의 조각이다(`bar.tab` 은 `bar.tabs` 를 갖지 않는다) · 표식이 없거나 빈 칸은 아무것도 갖지 않는다.
+    @Test func aFieldOwnsTheElementsUnderItsSnap() {
+        let f = CompositionField(key: "bottom", kind: .bool, label: "아래", appReads: nil, snap: "bar.tab")
+        #expect(f.owns(element: "bar.tab") && f.owns(element: "bar.tab.plants"))
+        #expect(!f.owns(element: "bar.tabs") && !f.owns(element: "bar.ta") && !f.owns(element: "x.bar.tab"))
+        #expect(!CompositionField(key: "a", kind: .bool, label: "a").owns(element: "bar.tab"))
+        #expect(!CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "").owns(element: "bar.tab"))
+        // 글자 경계 — 결합 부호가 붙은 글자는 경계가 아니다 · 정규화 꼴만 다른 표식은 같은 조각을 갖는다(칸의 `==` 와 같은 셈)
+        let accent = CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "e")
+        #expect(!accent.owns(element: "e\u{301}") && !accent.owns(element: "e\u{301}.title") && accent.owns(element: "e.x") && !accent.owns(element: "e.\u{301}"), "경계의 점에 결합 부호가 붙으면 경계가 아니다")
+        let composed = CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "\u{E9}")
+        let decomposed = CompositionField(key: "a", kind: .bool, label: "a", appReads: nil, snap: "e\u{301}")
+        #expect(composed == decomposed)
+        for id in ["\u{E9}.title", "e\u{301}.title"] { #expect(composed.owns(element: id) && decomposed.owns(element: id), "\(id)") }
+    }
+
+    /// render 의 안전 영역 — 왕복 · 싣지 않으면 nil 이고 줄에 쓰지 않는다(호스트의 기기 틀 값).
+    @Test func renderCarriesAnOptionalSafeArea() throws {
+        let inset = Insets(top: 62, left: 0, bottom: 34, right: 0)
+        let r = RenderRequest(seq: 1, screen: "s", state: "n", size: Size(w: 402, h: 874), scale: 2, layersOnly: true, safeArea: inset)
+        #expect(try JSONDecoder().decode(Message.self, from: Framing.header(.render(r))) == .render(r))
+        let plain = RenderRequest(seq: 2, screen: "s", state: "n", size: Size(w: 1, h: 1), scale: 1, page: true)
+        #expect(plain.safeArea == nil)
+        #expect(!String(decoding: try Framing.header(.render(plain)), as: UTF8.self).contains("safeArea"))
+    }
+
     /// 태그 꼴의 푼 값 — 층 보고의 자료로 왕복 · 판 칸 `v` 를 싣는다 · 판 칸 말고는 빠진 칸 = 기본값 · 모르는 칸은 보존해 되쓴다 ·
     /// 판 칸이 없거나 다른 자료는 콜아웃 값이 아니다(층 보고를 훑어 콜아웃 값을 찾는 손이 다른 층의 자료를 잡지 않게).
     @Test func calloutValuesRideTheLayerReport() throws {
