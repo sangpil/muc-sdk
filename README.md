@@ -31,7 +31,7 @@ Pin an exact version — the engine and your project must resolve the same one.
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "7.0.0"),
+    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "7.0.1"),
 ],
 targets: [
     .target(name: "MyScreens", dependencies: [
@@ -63,7 +63,7 @@ let package = Package(
         .trait(name: "ToolBuild", description: "Element marks for the engine's tools"),   // off by default · 기본 꺼짐
     ],
     dependencies: [
-        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "7.0.0",
+        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "7.0.1",
                  traits: [.trait(name: "ActiveMarks", condition: .when(traits: ["ToolBuild"]))]),
     ],
     targets: [
@@ -93,6 +93,11 @@ swift build                        # app build — marks are empty modifiers · 
 
 Your app links contract products only. Your preview host (an executable in your own package that the engine builds and launches) links `PreviewHostKit`.
 앱은 계약 제품만 문다 · 미리보기 호스트(프로젝트가 제 패키지에 두는 실행물 — 엔진이 빌드해 띄운다)가 런타임 제품을 문다.
+
+### Privacy manifest · 개인정보 매니페스트
+
+On iOS and tvOS, `DesignTokens` and `PreviewProtocol` bring a resource bundle (`muc-sdk_SDKPrivacyManifest`) with a `PrivacyInfo.xcprivacy` that declares the required-reason APIs this SDK uses — file timestamps (`C617.1`) and system boot time (`35F9.1`); no tracking, no collected data. Your app's own manifest still declares what your own code uses.
+iOS · tvOS 에서 `DesignTokens` · `PreviewProtocol` 은 이 SDK 가 쓰는 필수 사유 API(파일 시각 `C617.1` · 부팅 시각 `35F9.1` — 추적 0 · 수집 0)를 적은 `PrivacyInfo.xcprivacy` 를 든 자원 번들(`muc-sdk_SDKPrivacyManifest`)을 함께 싣는다. 앱 자신의 코드가 쓰는 사유는 앱의 매니페스트가 그대로 적는다.
 
 ### Spoken time words · 말한 때의 낱말
 

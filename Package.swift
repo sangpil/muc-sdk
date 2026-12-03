@@ -20,6 +20,8 @@ import PackageDescription
 //                     `hello` 에 실리고 엔진이 안 파일을 재는 잣대). Foundation · SDK `ProjectFormat`(JSON 값) · `DesignTokens`(스케일 종류).
 //   SpokenTime      : 말한 때 읽기(`SpokenReading.read` — 문장 + 기준 시각 + 시간대(+ 생년 · 기준 사건) → 구간 · 앵커 날 · 정밀도 ⟂ 묻기 ⟂ 되풀이). Foundation 만.
 //                     낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(이 패키지의 첫 자원 번들 — 무는 쪽은 번들을 함께 싣는다).
+//   SDKPrivacyManifest : 이 SDK 가 쓰는 Apple 필수 사유 API 의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`) 한 장을 싣는 자원 모듈 — 코드는 번들 접근자 한 줄뿐이다.
+//                     필수 사유 API 를 쓰는 모듈(`DesignTokens` · `PreviewProtocol`)이 iOS · tvOS 일 때만 문다 — 그 모듈을 문 앱이 사유를 따로 적지 않아도 자원 번들이 앱에 실린다(macOS 는 싣지 않는다).
 //
 // 런타임(macOS 전용 — 소스는 `#if os(macOS)` · iOS · tvOS 에서는 빈 모듈 · 앱 제품의 의존 닫힘에 들면 무는 쪽의 경계 게이트가 빨강):
 //   CShm            : POSIX `shm_open` 이 가변 인자 C 함수라 Swift 에서 바로 못 부른다 — 고정 인자로 감싼 C 심 한 줄(제품 아님 · `PreviewWire` 만 문다).
@@ -37,6 +39,10 @@ import PackageDescription
 //
 // 이름 — 패키지 이름 = 저장소 이름 `muc-sdk`(정체성). 무는 쪽은 `.package(url: …/muc-sdk.git, exact: <판>)` · 제품 참조 `package: "muc-sdk"` 다(경로 의존으로
 // 무는 소비자도 `name: "muc-sdk"` 로 같은 글자). 모듈 · 타입 · 트레이트 · define 에는 제품 이름을 쓰지 않는다.
+
+/// 개인정보 매니페스트 모듈 — iOS · tvOS 에서만 문다(`SDKPrivacyManifest` 머리). 시험 타깃은 플랫폼과 무관하게 그 모듈을 직접 문다.
+let privacyManifest: Target.Dependency = .target(name: "SDKPrivacyManifest", condition: .when(platforms: [.iOS, .tvOS]))
+
 let package = Package(
     name: "muc-sdk",
     platforms: [.macOS(.v14), .iOS(.v17), .tvOS("26.0")],
@@ -63,11 +69,14 @@ let package = Package(
         .target(name: "ProjectFormat"),
         .target(name: "ScreenMarks",
                 swiftSettings: [.define("ACTIVE_MARKS", .when(platforms: [.macOS], traits: ["ActiveMarks"]))]),
-        .target(name: "DesignTokens"),
+        // 필수 사유 API 를 쓰는 모듈은 개인정보 매니페스트 모듈을 기기 플랫폼에서만 문다(`SDKPrivacyManifest` 머리) — macOS 의 의존 닫힘 · 묶음은 그대로다
+        .target(name: "DesignTokens", dependencies: [privacyManifest]),
         .target(name: "LaunchTrace"),
-        .target(name: "PreviewProtocol", dependencies: ["ProjectFormat", "DesignTokens"]),
+        .target(name: "PreviewProtocol", dependencies: ["ProjectFormat", "DesignTokens", privacyManifest]),
         // 낱말 · 꼴의 정본 `Resources/words.json` 은 자원으로 싣는다(번들 `muc-sdk_SpokenTime` — 소스의 글자 리터럴에는 낱말이 없다)
         .target(name: "SpokenTime", resources: [.process("Resources")]),
+        // 개인정보 매니페스트 한 장(`PrivacyInfo.xcprivacy`)을 자원 번들(`muc-sdk_SDKPrivacyManifest`)로 싣는다 — 복사 그대로(`.copy`)라 번들의 바이트가 소스의 것이다
+        .target(name: "SDKPrivacyManifest", resources: [.copy("PrivacyInfo.xcprivacy")]),
         .target(name: "CShm"),
         .target(name: "PreviewWire", dependencies: ["PreviewProtocol", "CShm"]),
         .target(name: "PreviewHostKit", dependencies: ["PreviewProtocol", "ProjectFormat", "PreviewWire", "ScreenMarks", "LaunchTrace"]),
@@ -78,6 +87,8 @@ let package = Package(
         .testTarget(name: "TestScratchTests", dependencies: ["TestScratch"]),
         .testTarget(name: "LaunchTraceTests", dependencies: ["LaunchTrace"]),
         .testTarget(name: "SpokenTimeTests", dependencies: ["SpokenTime"]),
+        // 매니페스트 ⟂ 번들 ⟂ 소스 — 소스의 필수 사유 API 쓰임을 읽어 적은 범주와 양쪽으로 맞댄다(소스는 시험이 제 자리에서 읽는다)
+        .testTarget(name: "SDKPrivacyManifestTests", dependencies: ["SDKPrivacyManifest"]),
         // 표식 시험은 표식의 몸과 같은 조건(macOS ∧ 트레이트)으로 갈린다 — 꺼진 빌드에서만 「빈 모디파이어」를 잰다
         .testTarget(name: "ScreenMarksTests", dependencies: ["ScreenMarks"],
                     swiftSettings: [.define("ACTIVE_MARKS", .when(platforms: [.macOS], traits: ["ActiveMarks"]))]),

@@ -50,7 +50,7 @@ const ROOT = resolve(QA, "..");
 const JOBS = process.env.SWIFT_BUILD_JOBS ? ["-j", process.env.SWIFT_BUILD_JOBS] : [];
 
 // 갈래 — 정본 `Docs/SDK.md` §1
-const CONTRACT = ["ProjectFormat", "ScreenMarks", "DesignTokens", "LaunchTrace", "PreviewProtocol", "SpokenTime"];
+const CONTRACT = ["ProjectFormat", "ScreenMarks", "DesignTokens", "LaunchTrace", "PreviewProtocol", "SpokenTime", "SDKPrivacyManifest"];
 const RUNTIME = ["CShm", "PreviewWire", "PreviewHostKit"];
 const TEST = ["TestScratch"];
 const CONTRACT_IMPORTS = new Set(["Foundation", "CryptoKit", "CoreGraphics", "SwiftUI", "Testing", ...CONTRACT]);
