@@ -17,8 +17,8 @@ import ProjectFormat
 /// 프로토콜 판 — **한 자리**. 메시지 꼴(선택 칸 포함 · 층 보고에 실리는 콜아웃 값의 꼴 포함)이 바뀌면 올리고 꼴 지문 한 줄을 더한다.
 /// 엔진은 이 판의 호스트만 받는다 — 호스트는 같은 SDK 판으로 함께 옮긴다.
 public enum PreviewProtocolVersion {
-    /// 판 12 — 층의 구성 서술 칸(`CompositionField`)에 앱이 읽나(`appReads`) · 조각의 표식(`snap`)이, `render` 에 안전 영역(`safeArea`)이 있다.
-    public static let current = 12
+    /// 판 13 — 상태 목록의 시안(`AppScreenState.variants`) · 등록부 화면의 소스(`ScreenInfo.source`)가 더해지고 `render` 의 안전 영역(`safeArea`)이 빠졌다.
+    public static let current = 13
 }
 
 /// 판이 맞지 않는다 — 사람 말 한 줄(`description` — 엔진의 창이 그대로 보인다 · 호스트가 엔진에 오류로 보낸다).

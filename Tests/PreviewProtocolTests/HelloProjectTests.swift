@@ -120,14 +120,53 @@ import Testing
         for id in ["\u{E9}.title", "e\u{301}.title"] { #expect(composed.owns(element: id) && decomposed.owns(element: id), "\(id)") }
     }
 
-    /// render 의 안전 영역 — 왕복 · 싣지 않으면 nil 이고 줄에 쓰지 않는다(호스트의 기기 틀 값).
-    @Test func renderCarriesAnOptionalSafeArea() throws {
-        let inset = Insets(top: 62, left: 0, bottom: 34, right: 0)
-        let r = RenderRequest(seq: 1, screen: "s", state: "n", size: Size(w: 402, h: 874), scale: 2, layersOnly: true, safeArea: inset)
-        #expect(try JSONDecoder().decode(Message.self, from: Framing.header(.render(r))) == .render(r))
-        let plain = RenderRequest(seq: 2, screen: "s", state: "n", size: Size(w: 1, h: 1), scale: 1, page: true)
-        #expect(plain.safeArea == nil)
-        #expect(!String(decoding: try Framing.header(.render(plain)), as: UTF8.self).contains("safeArea"))
+    /// 상태의 시안(판 13) — 왕복 · 적지 않으면 줄에 쓰지 않는다 · 시안 자리 글자(`<상태>=<시안>`)를 짓고 푼다 · 모르는 칸은 시안에서도 보존.
+    @Test func statesCarryVariantsAndSites() throws {
+        let s = AppScreenState(screen: "me", id: "edit", label: "꾸미기", source: "Me.swift",
+                               variants: [AppScreenVariant(id: "now", label: "지금"), AppScreenVariant(id: "one-bar", label: "막대 하나", source: "MeOneBar.swift")])
+        let back = try JSONDecoder().decode(AppScreenState.self, from: JSONEncoder().encode(s))
+        #expect(back == s)
+        #expect(back.variant("one-bar")?.source == "MeOneBar.swift")
+        let plain = AppScreenState(screen: "me", id: "main", label: "대표")
+        #expect(!String(decoding: try JSONEncoder().encode(plain), as: UTF8.self).contains("variants"))
+        #expect(AppScreenState.site(state: "edit", variant: "one-bar") == "edit=one-bar")
+        #expect(AppScreenState.site(state: "edit", variant: nil) == "edit")
+        #expect(AppScreenState.split(site: "edit=one-bar") == ("edit", "one-bar"))
+        #expect(AppScreenState.split(site: "edit") == ("edit", nil))
+        #expect(AppScreenState.split(site: "edit=") == ("edit", nil))
+        let extra = try JSONDecoder().decode(AppScreenVariant.self, from: Data(#"{"id":"a","label":"A","later":1}"#.utf8))
+        #expect(extra.extra["later"] != nil)
+        #expect(String(decoding: try JSONEncoder().encode(extra), as: UTF8.self).contains("later"))
+    }
+
+    /// 자기 검사의 글자 규칙 · 예약어 · 시안(판 13) — 상태 · 시안 id 는 영소문자 · 숫자 · - · 예약어(테마 · 기기 종류) · 화면 id 의 = · 빈 시안 목록 · 겹친 시안 · 뿌리 밖 시안 소스.
+    @Test func problemsGuardIDsAndVariants() {
+        #expect(AppScreenState.problems([AppScreenState(screen: "me", id: "main", label: "대표",
+                                                        variants: [AppScreenVariant(id: "now", label: "지금"), AppScreenVariant(id: "b-2", label: "둘")])]) == [])
+        let bad = AppScreenState.problems([
+            AppScreenState(screen: "me", id: "Main", label: "대문자"),
+            AppScreenState(screen: "me", id: "dark", label: "예약어"),
+            AppScreenState(screen: "a=b", id: "x", label: "화면에 ="),
+            AppScreenState(screen: "me", id: "v", label: "빈 시안", variants: []),
+            AppScreenState(screen: "me", id: "w", label: "겹친 시안", variants: [AppScreenVariant(id: "a", label: "A"), AppScreenVariant(id: "a", label: "B")]),
+            AppScreenState(screen: "me", id: "y", label: "시안 글자", variants: [AppScreenVariant(id: "a.b", label: "점", source: "/abs.swift")]),
+        ])
+        #expect(bad.contains { $0.hasPrefix("me#Main") && $0.contains("영소문자") })
+        #expect(bad.contains { $0.hasPrefix("me#dark") && $0.contains("예약어") })
+        #expect(bad.contains { $0.hasPrefix("a=b#x") && $0.contains("=") })
+        #expect(bad.contains { $0.hasPrefix("me#v") && $0.contains("비었다") })
+        #expect(bad.contains { $0.hasPrefix("me#w=a") && $0.contains("겹친 시안") })
+        #expect(bad.contains { $0.hasPrefix("me#y=a.b") && $0.contains("영소문자") })
+        #expect(bad.contains { $0.hasPrefix("me#y=a.b") && $0.contains("상대 경로") })
+        #expect(AppScreenState.reservedIDs == ["light", "dark", "iphone", "ipad", "mac"])
+    }
+
+    /// 등록부 화면의 소스(판 13) — 왕복 · 적지 않으면 줄에 쓰지 않는다.
+    @Test func screensCarryAnOptionalSource() throws {
+        let schema = StyleSchema(screen: "s", elements: [], fields: [], defaults: [:])
+        let s = ScreenInfo(name: "page", states: ["normal"], style: schema, source: "Print/Page.swift")
+        #expect(try JSONDecoder().decode(ScreenInfo.self, from: JSONEncoder().encode(s)) == s)
+        #expect(!String(decoding: try JSONEncoder().encode(ScreenInfo(name: "page", states: [], style: schema)), as: UTF8.self).contains("source"))
     }
 
     /// 태그 꼴의 푼 값 — 층 보고의 자료로 왕복 · 판 칸 `v` 를 싣는다 · 판 칸 말고는 빠진 칸 = 기본값 · 모르는 칸은 보존해 되쓴다 ·
@@ -207,7 +246,7 @@ import Testing
                    AppScreenState(screen: "d", id: "m", label: "", source: "D.swift"), AppScreenState(screen: "d", id: "n", label: "", source: "E.swift"),
                    AppScreenState(screen: "e", id: "m", label: "", source: "x/../../y.swift")]
         let p = AppScreenState.problems(bad)
-        #expect(p.count == 7, "\(p)")
+        #expect(p.count == 8, "\(p)")   // `x#y` 는 # 과 글자 규칙 둘
         #expect(p.contains { $0.contains("겹친 id") } && p.contains { $0.contains("# 을") } && p.contains { $0.contains("다른 source") })
         // 바이트로 잰다 — 결합 글자가 붙은 머리 `/` · 결합 글자 뒤 `..` 토막 · NUL
         for src in ["/\u{0301}abs.swift", "x/../\u{0301}y.swift", "a/..\0/b.swift", "a/\0b.swift"] {

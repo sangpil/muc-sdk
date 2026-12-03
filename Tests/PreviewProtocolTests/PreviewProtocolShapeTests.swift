@@ -34,7 +34,8 @@ import Testing
     static let style = DrawnStyle(id: "a", background: "#ffffff", radius: 1)
     static let shared = SharedMemoryInfo(kind: .posix, name: "/m", slotBytes: 1, slots: 3)
     static let ia = IAInfo(appScreens: ["s"], entryWords: [.init(control: "plus", label: "＋")], entryHands: ["s": ["plus"]],
-                           planned: ["p"], states: [AppScreenState(screen: "s", id: "main", label: "대표", kind: .main, data: "d", present: .sheet, source: "a.swift")])
+                           planned: ["p"], states: [AppScreenState(screen: "s", id: "main", label: "대표", kind: .main, data: "d", present: .sheet, source: "a.swift",
+                                                                    variants: [AppScreenVariant(id: "one", label: "하나", source: "b.swift")])])
     static let frame = DeviceFrameInfo(id: "phone", platform: "iphone", name: "Phone", symbol: "iphone", size: Size(w: 1, h: 2), corner: 1,
                                        safeTop: 1, safeBottom: 1, scene: .init(name: "Phone", bands: Insets(top: 1)))
     static let built = BuiltTokens(scales: ["space": [.init(name: "md", pt: 1, doc: "d", apple: "a")]], layout: [.init(name: "gap-wide", pt: 1, doc: "d", apple: "a")],
@@ -54,12 +55,12 @@ import Testing
     /// 종류마다 칸을 빠짐없이 채운 표본(같은 종류 여럿이면 지문은 합친다 — 프레임 바이트 자리 둘).
     static let samples: [Message] = [
         .hello(Hello(role: .host, protocolVersion: PreviewProtocolVersion.current, pid: 1, name: "h",
-                     screens: [ScreenInfo(name: "s", states: ["normal"], style: schema, fixtureColorUsage: ["bg": 1])],
+                     screens: [ScreenInfo(name: "s", states: ["normal"], style: schema, fixtureColorUsage: ["bg": 1], source: "s.swift")],
                      layers: [LayerInfo(name: "chrome", style: schema, composition: composition)],
                      formats: [.rgba8sRGB], shared: shared, ia: ia, frames: [frame], tokensBuilt: built)),
         .render(RenderRequest(seq: 1, screen: "s", state: "normal", style: values, theme: "dark", size: Size(w: 1, h: 1), scale: 2,
                               layers: [LayerState(name: "chrome", style: values, data: json)], frames: true, scroll: 1, fixture: json, layersOnly: true,
-                              drawn: true, page: true, safeArea: Insets(top: 1, left: 1, bottom: 1, right: 1))),
+                              drawn: true, page: true)),
         .frame(FrameHeader(seq: 1, applied: 1, w: 1, h: 1, stride: 4, scale: 2, format: .rgba8sRGB,
                            snapFrames: [SnapFrame(id: "a", rect: CGRect(x: 0, y: 0, width: 1, height: 1))], elements: ["a"],
                            layers: [LayerReport(name: "chrome", elements: ["a"], data: json, cover: Insets(top: 1))],
