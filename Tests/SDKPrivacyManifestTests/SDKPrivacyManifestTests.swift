@@ -31,9 +31,9 @@ struct SDKPrivacyManifestTests {
     /// 범주마다 그 범주의 API 를 부르는 소스의 글자(주석 밖). 부팅 시각의 `CLOCK_UPTIME_RAW` 는 `mach_absolute_time` 과 같은 시계라 함께 센다.
     static let markers: [String: String] = [
         "NSPrivacyAccessedAPICategoryFileTimestamp":
-            #"\.(modificationDate|creationDate)\b|contentModificationDate|contentAccessDate|attributeModificationDate|creationDateKey|NSFileModificationDate|NSFileCreationDate|fileModificationDate|fileCreationDate|\b[fl]?stat\(|\bfstatat\(|\bf?getattrlist(at|bulk)?\("#,
+            #"\.(modificationDate|creationDate)\b|contentModificationDate|contentAccessDate|attributeModificationDate|creationDateKey|NSFileModificationDate|NSFileCreationDate|fileModificationDate|fileCreationDate|\b[fl]?stat\(|\bfstatat\(|\bf?getattrlist(at|bulk)?\(|NSURL(Creation|ContentModification|ContentAccess|AttributeModification)DateKey"#,
         "NSPrivacyAccessedAPICategorySystemBootTime": #"systemUptime|mach_absolute_time|clock_gettime_nsec_np|CLOCK_UPTIME_RAW"#,
-        "NSPrivacyAccessedAPICategoryDiskSpace": #"volumeAvailableCapacity|volumeTotalCapacity|systemFreeSize|systemSize|NSFileSystemFreeSize|NSFileSystemSize|\bf?statv?fs\(|\bf?statvfs\("#,
+        "NSPrivacyAccessedAPICategoryDiskSpace": #"volumeAvailableCapacity|volumeTotalCapacity|NSURLVolume(Available|Total)Capacity\w*Key|systemFreeSize|systemSize|NSFileSystemFreeSize|NSFileSystemSize|\bf?statv?fs\(|\bf?statvfs\(|\bf?getattrlist(at|bulk)?\(|ATTR_VOL_(SPACE|SIZE)\w*"#,
         "NSPrivacyAccessedAPICategoryActiveKeyboards": #"activeInputModes"#,
         "NSPrivacyAccessedAPICategoryUserDefaults": #"\bUserDefaults\b|NSUserDefaults|@AppStorage"#,
     ]
@@ -53,12 +53,11 @@ struct SDKPrivacyManifestTests {
     }
 
     /// 주석을 걷은 소스 글 — 줄 주석 · 블록 주석(겹쳐도 된다)을 한 번 훑어 걷는다. 글자 리터럴(한 줄 · 여러 줄 · `#` 로 감싼 것) 안의 `//` · `/*` 는
-    /// 주석이 아니라 리터럴의 글자이므로 그대로 둔다(리터럴 안의 낱말은 쓰임이다 — 파일 속성 열쇠를 글자로 만드는 손도 그 API 다).
-    /// 한계 — 끼움(`\( … )`) 안의 따옴표는 따로 풀지 않는다(짝이 맞아 훑기는 제 자리로 돌아온다 · 끼움 안에 `//` 가 든 글자는 두지 않는다).
+    /// 주석이 아니라 리터럴의 글자이므로 그대로 둔다(리터럴 안의 낱말은 쓰임이다 — 파일 속성 열쇠를 글자로 만드는 손도 그 API 다). 끼움(`\( … )`) 안은 다시 코드라
+    /// 그 안의 글자 · 주석도 같은 손으로 읽는다.
     static func code(_ text: String) -> String {
         let s = Array(text.unicodeScalars)
-        var out = String.UnicodeScalarView()
-        out.reserveCapacity(s.count)
+        var i = 0
         func has(_ token: String, at k: Int) -> Bool {
             var n = 0
             for t in token.unicodeScalars {
@@ -67,52 +66,73 @@ struct SDKPrivacyManifestTests {
             }
             return true
         }
-        var i = 0
-        while i < s.count {
-            let c = s[i]
-            guard c == "/" || c == "\"" || c == "#" else { out.append(c); i += 1; continue }
-            // 글자 리터럴 — `#`* 뒤의 `"` 또는 `"""`
-            if c != "/" {
-                var hashes = 0, j = i
-                while j < s.count, s[j] == "#" { hashes += 1; j += 1 }
-                if j < s.count, s[j] == "\"" {
-                    let multi = has("\"\"\"", at: j)
-                    let marks = String(repeating: "#", count: hashes)
-                    let quote = (multi ? "\"\"\"" : "\"") + marks
-                    let closer = quote.unicodeScalars.count
-                    let opener = j + (multi ? 3 : 1)
-                    out.append(contentsOf: s[i..<opener])
-                    var k = opener
-                    while k < s.count {
-                        if s[k] == "\\" {   // 빗금 — `#` 로 감싼 글자에서는 빗금 뒤에 `#` 이 같은 수만큼 와야 이스케이프다(그 뒤 한 글자는 따옴표여도 닫지 않는다)
-                            if has(marks, at: k + 1), k + 1 + hashes < s.count {
-                                out.append(contentsOf: s[k..<(k + 2 + hashes)]); k += 2 + hashes; continue
-                            }
-                        } else if s[k] == "\"", has(quote, at: k) {
-                            out.append(contentsOf: s[k..<(k + closer)]); k += closer; break
-                        } else if !multi, s[k] == "\n" {   // 한 줄 글자는 줄에서 끝난다(닫히지 않은 따옴표가 뒤를 삼키지 않게)
-                            break
-                        }
-                        out.append(s[k]); k += 1
-                    }
-                    i = k; continue
-                }
-                if hashes > 0 { out.append(contentsOf: s[i..<j]); i = j; continue }
-            }
-            if has("//", at: i) {   // 줄 주석 — 줄끝까지(줄바꿈은 남긴다)
-                while i < s.count, s[i] != "\n" { i += 1 }
-                continue
-            }
-            if has("/*", at: i) {   // 블록 주석 — 겹쳐도 짝이 맞을 때까지
-                var depth = 1; i += 2
-                while i < s.count, depth > 0 {
-                    if has("/*", at: i) { depth += 1; i += 2 } else if has("*/", at: i) { depth -= 1; i += 2 } else { i += 1 }
-                }
-                out.append(" "); continue
-            }
-            out.append(c); i += 1
+        /// 여러 줄 글자를 여는 `"""` — 같은 줄에는 빈칸 · 탭만 올 수 있다(`#"""foo"#` 는 한 줄 글자다).
+        func opensMultiline(at k: Int) -> Bool {
+            guard has("\"\"\"", at: k) else { return false }
+            var n = k + 3
+            while n < s.count, s[n] == " " || s[n] == "\t" { n += 1 }
+            return n < s.count && (s[n] == "\n" || s[n] == "\r")
         }
-        return String(out)
+        /// `i` 부터 코드를 훑는다 — 끼움 안이면 그것을 닫는 `)` 에서 멈춘다(부른 쪽이 마저 먹는다). 글자 · 주석이 Swift 가 읽는 대로 겹친다.
+        func scan(interpolation: Bool) -> String.UnicodeScalarView {
+            var out = String.UnicodeScalarView()
+            var depth = 0
+            while i < s.count {
+                let c = s[i]
+                if interpolation {
+                    if c == "(" { depth += 1 } else if c == ")" { if depth == 0 { return out }; depth -= 1 }
+                }
+                guard c == "/" || c == "\"" || c == "#" else { out.append(c); i += 1; continue }
+                if c != "/" {   // 글자 리터럴 — `#`* 뒤의 `"` 또는 `"""`
+                    var hashes = 0, j = i
+                    while j < s.count, s[j] == "#" { hashes += 1; j += 1 }
+                    if j < s.count, s[j] == "\"" {
+                        let multi = opensMultiline(at: j)
+                        let marks = String(repeating: "#", count: hashes)
+                        let quote = (multi ? "\"\"\"" : "\"") + marks
+                        let closer = quote.unicodeScalars.count
+                        let opener = j + (multi ? 3 : 1)
+                        out.append(contentsOf: s[i..<opener])
+                        var k = opener
+                        literal: while k < s.count {
+                            if s[k] == "\\", has(marks, at: k + 1), k + 1 + hashes < s.count {   // 빗금 — `#` 로 감싼 글자에서는 빗금 뒤에 `#` 이 같은 수만큼 와야 이스케이프다
+                                if s[k + 1 + hashes] == "(" {   // 끼움 `\(` … `)` 안은 다시 코드다
+                                    out.append(contentsOf: s[k..<(k + 2 + hashes)])
+                                    i = k + 2 + hashes
+                                    out.append(contentsOf: scan(interpolation: true))
+                                    if i < s.count { out.append(s[i]); i += 1 }
+                                    k = i
+                                } else {
+                                    out.append(contentsOf: s[k..<(k + 2 + hashes)]); k += 2 + hashes
+                                }
+                                continue
+                            }
+                            if s[k] == "\"", has(quote, at: k) {
+                                out.append(contentsOf: s[k..<(k + closer)]); k += closer; break literal
+                            }
+                            if !multi, s[k] == "\n" { break literal }   // 한 줄 글자는 줄에서 끝난다(닫히지 않은 따옴표가 뒤를 삼키지 않게)
+                            out.append(s[k]); k += 1
+                        }
+                        i = k; continue
+                    }
+                    if hashes > 0 { out.append(contentsOf: s[i..<j]); i = j; continue }
+                }
+                if has("//", at: i) {   // 줄 주석 — 줄끝까지(줄바꿈은 남긴다)
+                    while i < s.count, s[i] != "\n" { i += 1 }
+                    continue
+                }
+                if has("/*", at: i) {   // 블록 주석 — 겹쳐도 짝이 맞을 때까지
+                    var depth = 1; i += 2
+                    while i < s.count, depth > 0 {
+                        if has("/*", at: i) { depth += 1; i += 2 } else if has("*/", at: i) { depth -= 1; i += 2 } else { i += 1 }
+                    }
+                    out.append(" "); continue
+                }
+                out.append(c); i += 1
+            }
+            return out
+        }
+        return String(scan(interpolation: false))
     }
 
     /// 모듈 하나의 소스가 쓰는 범주 → 그 범주를 부르는 파일.
@@ -223,5 +243,12 @@ struct SDKPrivacyManifestTests {
         #expect(finds(defaults, in: raw), "#\"…\"# 글자를 못 풀었다")
         let multi = Self.code("let m = \"\"\"\nline // not a comment\n/* nor this\n\"\"\"\nlet t = UserDefaults.standard\n")
         #expect(finds(defaults, in: multi), "여러 줄 글자를 못 풀었다")
+
+        // 끼움 안은 다시 코드다 — 그 안의 따옴표 낀 `/*` 가 파일 끝까지 먹는 주석을 열면 안 된다
+        #expect(finds(defaults, in: Self.code(#"let a = "x \(y ?? "/*") z"; let t = UserDefaults.standard"#)), "끼움 안의 글자가 상태를 뒤집었다")
+        #expect(finds(defaults, in: Self.code(##"let a = "x \(y ?? "\"") z"; let t = UserDefaults.standard"##)), "끼움 안의 이스케이프한 따옴표가 상태를 뒤집었다")
+
+        // `#"""foo"#` 는 한 줄 글자다(따옴표 셋 뒤에 줄바꿈이 없다) — 아래 줄을 삼키면 안 된다
+        #expect(finds(defaults, in: Self.code("let a = #\"\"\"foo\"#\nlet t = UserDefaults.standard\n")), "따옴표 셋으로 열린 한 줄 raw 글자를 여러 줄로 읽었다")
     }
 }
