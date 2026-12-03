@@ -197,6 +197,7 @@ final class HostServer {
             guard await prepared(cur.session, context(req, offscreen: true)) else { return }
             let t0 = PreviewClock.now()
             let f = try await renderer.renderFrame(cur.session.view(context(req, offscreen: true)), size: CGSize(width: req.size.w, height: req.size.h), scale: req.scale, dark: req.theme == "dark")
+            guard !closed else { return }   // 창에 올려 찍는 동안 세션이 닫혔다 — 닫힌 세션의 그림을 파일에 쓰지 않는다(다시 연결한 세션이 같은 자리에 쓴 것을 덮지 않게)
             try FrameRenderer.writePNG(f.image, to: URL(fileURLWithPath: s.path))
             try conn.send(.ack(Ack(seq: s.seq, applied: appliedSeq, ms: PreviewClock.ms(t0, PreviewClock.now()))))
         case .window(let w):
@@ -260,6 +261,7 @@ final class HostServer {
         let view = cur.session.view(context(req, offscreen: true))
         let t0 = PreviewClock.now()
         let f = try await renderer.renderFrame(view, size: CGSize(width: req.size.w, height: req.size.h), scale: req.scale, dark: req.theme == "dark")
+        guard !closed else { return }   // 창에 올려 찍는 동안(어느 때든 기다린다) 세션이 닫혔다 — 닫힌 연결 · 놓은 칸에 쓰지 않는다
         let t1 = PreviewClock.now()
         let payload: FramePayload
         var body: UnsafeRawBufferPointer?

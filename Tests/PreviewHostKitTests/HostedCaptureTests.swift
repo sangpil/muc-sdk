@@ -158,6 +158,18 @@ struct HostedCaptureTests {
         #expect(Self.same(framed, plain), "창에 올려 찍어도 노랑이 줄지 않으면 창 없는 그림을 쓴다")
     }
 
+    @Test("뷰가 제안된 크기를 다 채우지 않으면 — 창에 올려 찍은 그림도 창 없는 그림과 같은 크기")
+    func aFixedSizeViewKeepsItsFrameSize() async throws {
+        Self.ready()
+        let view = AnyView(List { Text("가"); Text("나") }.frame(width: 200, height: 200))
+        let plain = try FrameRenderer().render(view, size: Self.size, scale: 2)
+        try #require(UnrenderablePlaceholder.measure(plain).present, "시험의 전제 — 고정 크기 목록도 자리표시로 그려진다")
+        #expect(plain.w == 400 && plain.h == 400, "창 없는 그림은 뷰의 크기(200×200 pt @2)다 — 제안된 390×360 이 아니다")
+        let shot = try await FrameRenderer().renderFrame(view, size: Self.size, scale: 2, dark: false)
+        #expect(!UnrenderablePlaceholder.measure(shot).present)
+        #expect(shot.w == plain.w && shot.h == plain.h, "프레임 크기가 바뀌면 엔진이 받는 w · h 가 달라진다")
+    }
+
     @Test("어두운 외양 — 어두운 그림")
     func darkAppearance() async throws {
         Self.ready()

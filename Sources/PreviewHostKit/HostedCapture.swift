@@ -21,7 +21,7 @@ import SwiftUI
 
 @MainActor
 enum HostedCapture {
-    /// 한 장. `dark` 면 창의 외양을 어둡게(시스템 컨트롤이 따른다). 안정될 때까지(앞뒤 두 그림이 같을 때) 짧게 기다려 찍는다 — 합쳐 시한 안.
+    /// 한 장. `dark` 면 창의 외양을 어둡게(시스템 컨트롤이 따른다). 안정될 때까지(같은 그림이 이어질 때 · 최소 바퀴 뒤) 짧게 기다려 찍는다 — 합쳐 시한 안.
     static func capture(_ view: AnyView, size: CGSize, scale: CGFloat, dark: Bool) async -> CGImage? {
         guard size.width >= 1, size.height >= 1, scale > 0 else { return nil }
         let px = (w: Int((size.width * scale).rounded()), h: Int((size.height * scale).rounded()))
@@ -47,6 +47,7 @@ enum HostedCapture {
         // 첫 바퀴는 뷰가 서고 레이아웃이 한 번 도는 틈 · 그 뒤로는 앞뒤 그림이 같아질 때까지(동적 원천이 차는 것을 기다린다 — 시한 안에서)
         var previous: Data?
         var image: CGImage?
+        var same = 0
         for turn in 0..<Self.maxTurns {
             try? await Task.sleep(for: .milliseconds(turn == 0 ? 60 : 40))
             host.layoutSubtreeIfNeeded()
@@ -55,7 +56,9 @@ enum HostedCapture {
             guard let next = Self.snapshot(host, pixels: px, scale: scale) else { return image }
             image = next
             let bytes = next.dataProvider?.data.map { Data(referencing: $0) }
-            if turn > 0, let bytes, bytes == previous { break }
+            // 앞뒤 그림이 같은 바퀴가 이어질 때만 끝낸다 — 뷰가 서고 비동기 원천(`.task` 로 채우는 목록)이 차는 첫 두 바퀴가 같은 「채우는 중」 그림일 수 있어 최소 바퀴 · 같은 바퀴 수를 둔다
+            same = (bytes != nil && bytes == previous) ? same + 1 : 0
+            if turn + 1 >= Self.minTurns, same >= Self.stableTurns { break }
             previous = bytes
         }
         return image
@@ -63,8 +66,10 @@ enum HostedCapture {
 
     /// 창을 두는 자리 — 어느 화면에도 닿지 않는 먼 곳(테두리 없는 창은 화면 안으로 끌려오지 않는다).
     static let parking = CGPoint(x: -40_000, y: -40_000)
-    /// 안정을 기다리는 바퀴 수 — 바퀴당 약 40 ms(첫 바퀴 60 ms) · 합쳐 0.5 s 안쪽.
-    static let maxTurns = 12
+    /// 안정을 기다리는 바퀴 수 — 바퀴당 약 40 ms(첫 바퀴 60 ms) · 최소 5 바퀴(약 0.2 s) · 같은 그림이 두 바퀴 이어질 때 끝 · 합쳐 0.7 s 안쪽.
+    static let minTurns = 5
+    static let stableTurns = 2
+    static let maxTurns = 16
 
     /// 호스팅 뷰의 레이어 나무를 비트맵에 그린다 — 레이어는 위가 y 작은 쪽(뒤집힌 기하)이라 틀을 뒤집어 위-왼쪽 원점으로 맞춘다.
     private static func snapshot(_ host: NSView, pixels px: (w: Int, h: Int), scale: CGFloat) -> CGImage? {

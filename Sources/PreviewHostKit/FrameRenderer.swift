@@ -44,15 +44,19 @@ public final class FrameRenderer {
     }
 
     /// 한 장 — `render` 와 같되, 창 없는 그림이 시스템 뷰의 자리표시(노란 바탕 + 금지 표시 — `UnrenderablePlaceholder`)를 품었으면 같은 뷰를 화면 밖의 창에 올려 다시 찍는다
-    /// (`HostedCapture`). 창에 올려 찍은 그림은 자리표시를 걷어 냈을 때만 쓴다(노랑이 앞 그림의 5분의 1 이하) — 못 찍거나 걷어 내지 못하면 창 없는 그림 그대로다.
+    /// (`HostedCapture`). 창에 올려 찍은 그림은 자리표시를 걷어 냈을 때만 쓴다(노랑 · 빨강이 앞 그림의 반 이하 · 크기가 같을 때) — 못 찍거나 걷어 내지 못하면 창 없는 그림 그대로다.
     /// 자리표시가 없는 장은 `render` 와 바이트까지 같다(창을 세우지 않는다). 렌더러의 뷰 그래프(`drawn` 의 수집)는 창 없는 쪽이 갖는다.
     package func renderFrame(_ view: AnyView, size: CGSize, scale: CGFloat, dark: Bool) async throws -> Frame {
         let plain = try render(view, size: size, scale: scale)
         let before = UnrenderablePlaceholder.measure(plain)
         guard before.present else { return plain }
-        guard let image = await HostedCapture.capture(view, size: size, scale: scale, dark: dark), let hosted = try? Self.checked(image) else { return plain }
+        // 창은 창 없는 그림과 같은 크기로 세운다 — 뷰가 제안된 크기를 다 채우지 않으면(고정 크기 목록 …) 창 없는 그림은 뷰의 크기이고 프레임 크기가 그림 크기다
+        let shown = CGSize(width: CGFloat(plain.w) / scale, height: CGFloat(plain.h) / scale)
+        guard let image = await HostedCapture.capture(view, size: shown, scale: scale, dark: dark), let hosted = try? Self.checked(image),
+              hosted.w == plain.w, hosted.h == plain.h else { return plain }
         let after = UnrenderablePlaceholder.measure(hosted)
-        return after.yellow * 5 <= before.yellow ? hosted : plain
+        // 자리표시가 걷혔나 — 노랑 · 빨강이 모두 반 이하로 줄었을 때만(앱 디자인에 같은 두 색이 있으면 창에 올려도 줄지 않는다 · 앱의 노랑이 자리표시보다 넓어도 자리표시만큼은 준다)
+        return after.yellow * 2 <= before.yellow && after.red * 2 <= before.red ? hosted : plain
     }
 
     /// 프로토콜 형식(RGBA8 앞곱 sRGB · 줄 = 폭×4)을 지킨 장만 프레임으로 — 꼴이 바뀌면(다른 OS · 넓은 색역 설정) 조용히 바꿔 쓰지 않고 멈춘다.
