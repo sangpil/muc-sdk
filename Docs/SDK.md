@@ -5,7 +5,7 @@
 파일 형식의 열기 판정 · 판을 올리는 차례 · 프로젝트 폴더의 꼴(`muc.json`) · SDK 가 디코드하지 않는 형식의 판은 빌더(엔진)가 갖는다 — 이 문서는 SDK 에 든 꼴과 상수만 다룬다.
 
 몸 — 이 저장소 뿌리의 [`Package.swift`](../Package.swift)(SwiftPM 패키지 `muc-sdk`). 시험 — `Tests/ProjectFormatTests` · `ScreenMarksTests` · `DesignTokensTests` · `LaunchTraceTests` · `PreviewProtocolTests` · `SpokenTimeTests` ·
-`PreviewWireTests` · `PreviewHostKitTests` · `TestScratchTests`(게이트 [`qa/qa-sdk-build.mjs`](../qa/qa-sdk-build.mjs) — 대상마다 0건이면 빨강 · 기기 플랫폼(iOS · tvOS) 빌드 · 잎 · 갈래 · 공개 적합 · 판 꼬리표 · 공개 표면 깨짐 진단 · 공개 이름 = §2 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 · 모델 파일 표본은 [`qa/sample-model.mjs`](../qa/sample-model.mjs) 가 짓고 잰다).
+`PreviewWireTests` · `PreviewHostKitTests` · `TestScratchTests` · `SDKPrivacyManifestTests`(게이트 [`qa/qa-sdk-build.mjs`](../qa/qa-sdk-build.mjs) — 대상마다 0건이면 빨강 · 기기 플랫폼(iOS · tvOS) 빌드 · 잎 · 갈래 · 공개 적합 · 판 꼬리표 · 공개 표면 깨짐 진단 · 공개 이름 = §2 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 · 모델 파일 표본은 [`qa/sample-model.mjs`](../qa/sample-model.mjs) 가 짓고 잰다).
 
 ## 1. 의존 방향 — 하나
 
@@ -18,7 +18,7 @@
 
   | 갈래 | 모듈 | 무엇을 무나 | 누가 무나 |
   |---|---|---|---|
-  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
+  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
   | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · Observation · ImageIO · UniformTypeIdentifiers · PDFKit) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
   | **시험** — 시험 타깃만 | `TestScratch` | Foundation | 엔진 · 프로젝트의 **시험 타깃** — 제품 타깃(앱 제품 · 실행물 · 도구 라이브러리)이 물면 무는 쪽의 경계 게이트가 빨강 |
 
@@ -56,6 +56,7 @@
 | **LaunchTrace** | 계약 | 프로젝트의 화면 코드 · 엔진의 도구 · `PreviewHostKit` | `OpenTrace` | `MUC_OPEN_TRACE=1` ∧ DEBUG 일 때만 잰다 — 그 밖엔 몸이 빈 함수 | [OpenTrace.swift](../Sources/LaunchTrace/OpenTrace.swift) | [LaunchTraceTests](../Tests/LaunchTraceTests) |
 | **PreviewProtocol** | 계약 | 엔진의 미리보기 클라이언트 · 미리보기 호스트 · `PreviewWire` · `PreviewHostKit` | `Message` · `Hello` · `ProtocolJudge` · `Framing` · `StyleSchema` | 메시지 꼴이 바뀌면 프로토콜 판을 올린다 · 엔진이 판정자 | [Messages.swift](../Sources/PreviewProtocol/Messages.swift) | [PreviewProtocolTests](../Tests/PreviewProtocolTests) |
 | **SpokenTime** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 때 칸) | `SpokenReading` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 앵커는 구간 첫 날 · 못 읽으면 지어내지 않고 묻는다 | [SpokenReading.swift](../Sources/SpokenTime/SpokenReading.swift) | [SpokenTimeTests](../Tests/SpokenTimeTests) |
+| **SDKPrivacyManifest** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | `DesignTokens` · `PreviewProtocol` 이 iOS · tvOS 일 때만 문다(앱이 따로 무는 제품이 아니다) | — | 이 SDK 가 쓰는 필수 사유 API 의 범주 = 매니페스트가 적은 범주(양쪽) · 추적 0 · 수집 0 | [SDKPrivacyManifest.swift](../Sources/SDKPrivacyManifest/SDKPrivacyManifest.swift) | [SDKPrivacyManifestTests](../Tests/SDKPrivacyManifestTests) |
 | **CShm** | 런타임 · 제품 아님(C 심) | `PreviewWire` 만 | `cshm_open` | 고정 인자로 감싼 한 줄 밖의 일을 하지 않는다 | [CShm.h](../Sources/CShm/include/CShm.h) | — (`PreviewWireTests` 가 공유 메모리로 잰다) |
 | **PreviewWire** | 런타임 | 엔진(미리보기 클라이언트 · 원격 화면 창) · `PreviewHostKit` — 앱은 물지 않는다 | `Connection` · `UnixSocket` · `SharedRegion` | 쓰기는 락 하나로 줄 세운다 · 상대가 죽으면 `onClose` 한 번 | [Connection.swift](../Sources/PreviewWire/Connection.swift) | [PreviewWireTests](../Tests/PreviewWireTests) |
 | **PreviewHostKit** | 런타임 | 미리보기 호스트 실행물 · 호스트 시험 · 엔진의 도구 — 앱은 물지 않는다 | `PreviewHost` · `PreviewScreen` · `PreviewSession` · `FrameRenderer` | 프로젝트를 모른다 · 연결 = 세션 · 엔진의 수명에 묶인다 | [PreviewHost.swift](../Sources/PreviewHostKit/PreviewHost.swift) | [PreviewHostKitTests](../Tests/PreviewHostKitTests) |
@@ -151,6 +152,15 @@
 **낱말의 자리** — 낱말 · 꼴(정규식) · 표(계절 · 학교급 · 기준 사건 · 사건 뒤 수식)는 자원 [`Sources/SpokenTime/Resources/words.json`](../Sources/SpokenTime/Resources/words.json) 한 파일이 정본이다 — 소스의 주석 밖 코드(리터럴 · 정규식 리터럴 · 식별자)에는 ASCII 밖 글자가 없다(게이트 `qa-sdk-build` ⑩ · 실행물에 낱말이 실리지 않는다).
 자원의 꼴은 모듈 안의 약속이다(공개 표면 밖 — 칸 이름 · 꼴은 [README](../README.md) 의 한 단락). **무는 쪽은 자원 번들을 함께 싣는다** — SwiftPM 이 짓는 `muc-sdk_SpokenTime` 번들이 실행물 곁에 있어야 하고, 빠지면 첫 읽기에서 멈춘다(낱말 없이 읽은 답은 조용히 틀린다).
 
+**개인정보 매니페스트**(`SDKPrivacyManifest` — 자원 모듈 · 공개 이름 0 · 제품 아님). Apple 의 필수 사유 API 를 쓰는 모듈이 앱 바이너리에 실리면 앱의 매니페스트에 그 사유가 있어야 하고(없으면 App Store Connect 가 올림을 돌려보낸다),
+남의 코드의 사유를 앱마다 손으로 적으면 빠진다 — 그래서 이 SDK 가 쓰는 사유를 이 모듈의 자원 `Sources/SDKPrivacyManifest/PrivacyInfo.xcprivacy` 한 장에 적어 싣는다.
+**누가 싣나** — 쓰는 모듈(`DesignTokens` · `PreviewProtocol`)이 iOS · tvOS 일 때만 이 모듈을 문다(`Package.swift` 의 `condition`) — 그 모듈을 문 앱에 자원 번들 `muc-sdk_SDKPrivacyManifest` 가 함께 실리고, Xcode 의 개인정보 보고서가 앱 · 이 번들의 매니페스트를 합친다.
+macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로다 · 앱 스토어의 사유 요구는 기기 플랫폼의 것).
+**적은 것** — 파일 시각 `C617.1`(`DesignTokens` 의 토큰 파일 갱신 확인 — 앱 · 컨테이너 안 파일) · 부팅 시각 `35F9.1`(`PreviewProtocol` 의 `PreviewClock` — `CLOCK_UPTIME_RAW` · 같은 시계로 구간을 잰다). 추적 0 · 수집하는 자료 0.
+**지키는 것** — 시험 `SDKPrivacyManifestTests` 가 ① 자원 번들의 바이트 = 소스의 매니페스트 ② 꼴(승인된 사유 코드만) ③ 앱에 실릴 수 있는 계약 모듈의 소스가 쓰는 필수 사유 API 의 범주 = 매니페스트가 적은 범주(양쪽 — 새 쓰임을 안 적거나 걷힌 쓰임을 남기면 빨강) ④ 쓰는 모듈은 이 모듈을 **직접** 물고 쓰지 않는 모듈은 묻지 않는다(의존 ⟺ 쓰임 — 그 모듈만 링크한 앱에도 번들이 실린다)를 맞댄다.
+한 장은 합집합이다 — Apple 의 단위는 패키지(SDK)라 `DesignTokens` 만 문 앱도 같은 한 장(부팅 시각 포함)을 받는다: 쓰지 않는 사유를 더 적어도 해가 없고(스토어가 막는 것은 쓰는데 빠진 사유다) 모듈마다 쪼개면 같은 구조가 모듈 수만큼 는다.
+앱은 이 번들이 실려 있으면 같은 사유를 손으로 또 적지 않아도 되고, 적어도 합쳐질 뿐 해롭지 않다(앱 자신의 코드가 쓰는 사유는 앱 매니페스트의 몫이다).
+
 **`PreviewWire`** — 전송(런타임 · macOS 전용). 계약 + Darwin · C 심 `CShm`(POSIX `shm_open` 이 가변 인자라 고정 인자로 감싼 한 줄 — 제품 아님).
 
 | 이름 | 약속 | 무엇 |
@@ -215,7 +225,7 @@
 
 ## 5. 판
 
-**SDK 판: 7.0.0** — 계약 동결(아래 「주 판의 약속」 — 공개 표면을 깨는 변경은 주 판에서만). 코드의 한 자리는 `ProjectFormat.SDKVersion.current` 이고 이 칸과 같은 글자다
+**SDK 판: 7.0.1** — 계약 동결(아래 「주 판의 약속」 — 공개 표면을 깨는 변경은 주 판에서만). 코드의 한 자리는 `ProjectFormat.SDKVersion.current` 이고 이 칸과 같은 글자다
 (SDK 시험 `SDKDocumentTests` 가 이 문서를 패키지 안 자리로 읽어 맞댄다 — 한쪽만 고치면 빨강). **저장소의 판 꼬리표가 이 값이다** — 게이트 `qa-sdk-build` 가 HEAD 의 꼬리표(있으면)와 맞댄다 ·
 한 번 찍은 꼬리표는 다시 찍지 않는다(소비자의 `Package.resolved` 가 그 revision 을 쥔다) — 고치면 판을 올린다.
 

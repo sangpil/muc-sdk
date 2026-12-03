@@ -109,7 +109,10 @@ function audit(doc) {
 
   // ③ 시작점 = 실재 · ④ 머리 = 표
   for (const r of rows) {
-    if (!r.starts.length) failures.push(`③ ${r.name} — 시작점 타입 칸이 비었다`);
+    // 자원 모듈(갈래 칸에 「자원 모듈」 — 코드가 없고 공개 이름이 0 인 개인정보 매니페스트 같은 것)은 시작점이 없다 · 머리의 `시작점 :` 줄도 이름 0
+    const resource = /자원 모듈/.test(r.branch);
+    if (!r.starts.length && !resource) failures.push(`③ ${r.name} — 시작점 타입 칸이 비었다`);
+    if (resource && r.starts.length) failures.push(`③ ${r.name} — 자원 모듈은 공개 이름이 0 이라 시작점 칸이 비어야 한다: ${r.starts.join(" · ")}`);
     const fake = r.starts.filter((n) => !real(r.name, n));
     if (fake.length) failures.push(`③ ${r.name} — 시작점 칸의 이름이 그 모듈에 없다: ${fake.join(" · ")}`);
     if (r.heads.length !== 1) { failures.push(`④ ${r.name} — 머리 주석 칸이 파일 하나를 가리키지 않는다(${r.heads.length})`); continue; }

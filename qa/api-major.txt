@@ -1,1 +1,0 @@
-7.0.0 — 프로토콜 판 12: 층의 구성 서술 칸에 앱이 읽나(CompositionField.appReads) · 조각의 표식(CompositionField.snap)을, render 에 안전 영역(RenderRequest.safeArea)을 더해 메시지 꼴이 바뀌었다(공개 이름은 덧붙임만 — 와이어 호환이 깨져 주 판).
