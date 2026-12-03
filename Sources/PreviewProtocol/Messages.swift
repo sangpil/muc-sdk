@@ -35,8 +35,10 @@ public struct ScreenInfo: Codable, Equatable, Sendable {
     public var style: StyleSchema
     /// 픽스처가 **데이터로** 고른 색 역할(정본 실명 → 수 · 상태 전부의 합) — 안 파일 쓰임에 더해 세는 몫(엔진은 픽스처의 꼴을 모른다) · nil = 싣지 않음.
     public var fixtureColorUsage: [String: Int]?
-    public init(name: String, states: [String], style: StyleSchema, fixtureColorUsage: [String: Int]? = nil) {
-        self.name = name; self.states = states; self.style = style; self.fixtureColorUsage = fixtureColorUsage
+    /// 그 화면 뷰가 사는 소스 파일(프로젝트 뿌리 기준 상대 경로) — 엔진의 「Xcode 에서 열기」(쪽 묶음 창 · 층) · nil = 적지 않음.
+    public var source: String?
+    public init(name: String, states: [String], style: StyleSchema, fixtureColorUsage: [String: Int]? = nil, source: String? = nil) {
+        self.name = name; self.states = states; self.style = style; self.fixtureColorUsage = fixtureColorUsage; self.source = source
     }
 }
 
@@ -160,10 +162,6 @@ public struct RenderRequest: Codable, Equatable, Sendable {
     /// 이 장은 쪽이다 — 기기 화면이 아니라 종이 한 쪽(인쇄)을 그린다: 기기 틀(디스플레이 코너 · 안전 영역)을 대지 않는다(코너 0 · 안전 영역 0 ·
     /// 크기에서 기기 꼴을 고르지 않는다). 호스트는 `RenderContext.page` 로 옮긴다. nil = 기기 화면(지금처럼).
     public var page: Bool?
-    /// 이 장의 안전 영역(pt — 위 · 왼쪽 · 아래 · 오른쪽) — 엔진이 다른 손이 그린 장(앱이 찍은 크롬 없는 장) 위에 층을 얹을 때 그 장의 기기 값을 싣는다.
-    /// 호스트는 `RenderContext.safeArea` 로 옮기고 층 · 화면은 기기 틀의 안전 영역 대신 이 값으로 선다. nil = 호스트의 기기 틀 값(지금처럼).
-    /// **쪽 표지(`page`)가 이긴다** — 쪽은 안전 영역이 0 이라 호스트는 이 값을 넘기지 않는다(`RenderContext.safeArea` = nil).
-    public var safeArea: Insets?
     public init(seq: UInt64, screen: String, state: String, style: StyleValues? = nil, theme: String? = nil, size: Size, scale: Double,
                 layers: [LayerState]? = nil, frames: Bool? = nil, scroll: Double? = nil, fixture: JSONValue? = nil, layersOnly: Bool? = nil) {
         self.init(seq: seq, screen: screen, state: state, style: style, theme: theme, size: size, scale: scale, layers: layers, frames: frames,
@@ -180,16 +178,9 @@ public struct RenderRequest: Codable, Equatable, Sendable {
     public init(seq: UInt64, screen: String, state: String, style: StyleValues? = nil, theme: String? = nil, size: Size, scale: Double,
                 layers: [LayerState]? = nil, frames: Bool? = nil, scroll: Double? = nil, fixture: JSONValue? = nil, layersOnly: Bool? = nil,
                 drawn: Bool? = nil, page: Bool?) {
-        self.init(seq: seq, screen: screen, state: state, style: style, theme: theme, size: size, scale: scale, layers: layers, frames: frames,
-                  scroll: scroll, fixture: fixture, layersOnly: layersOnly, drawn: drawn, page: page, safeArea: nil)
-    }
-    /// 안전 영역을 싣는 꼴 — `safeArea` 는 기본값 없이 받는다(위의 세 손과 겹치지 않게 · 6.x 의 공개 손은 그대로 둔다).
-    public init(seq: UInt64, screen: String, state: String, style: StyleValues? = nil, theme: String? = nil, size: Size, scale: Double,
-                layers: [LayerState]? = nil, frames: Bool? = nil, scroll: Double? = nil, fixture: JSONValue? = nil, layersOnly: Bool? = nil,
-                drawn: Bool? = nil, page: Bool? = nil, safeArea: Insets?) {
         self.seq = seq; self.screen = screen; self.state = state; self.style = style; self.theme = theme
         self.size = size; self.scale = scale; self.layers = layers; self.frames = frames; self.scroll = scroll
-        self.fixture = fixture; self.layersOnly = layersOnly; self.drawn = drawn; self.page = page; self.safeArea = safeArea
+        self.fixture = fixture; self.layersOnly = layersOnly; self.drawn = drawn; self.page = page
     }
 }
 

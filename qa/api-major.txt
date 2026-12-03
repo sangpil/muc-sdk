@@ -1,0 +1,1 @@
+8.0.0 — 프로토콜 판 13: 상태 목록에 시안(AppScreenState.variants · AppScreenVariant) · 등록부 화면에 소스(ScreenInfo.source)를 더하고 render 의 안전 영역(RenderRequest.safeArea · RenderContext.safeArea · 그 두 init)을 걷었다 — 와이어 호환이 깨지고 공개 이름이 빠져 주 판. 상태 목록 자기 검사(problems)가 id 글자 규칙 · 예약어 · 시안을 더 잰다.
