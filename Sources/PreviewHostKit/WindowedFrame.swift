@@ -20,9 +20,9 @@ import SwiftUI
 //   · 그리다 못하면 nil — 부르는 쪽이 `ImageRenderer` 의 그림을 그대로 쓴다.
 
 @MainActor
-enum HostedCapture {
+enum WindowedFrame {
     /// 한 장. `dark` 면 창의 외양을 어둡게(시스템 컨트롤이 따른다). 안정될 때까지(같은 그림이 이어질 때 · 최소 바퀴 뒤) 짧게 기다려 찍는다 — 합쳐 시한 안.
-    static func capture(_ view: AnyView, size: CGSize, scale: CGFloat, dark: Bool) async -> CGImage? {
+    static func render(_ view: AnyView, size: CGSize, scale: CGFloat, dark: Bool) async -> CGImage? {
         guard size.width >= 1, size.height >= 1, scale > 0 else { return nil }
         let px = (w: Int((size.width * scale).rounded()), h: Int((size.height * scale).rounded()))
         guard px.w >= 1, px.h >= 1, px.w <= 16384, px.h <= 16384 else { return nil }

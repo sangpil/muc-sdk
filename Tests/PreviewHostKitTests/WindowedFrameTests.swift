@@ -6,13 +6,13 @@ import SwiftUI
 import Testing
 
 // 창에 올려 찍기 — 창 없는 렌더(`ImageRenderer`)는 시스템(AppKit)이 몸을 그리는 뷰(입력 칸 · 고르개 · 목록 …)의 자리에 노란 바탕 + 금지 표시를 그린다.
-// `FrameRenderer.renderFrame` 은 그 자리표시(`UnrenderablePlaceholder`)를 알아보면 같은 뷰를 화면 밖의 창에 올려 다시 찍는다(`HostedCapture`).
+// `FrameRenderer.renderFrame` 은 그 자리표시(`UnrenderablePlaceholder`)를 알아보면 같은 뷰를 화면 밖의 창에 올려 다시 찍는다(`WindowedFrame`).
 // 붙드는 것: ① 자리표시를 알아보는 손(합성 바이트 — 경계 · 정확한 노랑만) ② 시스템 뷰가 든 장은 자리표시 없이 같은 크기로 나온다 ③ 시스템 뷰가 없는 장은 `render` 와 바이트까지 같다(창을 세우지 않는다)
 // ④ 노랑 + 빨강이 앱 디자인에 있어도(시스템 뷰 없음) 창 없는 그림이 그대로 선다 ⑤ 어두운 외양은 어두운 그림.
 
 @Suite("창에 올려 찍기 — 시스템 뷰의 자리표시")
 @MainActor
-struct HostedCaptureTests {
+struct WindowedFrameTests {
     static let size = CGSize(width: 390, height: 360)
 
     /// 시스템 뷰가 몸을 그리는 장 — 입력 칸 · 고르개 · 날짜 · 목록(창 없는 렌더가 자리표시로 대신하는 것들).
