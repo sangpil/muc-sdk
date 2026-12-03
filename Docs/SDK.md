@@ -171,6 +171,14 @@ macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로
 
 **`PreviewHostKit`** — 호스트 런타임(macOS 전용). 계약 + AppKit · SwiftUI · CoreGraphics · ImageIO · UniformTypeIdentifiers · PDFKit · Observation · SDK `ScreenMarks` · `LaunchTrace` · `PreviewWire`. **프로젝트를 모른다** — 프로젝트의 호스트 실행물이 등록부를 넘긴다.
 
+**창에 올려 찍기**(7.0.2 · `PreviewHostKit` 안의 손 — 공개 이름 0) — 창 없는 렌더(`ImageRenderer`)는 시스템(AppKit)이 몸을 그리는 뷰(`List` · `Form` · `TabView` · `TextField` · `Picker` · `DatePicker` · 단추 꼴 …)의
+자리에 **노란 바탕 + 빨간 금지 표시**를 그린다(그런 뷰가 뿌리를 이루면 그 장 통째로). 호스트는 장을 그린 뒤 그 자리표시를 알아보면(노랑 255·204·0 + 금지 표시의 빨강이 그림 넓이에 비례하는 문턱 이상 — 작은 카드 썸네일은 문턱이 낮다)
+같은 뷰를 화면 밖의 창(활성화하지 않는 패널 · 마우스 · 키를 받지 않는다)에 올려 레이어를 비트맵에 그려(`CALayer.render` — 화면 기록 권한이 필요 없다) 다시 찍고, **노랑 · 빨강이 모두 앞 그림의 반 이하로 줄고 크기가 같을 때만** 그 그림을 쓴다.
+자리표시가 없는 장은 창을 세우지 않고 창 없는 그림 그대로다(바이트까지). 창에 올린 그림은 macOS 의 시스템 컨트롤 꼴이고 `Form` 은 iPhone 틀의 기본 꼴(`.grouped`)로 그린다(앱이 `formStyle` 을 따로 주면 그것이 이긴다) ·
+앱(iOS) 그대로의 모습은 엔진의 시뮬레이터 찍기(`--via sim`)의 몫이다. 어두운 외양(`theme` = `dark`)이면 창의 외양을 어둡게. 못 찍으면 창 없는 그림을 그대로 낸다 — 엔진이 그 그림에서 자리표시를 알아보고 화면 지도에 까닭을 말한다.
+**렌더러는 놓기 전에 갈아 끼운다**(`retire`) — 시스템 뷰가 든 `ImageRenderer` 를 그대로 놓으면 그래프가 업데이트 밖에서 그 뷰를 걷다가 SwiftUI 가 호스트를 죽인다(macOS 27.2 실측 · 화면을 바꿔 다음 render 가 렌더러를 새로 세울 때 ·
+「no current update to enqueue action to」) — 호스트는 렌더러를 바꾸거나 닫을 때 빈 뷰로 한 번 그린 뒤 놓는다. **알려진 한계** — 그린 글줄 · 요소 바탕(`render.drawn`)은 창 없는 렌더의 PDF 수집이라 시스템 뷰의 글은 비고(창에 올려 찍은 그림과 다른 렌더에서 읽는다) · 비동기 원천이 창에 올라온 뒤에야 차는 화면은 `prepare` 로 기다려 주지 않으면 채우는 중 그림이 될 수 있다(안정 판정은 최소 0.2 s · 같은 그림 두 바퀴). 프로토콜 판 12 그대로(와이어 변화 0).
+
 | 이름 | 약속 | 무엇 |
 |---|---|---|
 | `PreviewHost` | 프로젝트 | 진입점 `PreviewHost.main(name:screens:layers:ia:frames:tokensBuilt:arguments:onTokensChanged:)`(`ia` · `frames` · `tokensBuilt` = hello 에 싣는 프로젝트 데이터 · 기본 nil · `arguments` 기본 = 실행 인자 · `onTokensChanged` = 엔진의 `tokensChanged` 를 받았을 때 프로젝트가 토큰을 다시 읽는 손 · 기본 빈 손) — `--socket <경로>` ⟂ `--folder <프로젝트 폴더>` · `--activity none` · 등록부 셈 · 소켓 듣기 · **연결 = 세션**(듣기는 프로세스 수명 동안 열려 있어 같은 자리로 연결을 여럿 받는다 — 세션마다 hello · seq · 공유 메모리 · 창이 따로 · 세션이 닫히면 그 세션의 창 · 칸을 거둔다) · `hello` 를 NSApplication 을 세우기 전에 · 엔진이 떠나면 끝난다(연결이 모두 끊기고 짧은 유예 안에 다시 붙지 않거나 · 붙기 전이라도 띄운 프로세스가 끝나면 — 고아로 남지 않는다 · 소켓 파일은 끝날 때 지운다) · 모르는 인자는 건너뛴다 |
@@ -225,7 +233,7 @@ macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로
 
 ## 5. 판
 
-**SDK 판: 7.0.1** — 계약 동결(아래 「주 판의 약속」 — 공개 표면을 깨는 변경은 주 판에서만). 코드의 한 자리는 `ProjectFormat.SDKVersion.current` 이고 이 칸과 같은 글자다
+**SDK 판: 7.0.2** — 계약 동결(아래 「주 판의 약속」 — 공개 표면을 깨는 변경은 주 판에서만). 코드의 한 자리는 `ProjectFormat.SDKVersion.current` 이고 이 칸과 같은 글자다
 (SDK 시험 `SDKDocumentTests` 가 이 문서를 패키지 안 자리로 읽어 맞댄다 — 한쪽만 고치면 빨강). **저장소의 판 꼬리표가 이 값이다** — 게이트 `qa-sdk-build` 가 HEAD 의 꼬리표(있으면)와 맞댄다 ·
 한 번 찍은 꼬리표는 다시 찍지 않는다(소비자의 `Package.resolved` 가 그 revision 을 쥔다) — 고치면 판을 올린다.
 

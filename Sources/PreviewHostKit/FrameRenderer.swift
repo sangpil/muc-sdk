@@ -40,12 +40,46 @@ public final class FrameRenderer {
         r.proposedSize = ProposedViewSize(size)
         r.scale = scale
         guard let img = r.cgImage else { throw PreviewHostError.renderFailed("ImageRenderer 가 이미지를 내지 않았다") }
-        // 꼴이 바뀌면(다른 OS · 넓은 색역 설정) 조용히 바꿔 쓰지 않고 멈춘다 — 프로토콜 형식이 곧 이 꼴이다
+        return try Self.checked(img)
+    }
+
+    /// 한 장 — `render` 와 같되, 창 없는 그림이 시스템 뷰의 자리표시(노란 바탕 + 금지 표시 — `UnrenderablePlaceholder`)를 품었으면 같은 뷰를 화면 밖의 창에 올려 다시 찍는다
+    /// (`WindowedFrame`). 창에 올려 찍은 그림은 자리표시를 걷어 냈을 때만 쓴다(노랑 · 빨강이 앞 그림의 반 이하 · 크기가 같을 때) — 못 찍거나 걷어 내지 못하면 창 없는 그림 그대로다.
+    /// 자리표시가 없는 장은 `render` 와 바이트까지 같다(창을 세우지 않는다). 렌더러의 뷰 그래프(`drawn` 의 수집)는 창 없는 쪽이 갖는다.
+    package func renderFrame(_ view: AnyView, size: CGSize, scale: CGFloat, dark: Bool) async throws -> Frame {
+        let plain = try render(view, size: size, scale: scale)
+        let before = UnrenderablePlaceholder.measure(plain)
+        guard before.present else { return plain }
+        // 창은 창 없는 그림과 같은 크기로 세운다 — 뷰가 제안된 크기를 다 채우지 않으면(고정 크기 목록 …) 창 없는 그림은 뷰의 크기이고 프레임 크기가 그림 크기다
+        let shown = CGSize(width: CGFloat(plain.w) / scale, height: CGFloat(plain.h) / scale)
+        guard let image = await WindowedFrame.render(view, size: shown, scale: scale, dark: dark), let hosted = try? Self.checked(image),
+              hosted.w == plain.w, hosted.h == plain.h else { return plain }
+        let after = UnrenderablePlaceholder.measure(hosted)
+        // 자리표시가 걷혔나 — 노랑 · 빨강이 모두 반 이하로 줄었을 때만(앱 디자인에 같은 두 색이 있으면 창에 올려도 줄지 않는다 · 앱의 노랑이 자리표시보다 넓어도 자리표시만큼은 준다)
+        return after.yellow * 2 <= before.yellow && after.red * 2 <= before.red ? hosted : plain
+    }
+
+    /// 프로토콜 형식(RGBA8 앞곱 sRGB · 줄 = 폭×4)을 지킨 장만 프레임으로 — 꼴이 바뀌면(다른 OS · 넓은 색역 설정) 조용히 바꿔 쓰지 않고 멈춘다.
+    private static func checked(_ img: CGImage) throws -> Frame {
         guard img.bitsPerPixel == 32, img.bitsPerComponent == 8, img.alphaInfo == .premultipliedLast,
               img.bitmapInfo.intersection(.byteOrderMask).rawValue == 0, img.colorSpace?.name == CGColorSpace.sRGB,
               let data = img.dataProvider?.data, CFDataGetLength(data) >= img.bytesPerRow * img.height
         else { throw PreviewHostError.renderFailed("ImageRenderer 꼴이 RGBA8 앞곱 sRGB 가 아니다: \(img.bitmapInfo.rawValue) · \(String(describing: img.colorSpace?.name))") }
         return Frame(image: img, data: data, w: img.width, h: img.height, stride: img.bytesPerRow)
+    }
+
+    /// 렌더러를 놓기 전에 부른다 — 뷰 그래프를 빈 뷰로 갈아 끼워 한 번 그린 뒤 비운다.
+    /// 시스템(AppKit)이 몸을 그리는 뷰(`List` · `TabView` · 입력 칸 …)가 든 `ImageRenderer` 는 갈아 끼움 없이 놓으면(`deinit`) 그래프가 업데이트 밖에서 그 뷰를 걷다가
+    /// SwiftUI 가 「no current update to enqueue action to」로 호스트를 죽인다(실측: macOS 27.2 — 화면을 바꿔 다음 render 가 렌더러를 새로 세울 때) —
+    /// 갈아 끼움은 업데이트 안에서 일어나므로 그 뷰가 안전하게 걷힌다. 이 뒤의 렌더러는 쓰지 않는다(`render` 가 다시 세운다).
+    package func retire() {
+        guard let r = renderer else { view = nil; return }
+        r.content = DrawnRoot(content: AnyView(EmptyView()), collecting: false)
+        r.proposedSize = ProposedViewSize(width: 1, height: 1)
+        r.scale = 1
+        _ = r.cgImage
+        renderer = nil
+        view = nil
     }
 
     /// 방금 그린 장을 벡터(PDF 한 쪽)로 한 번 더 그려 그린 글줄 · 요소 바탕을 읽는다(`DrawnMarks` · `render.drawn`) — `render(_:size:scale:)` 뒤에 같은 렌더러로.
