@@ -170,7 +170,7 @@ final class HostServer {
             appliedSeq = max(appliedSeq, r.seq)
             var fresh = r
             fresh.seq = 0; fresh.frames = nil; fresh.drawn = nil
-            if fresh != renderKey { renderer = FrameRenderer(); renderKey = fresh }
+            if fresh != renderKey { renderer?.retire(); renderer = FrameRenderer(); renderKey = fresh }
             let key = "\(r.screen)|\(r.state)"
             if current?.key != key {
                 guard let screen = screens[r.screen] else { throw PreviewHostError.unknownScreen(r.screen) }
@@ -184,19 +184,19 @@ final class HostServer {
             guard await prepared(session, context(r, offscreen: true)) else { return }
             // 자기 창이 서 있으면 그 창도 새 값 · 틀로(답은 늘 그 값의 프레임 — 엔진이 창 밑에 둔다)
             if let p = presenter { p.resize(to: CGSize(width: r.size.w, height: r.size.h)); p.update(session.view(context(r, offscreen: false))) }
-            try produce(seq: r.seq, recv: recv, start: start)
+            try await produce(seq: r.seq, recv: recv, start: start)
             HostTrace.mark("프레임 보냄 \(r.seq)")
         case .tokensChanged(let t):
             onTokensChanged()
-            renderer = FrameRenderer(); renderKey = nil   // 토큰 값이 바뀌었다 — 앞 장의 뷰 그래프를 버린다
+            renderer?.retire(); renderer = FrameRenderer(); renderKey = nil   // 토큰 값이 바뀌었다 — 앞 장의 뷰 그래프를 버린다
             if let cur = current, let req = request { guard await prepared(cur.session, context(req, offscreen: true)) else { return } }
             if let p = presenter, let req = request, let cur = current { p.update(cur.session.view(context(req, offscreen: false))) }
-            try produce(seq: t.seq, recv: recv, start: start)
+            try await produce(seq: t.seq, recv: recv, start: start)
         case .shot(let s):
             guard let req = request, let cur = current else { throw PreviewHostError.noSession }
             guard await prepared(cur.session, context(req, offscreen: true)) else { return }
             let t0 = PreviewClock.now()
-            let f = try renderer.render(cur.session.view(context(req, offscreen: true)), size: CGSize(width: req.size.w, height: req.size.h), scale: req.scale)
+            let f = try await renderer.renderFrame(cur.session.view(context(req, offscreen: true)), size: CGSize(width: req.size.w, height: req.size.h), scale: req.scale, dark: req.theme == "dark")
             try FrameRenderer.writePNG(f.image, to: URL(fileURLWithPath: s.path))
             try conn.send(.ack(Ack(seq: s.seq, applied: appliedSeq, ms: PreviewClock.ms(t0, PreviewClock.now()))))
         case .window(let w):
@@ -229,6 +229,7 @@ final class HostServer {
         waiting?.finish(); waiting = nil   // 기다리던 준비를 취소하고 놓는다 — 줄은 닫힘을 보고 남은 우편을 버린다
         _ = mailbox.drain()
         presenter?.hide(); presenter = nil
+        renderer?.retire()
         region = nil; current = nil; request = nil; renderer = nil
     }
 
@@ -242,7 +243,7 @@ final class HostServer {
             pres.update(cur.session.view(context(req, offscreen: false)))
             ackAfterCommit(seq: p.seq, recv: recv, start: start, before: before)
         } else {
-            try produce(seq: p.seq, recv: recv, start: start)
+            try await produce(seq: p.seq, recv: recv, start: start)
         }
     }
 
@@ -254,11 +255,11 @@ final class HostServer {
 
     /// 지금 값으로 한 장 — 소켓(전송 A)이면 렌더러 바이트를 그대로 `writev`(사용자 공간 복사 0) ·
     /// 칸(전송 B)이면 칸에 memcpy 한 번 하고 칸 번호만 보낸다.
-    private func produce(seq: UInt64, recv: UInt64, start: UInt64) throws {
+    private func produce(seq: UInt64, recv: UInt64, start: UInt64) async throws {
         guard let req = request, let cur = current else { throw PreviewHostError.noSession }
         let view = cur.session.view(context(req, offscreen: true))
         let t0 = PreviewClock.now()
-        let f = try renderer.render(view, size: CGSize(width: req.size.w, height: req.size.h), scale: req.scale)
+        let f = try await renderer.renderFrame(view, size: CGSize(width: req.size.w, height: req.size.h), scale: req.scale, dark: req.theme == "dark")
         let t1 = PreviewClock.now()
         let payload: FramePayload
         var body: UnsafeRawBufferPointer?
