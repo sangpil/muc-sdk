@@ -163,6 +163,30 @@ private func writeFixture(_ text: String = fixture) throws -> URL {
         #expect(p.color("ink", theme: "light")?.hex == "#123456")
     }
 
+    /// 여러 스레드가 읽는 동안 다른 스레드가 `invalidate()` 로 다시 읽게 해도 읽기는 새로 읽기와 겹치지 않는다
+    /// — 겹침은 스레드 검사(`swift test --sanitize=thread`)가 잡는다. 여기서는 어느 읽기도 반쯤 선 표를 보지 않는다.
+    @Test func readsStayWholeWhileAnotherThreadForcesRereads() throws {
+        let url = try writeFixture(); defer { TestScratch.remove(url) }
+        let p = SoTColorProvider(tokensJSONURL: url)
+        let roles = p.entries().map(\.name), themes = p.themes()
+        #expect(!roles.isEmpty && !themes.isEmpty)
+        let wrong = NSLock()
+        nonisolated(unsafe) var failures = 0
+        DispatchQueue.concurrentPerform(iterations: 8) { worker in
+            var bad = 0
+            for i in 0..<300 {
+                if worker == 0 { p.invalidate(); continue }
+                let role = roles[i % roles.count]
+                if p.entry(role)?.name != role || p.entries().count != roles.count || p.themes() != themes
+                    || p.index().count != roles.count || p.roleName(forCamel: ColorRoleNaming.camel(role)) != role { bad += 1 }
+                _ = p.sceneSlotAliases()
+                _ = p.roleGroups()
+            }
+            wrong.withLock { failures += bad }
+        }
+        #expect(failures == 0)
+    }
+
     @Test func missingOrBrokenFileIsEmpty() throws {
         #expect(SoTColorProvider(tokensJSONURL: URL(fileURLWithPath: "/var/empty/none.json")).entries().isEmpty)
         let broken = try writeFixture("{ not json"); defer { TestScratch.remove(broken) }

@@ -138,15 +138,15 @@ public final class SoTColorProvider: ColorTokenProvider, @unchecked Sendable {
     private var cachedCamel: [String: String] = [:]
     public init(tokensJSONURL: URL) { self.tokensJSONURL = tokensJSONURL }
 
-    public func themes() -> [ThemeInfo] { refreshIfNeeded(); return cachedThemes }
-    public func entries() -> [ColorEntry] { refreshIfNeeded(); return cachedEntries }
-    public func index() -> [String: ColorEntry] { refreshIfNeeded(); return cachedIndex }
-    public func entry(_ name: String) -> ColorEntry? { refreshIfNeeded(); return cachedIndex[name] }
-    public func roleName(forCamel camel: String) -> String? { refreshIfNeeded(); return cachedCamel[camel] }
+    public func themes() -> [ThemeInfo] { current { cachedThemes } }
+    public func entries() -> [ColorEntry] { current { cachedEntries } }
+    public func index() -> [String: ColorEntry] { current { cachedIndex } }
+    public func entry(_ name: String) -> ColorEntry? { current { cachedIndex[name] } }
+    public func roleName(forCamel camel: String) -> String? { current { cachedCamel[camel] } }
     /// 씬 칸의 별칭(`semantic.$sceneSlots` — `SceneSlotNaming`) · 칸이 없으면 빈 표.
-    public func sceneSlotAliases() -> [String: String] { refreshIfNeeded(); return lock.withLock { cachedAliases } }
+    public func sceneSlotAliases() -> [String: String] { current { cachedAliases } }
     /// 색 역할의 묶음(`semantic.$group` — `ColorRoleGroups`) · 칸이 없으면 `.none`.
-    public func roleGroups() -> ColorRoleGroups { refreshIfNeeded(); return lock.withLock { cachedGroups } }
+    public func roleGroups() -> ColorRoleGroups { current { cachedGroups } }
     private var cachedAliases: [String: String] = [:]
     private var cachedGroups = ColorRoleGroups.none
 
@@ -154,8 +154,14 @@ public final class SoTColorProvider: ColorTokenProvider, @unchecked Sendable {
     /// 저장 직후 강제로 다시 읽게 한다(mtime 확인 주기를 기다리지 않고).
     public func invalidate() { lock.lock(); lastStat = .distantPast; cachedAt = nil; lock.unlock() }
 
-    private func refreshIfNeeded() {
+    /// 새로 읽기와 꺼내 읽기는 한 잠금 안이다 — 다른 스레드가 다시 읽는 동안 반쯤 바뀐 표를 읽지 않는다.
+    private func current<T>(_ read: () -> T) -> T {
         lock.lock(); defer { lock.unlock() }
+        refreshLocked()
+        return read()
+    }
+
+    private func refreshLocked() {
         // 그리기마다(역할 수백 번) 파일 stat 을 하지 않는다 — 0.5 s 에 한 번만 mtime 을 본다
         let now = Date()
         guard now.timeIntervalSince(lastStat) > 0.5 || cachedEntries.isEmpty else { return }
