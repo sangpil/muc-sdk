@@ -22,7 +22,7 @@ struct Words: Decodable, Sendable {
         let gradePre, gradePost, gradeSpaced, universityGrade, seasonAfter: String
         let ageExact, firstBirthday, sixtieth, age, bandMark, bandTime, bandPart, counted, ageBand: String
         let bornYear, bornDay, school, examDay, gapYear: String
-        let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, olInside, yearPart, gradeMonth, bornInMonth, daysTogether, joinedWordGuard, afterWord, thenNext: String
+        let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, olInside, yearPart, gradeMonth, bornInMonth, daysTogether, joinedWordGuard, afterWord, agoUnit, agoWord, countedSpan, eventNoun, anchorEnd, anchorGap, anchoredOffset, anchoredBefore, thenNext: String
         let comparedWith, comparedTail, comparedVague, decadeNoun, yearsAgoBefore, yearsAgoMonth, ownYearMonth: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, within, quotedWhole, quoted, timeWord, namedTime, agoTail, yearsCount: String

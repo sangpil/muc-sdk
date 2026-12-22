@@ -452,7 +452,8 @@ struct DayReader: Sendable {
     /// 때가 아닌 것을 가린 글 — 공개 손 다섯이 읽기 전에 한 번(가린 토막 밖 글은 그대로).
     ///   해가 아닌 긴 수의 덩이는 빈칸으로 · 이름 · 인용(낫표 · 따옴표 안 · 「X(이)라는 · (이)란 · (이)라고」 앞의 때 낱말)과
     ///   뒤에 낱말이 이은 「전」 앞의 햇수(「20년 전통」) · 붙여 쓴 「어제오늘」 · 해 없는 「N월생」 · 나이 차(「두 살 어린 · 두 살 터울 · 두 살짜리」)는 가름 글자로 ·
-    ///   「N일 · 주 · 달 · 년」과 「후」로 시작하는 낱말(「후배 · 후기 · 후회」 — 닫힌 목록) 사이는 가른다 · 두 주가 아닌 「이 주 · 일주」(「이 주 전체」 · 「매일 주전자」 · 「세계 일주 후」)는 가름 글자로 · 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해」로 바꾼다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
+    ///   「N일 · 주 · 달 · 년」과 「후」로 시작하는 낱말(「후배 · 후기 · 후회」 — 닫힌 목록) 사이는 가른다 · 다른 낱말의 첫 글자인 「전」(「세 달 전시」)도 가른다 ·
+    ///   앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 가름 글자로 · 두 주가 아닌 「이 주 · 일주」(「이 주 전체」 · 「매일 주전자」 · 「세계 일주 후」)는 가름 글자로 · 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해」로 바꾼다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
     static func masked(_ text: String, words: Words) -> String {
         var s = hidden(text, words: words)
         if words.may("thisWithin", s) { s = thisNamed(s, words) }
@@ -468,6 +469,11 @@ struct DayReader: Sendable {
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("ageEach", s) { s = eachAge(s, p) }
         if words.may("afterWord", s) { s = Rx.replacing(s, p.afterWord, with: "$1 " + SpanReader.gap + " ") }
+        // 「전」이 다른 낱말의 첫 글자면(「세 달 전시」) 그 글자만 가른다 — 앞의 날(「5월 3일 전시」)은 남는다
+        if words.may("agoWord", s) { s = Rx.replacing(s, p.agoWord, with: "$1 " + SpanReader.gap + " ") }
+        // 앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 기준 시각에서 세지 않는다 — 센 토막을 가르고 앞 사건의 읽음만 남긴다
+        for (name, pattern) in [("anchoredOffset", p.anchoredOffset), ("anchoredBefore", p.anchoredBefore)]
+        where words.may(name, s) { s = Rx.replacing(s, pattern, with: "$1 " + SpanReader.gap + " ") }
         return s
     }
 

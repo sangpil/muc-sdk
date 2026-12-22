@@ -134,15 +134,15 @@ struct Said: Sendable, CustomTestStringConvertible {
     ])
     func ageBandIsDefault(_ s: String, _ expect: String) { #expect(said(s, "born", now: later) == expect, "\(s)") }
 
-    /// 「N년 전」의 「전」 뒤에 낱말이 이으면 햇수다 — 토씨 · 빈칸 · 쉼표 · 끝이면 때다.
+    /// 「N년 · N일 전」의 「전」 뒤에 낱말이 이으면 때가 아니다(「40년 전통」 · 「3일 전시」) — 토씨 · 빈칸 · 쉼표 · 끝이면 때다.
     @Test(arguments: [
         ("40년 전통 찻집에 들렀다", "ask:noExpression"),
         ("6년전갔다", "2034-01-01..2034-12-31 year relative none"),
         ("6년 전여름에 갔다", "2034-01-01..2034-12-31 circa relative soft"),
         ("그저께 40년 전통 찻집에 들렀다", "2040-10-08..2040-10-08 exact relative none"),
         ("6년 전부 맡겼다", "ask:noExpression"),
-        ("3일 전시를 열었다", "2040-10-07..2040-10-07 exact relative none"),
-        ("이틀 전화가 끊겼다", "2040-10-08..2040-10-08 exact relative none"),
+        ("3일 전시를 열었다", "ask:noExpression"),
+        ("이틀 전화가 끊겼다", "ask:noExpression"),
         ("40년 전 통나무를 옮겼다", "2000-01-01..2000-12-31 year relative none"),
         ("6년 전, 통나무를 옮겼다", "2034-01-01..2034-12-31 year relative none"),
         ("6년 전부터 가꿨다", "2034-01-01..2034-12-31 year relative none"),
@@ -1159,6 +1159,8 @@ struct Said: Sendable, CustomTestStringConvertible {
             ("thisWithin", p.thisWithin, ["이 달 안에", "이달 이내에", "이 주 안으로", "이 해 안엔"]),
             ("length", p.length, ["한 달 동안", "반년 동안", "3일 동안에는", "일주일 동안"]),
             ("weekNoun", p.weekNoun, ["이 주 전체", "매일 주전자", "세계 일주 후"]),
+            ("agoWord", p.agoWord, ["세 달 전시", "이틀 전시회"]), ("anchoredBefore", p.anchoredBefore, ["결혼하기 세 달 전", "이사 사흘 전"]),
+            ("anchoredOffset", p.anchoredOffset, ["결혼하고 세 달 뒤", "입사 3개월 후", "결혼하고 세 달 안에", "결혼하고 세 달 이내"]),
         ]
         #expect(Set(samples.map(\.0)) == Set(w.gates.keys))
         for (name, pattern, texts) in samples { for s in texts { #expect(Rx.has(s, pattern) && w.may(name, s), "\(name) — \(s)") } }
