@@ -3,10 +3,11 @@ import Foundation
 // 말한 끝 읽기 — `resolveEnd`(말한 끝 날 · 「N박」)에 끝 날 없이 말한 기간 둘을 더한다.
 //   「…부터 지금까지」 = 끝은 기준 시각의 날(낱말 표 `nowWords`) · 「반년 동안 · 한 달 동안 · 3일 동안」 = 시작에서 그 길이가 지난 마지막 날 = 시작 + 길이 − 1일
 //   (「3박 4일」이 시작 + 3일 · 「3일부터 5일까지」가 5일인 것과 같은 끝 — 끝 날은 기간 안의 마지막 날이다).
-//   길이 셈은 년 · 월 · 일끼리 한다(틈도 겹침도 없는 달력 — 시간대 · 서머타임이 날을 흔들지 않고, 날은 기준 시간대의 정오로 세운다) ·
-//   달 · 해 더하기는 그 달에 그날이 없으면 그 달의 마지막 날이다(1월 31일 + 1달 = 2월 28일 ⟂ 29일 · 2월 29일 + 1년 = 2월 28일).
+//   길이 셈은 년 · 월 · 일끼리 한다(틈도 겹침도 없는 달력 `SpanReader.D` — 시간대 · 서머타임이 날을 흔들지 않고, 날은 기준 시간대의 정오로 세운다) ·
+//   달 · 해 더하기는 시작의 날에서 하루를 뺀 날을 그 달에 놓고, 그 달에 그날이 없으면 그 달의 마지막 날이다(1월 31일 + 1달 = 2월 28일 ⟂ 29일 · 2월 29일 + 1년 = 2월 28일 ·
+//   1일 시작이면 그 앞 달의 마지막 날 · 12월 31일 + 2달 = 2월 29일 ⟂ 28일).
 //   끝 날의 정밀도는 시작의 것을 그대로 쓴다(말한 길이가 시작보다 곱게 만들지 않는다) · 한 해 넘는 시기(`period`)가 시작이면 길이를 셈하지 않는다.
-//   지어내지 않는다: 시작이 없는 길이 · 길이가 둘 이상 · 수 없는 길이(「몇 달 · 한동안」) · 이미 끝을 말했으나 못 읽는 글(「…부터 …까지」) · 「N박」 곁의 길이 ·
+//   지어내지 않는다: 시작이 없는 길이 · 길이가 둘 이상 · 겹친 길이(「1년 6개월 동안」) · 수 없는 길이(「몇 달 · 한동안」) · 이미 끝을 말했으나 못 읽는 글(「…부터 …까지」) · 「N박」 곁의 길이 ·
 //   기준 날이 시작보다 앞선 「지금까지」는 nil 이다.
 
 extension DayReader {
@@ -31,8 +32,9 @@ extension DayReader {
         let p = words.patterns
         guard s.precision != .period, words.may("length", spaced) else { return nil }
         let text = Rx.oneSpace(spaced)
-        let found = Rx.all(text, p.length)
-        guard found.count == 1, let g = Rx.groups(text, p.length) else { return nil }
+        guard Rx.all(text, p.length).count == 1, let m = Rx.first(text, p.length),
+              !Rx.has(String(text[..<m.range.lowerBound]), p.lengthLead) else { return nil }
+        let g = m.g
         var months = 0, days = 0
         if !g[0].isEmpty { months = 6 }
         else if let d = words.nativeDays.first(where: { $0.word == g[1] }) { days = d.value }
@@ -44,13 +46,14 @@ extension DayReader {
             else if words.monthUnits.contains(unit) { months = n }
             else { months = 12 * n }
         }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        guard let first = calendar.date(from: DateComponents(year: s.year, month: s.month, day: s.day, hour: 12)),
-              let after = calendar.date(byAdding: months > 0 ? .month : .day, value: months > 0 ? months : days, to: first),
-              let last = calendar.date(byAdding: .day, value: -1, to: after) else { return nil }
-        let c = calendar.dateComponents([.year, .month, .day], from: last)
-        guard let y = c.year, let m = c.month, let d = c.day else { return nil }
-        return make(noon(y, m, d), s.precision)
+        let first = SpanReader.D(s.year, s.month, s.day)
+        let last: SpanReader.D
+        if months > 0 {
+            let after = first.adding(.month, months)
+            last = first.d == 1 ? after.adding(.day, -1) : SpanReader.D(after.y, after.m, min(first.d - 1, SpanReader.D.last(after.y, after.m).d))
+        } else {
+            last = first.adding(.day, days - 1)
+        }
+        return make(noon(last.y, last.m, last.d), s.precision)
     }
 }
