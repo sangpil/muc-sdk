@@ -31,6 +31,8 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
         "우리 애 대학 때", "애 초등학교 때", "우리 애 세 살 때", "큰애 어릴 때", "둘째 애 유치원 때", "우리애 대학 때", "애들 어릴 때",
         "아이들 초등학교 때", "첫째 대학 때", "둘째 초등학교 때", "아들내미 대학 때", "자녀 대학 때", "우리 애 결혼했을 때", "누나의 결혼 때",
         "아들은 세 살 때 걸었다",
+        "민성이 형 결혼했을 때", "지성 형 입대 때", "근데 너 결혼할 때", "내가 너 결혼할 때", "엄마가 너 태어났을 때",
+        "동생은 대학 때 만난 여자친구와 결혼했다", "언니는 고등학교 때 사귄 사람과 헤어졌다", "친구 아내의 출산 때", "친구 아내 출산 때", "막내가 출산했을 때",
     ])
     func othersLifeGivesNoDay(_ s: String) { #expect(whose(s) == "ask:noExpression", "\(s)") }
 
@@ -66,6 +68,7 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
         ("허락을 받아내 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
         ("아내는 대학 때 만났다", "2089-03-01..2096-02-29 period schoolStage soft"),
         ("그 친구는 초등학교 때 만났다", "2077-03-01..2083-02-28 period schoolStage soft"),
+        ("우리 아내의 출산 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
         ("우리 애 낳았을 때","2095-01-31..2095-01-31 exact lifeEvent soft"),
         ("연애하던 대학 때", "2089-03-01..2096-02-29 period schoolStage soft"),
         ("동생이 2090년에 결혼했을 때", "2090-01-01..2090-12-31 year absolute none"),

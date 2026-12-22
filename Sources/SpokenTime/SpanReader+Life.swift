@@ -210,7 +210,12 @@ extension SpanReader {
     }
 
     /// 남의 일 — 바로 앞 글이 다른 사람(낱말 표의 한 목록)으로 끝나면 내 일이 아니다. `shared`(출산)가 아니면 배우자 · 낳은 아이도 남이다.
-    func othersBefore(_ head: String, shared: Bool) -> Bool { Rx.has(head, p.others) || !shared && Rx.has(head, p.familyShared) }
+    func othersBefore(_ head: String, shared: Bool) -> Bool {
+        if Rx.has(head, p.others) { return true }
+        guard let family = Rx.first(head, p.familyShared) else { return false }
+        // 출산이어도 그 배우자 · 아이가 남의 것이면(「친구 아내의 출산」) 남의 일이다
+        return !shared || Rx.has(String(head[..<family.range.lowerBound]), p.others)
+    }
     /// 「…의」가 앞에 선 일 — 남의 것이다. 배우자 · 낳은 아이의 출산(「아내의 출산」)은 내 일이다.
     func otherOwned(_ head: String, shared: Bool) -> Bool { Rx.has(head, p.possessive) && !(shared && Rx.has(head, p.familyShared)) }
 

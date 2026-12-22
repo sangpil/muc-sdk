@@ -194,6 +194,11 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
         ("kept", "결혼하고 한 달 뒤에 부산 가서 두 달 뒤에 돌아왔다", "2094-08-01..2094-08-31 month lifeEvent none"),
         ("kept", "결혼하고 한 달 뒤에 부서 옮기고 두 달 뒤에 수술했다", "2094-08-01..2094-08-31 month lifeEvent none"),
         ("kept", "결혼하고 한 달 뒤에 퇴사하고 이 주 안에 이사했다", "2094-06-01..2094-06-30 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 직장을 바꿔서 이사하고 두 달 뒤에 수술했다", "2094-06-01..2094-06-30 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 회사를 그만둬서 이사하고 두 달 뒤에 수술했다", "2094-06-01..2094-06-30 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 회사를 다녔어 이사하고 두 달 뒤에 수술했다", "2094-06-01..2094-06-30 month lifeEvent none"),
+        ("none", "수십 년 전에 결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
+        ("none", "열한두 달 전에 입사하고 세 달 뒤에 퇴사했다", "ask:needsAnchor:first-job"),
     ])
     func wordEdges(_ name: String, _ s: String, _ expect: String) { #expect(told(s, name) == expect, "\(s)") }
 
