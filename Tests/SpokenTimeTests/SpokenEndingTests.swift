@@ -39,6 +39,14 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         ("2039년에 일 년 동안 일했다", "2039-12-31 year length"),
         ("2039년 6개월 동안 쉬었다", "2039-06-30 year length"),
         ("2039년 3월 한 달 동안 쉬었다", "2039-03-31 month length"),
+        ("2039년 3월, 한 달 동안 쉬었다", "2039-03-31 month length"),
+        ("2039년에, 반년 동안 휴학했다", "2039-06-30 year length"),
+        ("2039년 3월 1일부터, 3개월 동안 쉬었다", "2039-05-31 exact length"),
+        ("2039년 3월 1일 한 달 동안 쉬었다", "2039-03-31 exact length"),
+        ("2039년 5월 1일 하루 동안 쉬었다", "2039-05-01 exact length"),
+        ("2039년 10월 5일 일주일 동안 쉬었다", "2039-10-11 exact length"),
+        ("2039년 3월에 이 일 한 달 동안 했다", "2039-03-31 month length"),
+        ("2039년 3월 1일에 서울에서 5일 동안 지냈다", "2039-03-05 exact length"),
     ])
     func length(_ s: String, _ expect: String) { #expect(ending(s) == expect, "\(s)") }
 
@@ -82,6 +90,9 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         "2039년에 6개월 동안 쉬고 2040년에 3개월 동안 쉬었다",                                                                  // 길이가 둘
         "최근 한 달 동안 쉬었다", "90년대에 5년 동안 살았다",                                                                    // 시작이 한 해 넘는 시기
         "2039년 5월 3일 동안 쉬었다", "2039년 3월 3일~8일 동안 쉬었다", "2039년 3월부터 10~20년 동안 살았다", "2039년 3월 1일부터 3~4일 동안 쉬었다",   // 날짜의 일 · 길이의 범위
+        "2039년에 6개월 동안 쉬고, 3개월 동안 일했다", "2039년 3월, 6개월 동안 쉬고 3개월 동안 일했다",                                  // 길이가 둘(쉼표가 사이에 있어도)
+        "2039년 3월 1일부터 3일에서 5일 동안 쉬었다", "2039년 3월 1일부터 3일 내지 5일 동안 쉬었다", "2039년 3월에 2, 3개월 동안 쉬었다",   // 낱말로 이은 범위 · 수 나열
+        "2039년 3월부터 1년하고 6개월 동안 쉬었다", "2039년 3월부터 1년 하고도 6개월 동안 쉬었다", "2039년 3월 1일부터 반년 보름 동안 쉬었다", "2039년 3월 1일부터 반년 3일 동안 쉬었다",   // 이음말이 낀 겹친 길이
         "2039년 3월 1일부터 3 ~ 4일 동안 쉬었다", "2039년 3월 1일부터 3-4일 동안 쉬었다", "2039년 3월 1일부터 3,4일 동안 쉬었다", "2039년 3월 3일 ~ 8일 동안 쉬었다",   // 띄어 쓴 물결 · 하이픈 · 쉼표 범위
         "2039년 3월 1일부터 1.5년 동안 쉬었다", "2039년 3월 1일부터 1,500일 동안 쉬었다",                                        // 소수 · 천 단위 수의 뒷부분
         "2039년 5월 3일이나 8일 동안 쉬었다", "2039년 5월에 3일이나 5일 동안 쉬었다", "2039년 5월 3일, 8일 동안 쉬었다",   // 고름 · 나열한 날짜
@@ -166,6 +177,15 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
     }
 
     /// 방향은 길이를 바꾸지 않는다 — 앞일 문장의 길이도 같은 끝이다.
+    /// 저장 꼴에서 읽은 달력에 없는 시작은 거절한다 — 멈추지 않는다.
+    @Test func startOutsideTheCalendarIsRefused() throws {
+        let start = try #require(SpokenReading.Day(year: 2039, month: 3, day: 1, precision: .exact, zone: zone))
+        let json = try #require(String(data: JSONEncoder().encode(start), encoding: .utf8))
+        for (was, now) in [("\"year\":2039", "\"year\":99999999999"), ("\"month\":3", "\"month\":13"), ("\"day\":1", "\"day\":99")] {
+            let broken = try JSONDecoder().decode(SpokenReading.Day.self, from: Data(json.replacingOccurrences(of: was, with: now).utf8))
+            #expect(SpokenReading.ending("3개월 동안 쉬었다", start: broken, now: nowDay, zone: zone) == nil, "\(now)")
+        }
+    }
     @Test func directionDoesNotMoveALength() {
         let s = "내년 3월부터 반년 동안 쉰다"
         #expect(ending(s, direction: .future) == "2041-08-31 month length" && ending(s) == "2041-08-31 month length")

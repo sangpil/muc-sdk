@@ -7,7 +7,7 @@ import Foundation
 //   달 · 해 더하기는 시작의 날에서 하루를 뺀 날을 그 달에 놓고, 그 달에 그날이 없으면 그 달의 마지막 날이다(1월 31일 + 1달 = 2월 28일 ⟂ 29일 · 2월 29일 + 1년 = 2월 28일 ·
 //   1일 시작이면 그 앞 달의 마지막 날 · 12월 31일 + 2달 = 2월 29일 ⟂ 28일).
 //   끝 날의 정밀도는 시작의 것을 그대로 쓴다(말한 길이가 시작보다 곱게 만들지 않는다) · 한 해 넘는 시기(`period`)가 시작이면 길이를 셈하지 않는다.
-//   지어내지 않는다: 시작이 없는 길이 · 길이가 둘 이상 · 겹친 길이(「1년 6개월 동안」) · 수 없는 길이(「몇 달 · 한동안」) · 이미 끝을 말했으나 못 읽는 글(「…부터 …까지」) · 「N박」 곁의 길이 ·
+//   지어내지 않는다: 시작이 없는 길이 · 길이가 둘 이상 · 겹친 길이(「1년 6개월 동안」 · 「1년하고 6개월 동안」) · 고름 · 범위(「3일이나 5일」 · 「3일에서 5일」) · 달력에 없는 시작 · 수 없는 길이(「몇 달 · 한동안」) · 이미 끝을 말했으나 못 읽는 글(「…부터 …까지」) · 「N박」 곁의 길이 ·
 //   기준 날이 시작보다 앞선 「지금까지」는 nil 이다.
 
 extension DayReader {
@@ -30,7 +30,8 @@ extension DayReader {
     /// 말한 길이가 지난 마지막 날 — 길이가 하나이고 시작이 점일 때만(`period` · 흐린 길이는 nil).
     func lengthEnd(_ spaced: String, start s: SpokenReading.Day) -> SpokenReading.Day? {
         let p = words.patterns
-        guard s.precision != .period, words.may("length", spaced) else { return nil }
+        guard s.precision != .period, words.may("length", spaced),
+              (1...9999).contains(s.year), (1...12).contains(s.month), (1...SpanReader.D.last(s.year, s.month).d).contains(s.day) else { return nil }
         let text = Rx.oneSpace(spaced)
         guard Rx.all(text, p.length).count == 1, let m = Rx.first(text, p.length),
               !Rx.has(String(text[..<m.range.lowerBound]), p.lengthLead) else { return nil }
