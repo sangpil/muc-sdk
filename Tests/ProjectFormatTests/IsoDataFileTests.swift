@@ -176,6 +176,19 @@ struct IsoDataFileTests {
         #expect(throws: IsoDataError.self) { try IsoDataFile.read(Data(#"{ "version" : \#(IsoDataFormat.version), "schema" : { "name" : "j", "revision" : 0 } }"#.utf8)) }
     }
 
+    /// 다음 번호 · 스키마 판은 정수다 — 크기가 2^53 을 넘어도 읽고 다시 쓰면 같은 값이다.
+    @Test(arguments: [1, 999_999_999_999_999, 1_000_000_000_000_000, 1_000_000_000_000_001, (1 << 53) - 1, 1 << 53, (1 << 53) + 1, Int.max - 1, Int.max])
+    func 큰_다음_번호와_스키마_판은_그대로_되쓴다(value: Int) throws {
+        let json = #"{ "version" : \#(IsoDataFormat.version), "schema" : { "name" : "j", "revision" : \#(value) }, "datasets" : { "seed" : { "nextIDs" : { "A" : \#(value) } } } }"#
+        let file = try IsoDataFile.read(Data(json.utf8))
+        guard case .model(let m) = file else { Issue.record("모델 파일로 읽혀야 한다"); return }
+        #expect(m.datasets["seed"]?.nextIDs == ["A": value] && m.schema.revision == value)
+        let written = try file.encoded()
+        guard case .model(let again) = try IsoDataFile.read(written) else { Issue.record(); return }
+        #expect(again.datasets["seed"]?.nextIDs == ["A": value] && again.schema.revision == value)
+        #expect(try IsoDataFile.model(again).encoded() == written, "다시 쓴 바이트는 같다")
+    }
+
     @Test func 설명_오류_글은_한국어() {
         #expect(IsoDataError.tooNew(IsoDataFormat.version + 1).errorDescription?.contains("더 새 판") == true)
     }

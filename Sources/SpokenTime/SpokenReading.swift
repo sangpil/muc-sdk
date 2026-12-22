@@ -40,7 +40,9 @@ public enum SpokenReading: Sendable, Hashable {
     ///   - context: 생년 · 기준 사건(나이 · 학년 · 「결혼하고 나서」 같은 때) — 없으면 그런 때는 `.ask` 로 묻는다.
     ///   - direction: 문장이 지난 일인가 앞일인가(기본 지난 일 — `Direction`).
     public static func read(_ sentence: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
-        SpanReader(zone: zone, words: .shared, direction: direction).read(DayReader.masked(sentence, words: .shared), now: now, context: context)
+        var reader = SpanReader(zone: zone, words: .shared, direction: direction)
+        reader.renamed = DayReader.renamed(sentence, words: .shared)
+        return reader.read(DayReader.masked(sentence, words: .shared), now: now, context: context)
     }
 
     /// 문장 하나를 날 하나로 읽는다 — 같은 글 · 같은 방향 · 빈 맥락의 `read` 가 낸 저장 꼴(앵커 · 정밀도) 그대로다(셈은 `read` 한 벌):

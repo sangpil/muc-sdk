@@ -530,6 +530,108 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
                       ("어제 운동 안 했다", false)])   // 낱말 사이 빈칸이 뜻을 가른다 — 「동안」이 아니다
     func spanSignal(_ s: String, _ expect: Bool) { #expect(SpokenReading.hasSpanSignal(s) == expect, "\(s)") }
 
+    /// 「석 · 넉」은 셋 · 넷이다 — 「안에 · 이내」(앞일)와 「동안」에서 읽는다. 네 자리 수의 「안에」도 읽는다.
+    @Test(arguments: [
+        ("석 달 안에 끝낸다", SpokenReading.Direction.future, "2041-01-01..2041-01-31 circa relative soft"),
+        ("넉 달 이내에 갚는다", .future, "2041-02-01..2041-02-28 circa relative soft"),
+        ("석 주 안에 끝낸다", .future, "2040-10-31..2040-10-31 exact relative soft"),
+        ("1000일 안에 끝낸다", .future, "2043-07-07..2043-07-07 exact relative soft"),
+    ])
+    func threeAndFourWithin(_ s: String, _ direction: SpokenReading.Direction, _ expect: String) { #expect(said(s, direction: direction) == expect, "\(s)") }
+
+    /// 「석 · 넉」은 「전 · 뒤 · 후」의 수가 아니다 — 곁의 닻 사건 · 연대 · 낱말 읽기를 바꾸지 않는다(「전시 · 뒤뜰」 · 낱말 끝 글자 「출석 달력」).
+    @Test(arguments: [
+        ("석 달 전에 이사했다", "none", "ask:noExpression"),
+        ("석 달 전시를 봤다", "none", "ask:noExpression"),
+        ("보석 달 전시를 봤다", "none", "ask:noExpression"),
+        ("결혼하고 석 달 뒤에 이사했다", "none", "ask:needsAnchor:wedding"),
+        ("90년대에 입원했다가 석 달 뒤에 퇴원했다", "none", "1990-01-01..1999-12-31 period absolute soft"),
+        ("작년 출석 달력을 지난달에 버렸다", "none", "2040-09-01..2040-09-30 month relative none"),
+        ("석 달 후기를 남겼다", "none", "ask:noExpression"),
+        ("「석 달 전」이라는 노래를 들었다", "none", "ask:noExpression"),
+        ("참석일 전까지 알린다", "none", "ask:noExpression"),
+        ("좌석 일 전부 팔렸다", "none", "ask:noExpression"),
+        ("넉 달 뒤에 본다", "none", "ask:noExpression"),
+        ("석 달 후에 다시 온다", "none", "ask:noExpression"),
+    ])
+    func threeAndFourKeepOtherReadings(_ s: String, _ context: String, _ expect: String) { #expect(said(s, context) == expect, "\(s)") }
+
+    /// 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해 안에」다 — 「이」는 수 2 가 아니다. 맞은 토막에는 말한 글자가 남는다.
+    @Test(arguments: [("이 달", "이번 달"), ("이달", "이번 달"), ("이 주", "이번 주"), ("이 해", "올해")])
+    func thisUnitWithinReadsAsThisOne(_ a: String, _ b: String) {
+        for tail in ["안에", "안엔", "안으로", "이내에"] {
+            // 「부터 · 하고」 뒤의 「이 주」는 가릴 수 없는 꼴이라 따로다
+            for frame in a == "이 주" ? ["% 끝낸다", "보고서는 % 냈다"] : ["% 끝낸다", "작년 3월부터 % 끝냈다", "결혼하고 % 끝낸다"] {
+                let (x, y) = (frame.replacingOccurrences(of: "%", with: "\(a) \(tail)"), frame.replacingOccurrences(of: "%", with: "\(b) \(tail)"))
+                for direction in [SpokenReading.Direction.past, .future] { #expect(said(x, direction: direction) == said(y, direction: direction), "\(x)") }
+            }
+        }
+        guard case .span(let s) = SpokenReading.read("\(a) 안에 끝낸다", now: day("2040-10-10"), zone: zone) else { Issue.record("\(a) 안에"); return }
+        #expect(s.phrase == a.replacingOccurrences(of: " ", with: ""), "\(s.phrase)")
+    }
+
+    /// 「이 · 일」 뒤의 달 · 해 · 주 · 일과 「한 · 두 · 세 · 네 · 석 · 넉」 뒤의 「일」은 수가 아니다 — 가릴 수 없으면 읽지 않는다.
+    @Test(arguments: [
+        "이 달 전에 샀다", "이달 전에 샀다", "이 주 전에 갔다", "이 일 전에 만났다", "이 해 전에 갔다", "이 달 후에 본다", "이주 안에 끝낸다", "이해 안에 끝낸다", "일 달 안에 끝낸다",
+        "세일 전에 샀다", "네일 전에 예약했다", "세일 안에 산다", "세 일 전에 왔다", "한 일 전에 일어났다", "한일 전 봤다", "두 일 뒤에 본다", "석 일 안에 끝낸다", "세일 동안 많이 샀다",
+    ])
+    func demonstrativesAndShortDayWordsAreNotCounts(_ s: String) {
+        for direction in [SpokenReading.Direction.past, .future] { #expect(said(s, direction: direction) == "ask:noExpression", "\(s)") }
+    }
+
+    /// 길이를 여는 말 뒤의 「이 주」는 두 주인지 이번 주인지 가릴 수 없다 — 읽지 않는다.
+    @Test(arguments: [
+        "앞으로", "향후", "지난", "남은", "마지막", "처음", "다음", "대략", "불과", "겨우", "한", "약", "단", "딱", "채", "첫", "수술 후", "수술 후에", "그 후로", "그 뒤",
+        "입사한 지", "입사한지", "개강부터", "퇴원하고", "퇴원하고 나서", "와서", "시작해서", "보자마자",
+    ])
+    func thisWeekAfterADurationLeadIsUnread(_ lead: String) {
+        for direction in [SpokenReading.Direction.past, .future] { #expect(said("\(lead) 이 주 안에 걸었다", direction: direction) == "ask:noExpression", "\(lead)") }
+    }
+
+    /// 그 밖의 말 뒤의 「이 주 안에」는 이번 주다 — 끝 글자가 여는 말과 같은 낱말도.
+    @Test(arguments: ["", "보고서는", "나는", "가능한", "회사에서", "그리고", "아버지", "오후", "내일까지"])
+    func thisWeekAfterAnyOtherWordIsThisWeek(_ lead: String) {
+        #expect(said("\(lead) 이 주 안에 끝낸다", direction: .future) == said("\(lead) 이번 주 안에 끝낸다", direction: .future), "\(lead)")
+    }
+
+    /// 「세일 · 네일」 뒤의 길이는 나열한 길이가 아니다 — 끝 날이 그 낱말 없는 문장과 같다.
+    @Test(arguments: [("3월 1일에 % 3일 동안 했다", "2040-03-03"), ("3월 1일에 % 3개월 동안 했다", "2040-05-31")])
+    func shortDayWordsAreNotAListedLength(_ frame: String, _ expect: String) {
+        let now = day("2040-10-10")
+        for word in ["", "세일", "네일"] {
+            let s = frame.replacingOccurrences(of: "%", with: word)
+            #expect(SpokenReading.ending(s, start: SpokenReading.day(s, now: now, zone: zone), now: now, zone: zone)?.day.text == expect, "\(s)")
+        }
+    }
+
+    /// 인용 · 제목 속의 「이번 달」은 말한 글자를 되돌리는 데 끼지 않는다.
+    @Test(arguments: ["‘이번 달’이라고 적었고 이 달 안에 끝낸다", "「이번 달」이라고 적었고 이 달 안에 끝낸다", "이번 달이라는 노래를 듣고 이 달 안에 끝낸다"])
+    func aQuotedThisMonthDoesNotHideTheSaidLetters(_ s: String) {
+        guard case .span(let span) = SpokenReading.read(s, now: day("2040-10-10"), zone: zone) else { Issue.record("\(s)"); return }
+        #expect(span.phrase == "이달", "\(span.phrase)")
+    }
+
+    /// 수로 말한 꼴은 그대로 읽는다 — 숫자 · 「이 개월」 · 「이 주일」 · 「이 년」 · 다섯부터의 「일」 · 「한 일주일」.
+    @Test(arguments: [
+        ("2달 안에 끝낸다", "2040-12-01..2040-12-31 circa relative soft"),
+        ("이 개월 안에 끝낸다", "2040-12-01..2040-12-31 circa relative soft"),
+        ("이 주일 안에 끝낸다", "2040-10-24..2040-10-24 exact relative soft"),
+        ("이 년 안에 끝낸다", "2042-01-01..2042-12-31 circa relative soft"),
+        ("삼 일 전에 왔다", "2040-10-07..2040-10-07 exact relative none"),
+        ("다섯 일 전에 왔다", "2040-10-05..2040-10-05 exact relative none"),
+        ("2 일 전에 왔다", "2040-10-08..2040-10-08 exact relative none"),
+        ("한 일주일 전에 왔다", "2040-10-03..2040-10-03 exact relative none"),
+        ("세 달 전에 이사했다", "2040-07-01..2040-07-31 month relative none"),
+    ])
+    func countedFormsKeepReading(_ s: String, _ expect: String) { #expect(said(s, direction: s.contains("안에") ? .future : .past) == expect, "\(s)") }
+
+    /// 고유어 수 낱말은 어느 것이든 「N 달 안에」로 읽힌다 — 「안에」의 수 목록이 표와 갈리지 않는다.
+    @Test func everyNativeNumberWordReadsWithin() {
+        for word in Words.shared.nativeCount.keys.sorted() {
+            #expect(said("\(word) 달 안에 끝낸다", direction: .future).hasSuffix(" circa relative soft"), "\(word)")
+        }
+    }
+
     /// 두 자리 해 · 두 자리 연대 — 기준 해의 세기에 붙인다. 지난 일(기본): 기준 해보다 뒤면 한 세기 앞 · 앞일: 기준 해 이상 가장 가까운 해.
     /// 기준 날은 기준 해의 끝 두 자리가 26 인 해 — 날 글자를 적지 않고 해만 견준다.
     @Test(arguments: [
@@ -735,11 +837,11 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 184)
-        #expect(w.joinedDays.count == 1 && w.gates.count == 13)
-        #expect(w.nowWords.count == 5 && w.lengthCount.count == 2)
+        #expect(patterns == 192)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 14 && w.thisWords.count == 3)
+        #expect(w.nowWords.count == 5)
         #expect(lists == [3, 10, 9, 6])
-        #expect(numbers == [7, 10, 10, 10, 13])
+        #expect(numbers == [7, 12, 10, 10, 13])
         #expect(offsets == [11, 6, 6, 6, 8])
         #expect(seasons == [6, 6, 5, 1, 2, 2])
         #expect(shifts == [3, 3, 4, 4])
