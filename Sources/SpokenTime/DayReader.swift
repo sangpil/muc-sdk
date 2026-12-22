@@ -472,7 +472,9 @@ struct DayReader: Sendable {
         // 「전」이 다른 낱말의 첫 글자면(「세 달 전시」) 그 글자만 가른다 — 앞의 날(「5월 3일 전시」)은 남는다
         if words.may("agoWord", s) { s = Rx.replacing(s, p.agoWord, with: "$1 " + SpanReader.gap + " ") }
         // 앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 기준 시각에서 세지 않는다 — 센 토막을 가르고 앞 사건의 읽음만 남긴다
-        for (name, pattern) in [("anchoredOffset", p.anchoredOffset), ("anchoredBefore", p.anchoredBefore)]
+        // 앞 사건에서 한 해 넘게 센 때는 앞 사건의 구간도 그 때가 아니다(「결혼하고 3년 뒤」) — 사건 낱말까지 가른다
+        if words.may("anchoredFar", s) { s = Rx.replacing(s, p.anchoredFar, with: " " + SpanReader.gap + " ") }
+        for (name, pattern) in [("anchoredOffset", p.anchoredOffset), ("anchoredBefore", p.anchoredBefore), ("anchoredNoun", p.anchoredNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: "$1 " + SpanReader.gap + " ") }
         return s
     }

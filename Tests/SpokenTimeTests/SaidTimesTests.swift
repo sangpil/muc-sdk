@@ -1159,8 +1159,10 @@ struct Said: Sendable, CustomTestStringConvertible {
             ("thisWithin", p.thisWithin, ["이 달 안에", "이달 이내에", "이 주 안으로", "이 해 안엔"]),
             ("length", p.length, ["한 달 동안", "반년 동안", "3일 동안에는", "일주일 동안"]),
             ("weekNoun", p.weekNoun, ["이 주 전체", "매일 주전자", "세계 일주 후"]),
-            ("agoWord", p.agoWord, ["세 달 전시", "이틀 전시회"]), ("anchoredBefore", p.anchoredBefore, ["결혼하기 세 달 전", "이사 사흘 전"]),
-            ("anchoredOffset", p.anchoredOffset, ["결혼하고 세 달 뒤", "입사 3개월 후", "결혼하고 세 달 안에", "결혼하고 세 달 이내"]),
+            ("agoWord", p.agoWord, ["세 달 전시", "이틀 전시회"]), ("anchoredBefore", p.anchoredBefore, ["결혼하기 세 달 전", "이사 가기 사흘 전"]),
+            ("anchoredOffset", p.anchoredOffset, ["결혼하고 세 달 뒤", "결혼한 뒤 3개월 후", "결혼하고 세 달 안에", "결혼하고 세 달 이내"]),
+            ("anchoredNoun", p.anchoredNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 안에", "결혼 세 달 이내"]),
+            ("anchoredFar", p.anchoredFar, ["결혼하고 3년 뒤", "결혼 1년 6개월 후"]),
         ]
         #expect(Set(samples.map(\.0)) == Set(w.gates.keys))
         for (name, pattern, texts) in samples { for s in texts { #expect(Rx.has(s, pattern) && w.may(name, s), "\(name) — \(s)") } }

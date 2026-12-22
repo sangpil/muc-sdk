@@ -875,6 +875,11 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         ("세 달 전, 처음 갔다", "2040-07-01..2040-07-31 month relative none"),
         ("세 달 전만 해도 몰랐다", "2040-07-01..2040-07-31 month relative none"),
         ("세 달 전인 7월에", "2040-07-01..2040-07-31 month absolute none"),
+        ("세 달 전마다 그랬다", "2040-07-01..2040-07-31 month relative none"),
+        ("세 달 전조차 그랬다", "2040-07-01..2040-07-31 month relative none"),
+        ("세 달 전뿐 아니라", "2040-07-01..2040-07-31 month relative none"),
+        ("세 달 전치고 선명하다", "2040-07-01..2040-07-31 month relative none"),
+        ("3년 전마다 갔다", "2037-01-01..2037-12-31 year relative none"),
     ])
     func beforeWithAParticle(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 
@@ -882,7 +887,16 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     @Test(arguments: [
         ("결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
         ("결혼한 뒤 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
-        ("결혼하고 1년 6개월 뒤에 이사했다", "ask:needsAnchor:wedding"),
+        ("결혼하고, 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
+        ("결혼하고 두세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
+        ("결혼하고 서너 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
+        ("결혼하고 1년 6개월 뒤에 이사했다", "ask:noExpression"),
+        ("결혼하고 3년 뒤에 이사했다", "ask:noExpression"),
+        ("아이를 낳고 3년 뒤에 이사했다", "ask:noExpression"),
+        ("결혼 3년 뒤에 옮겼다", "ask:noExpression"),
+        ("졸업 이후 두 달 뒤에 취직했다", "ask:noExpression"),
+        ("그 이후 세 달 뒤에 이사했다", "ask:noExpression"),
+        ("입영 세 달 뒤에 면회를 갔다", "ask:noExpression"),
         ("결혼하고 세 달 안에 이사했다", "ask:needsAnchor:wedding"),
         ("졸업하고 나서 1년 후에 취업했다", "ask:noExpression"),
         ("그 뒤 세 달 후에 이사했다", "ask:noExpression"),
@@ -913,9 +927,11 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     ])
     func countedFromADatedEvent(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 
-    /// 맥락의 기준 사건에서 센 때 — 센 거리가 사건 뒤의 구간에 들면 그 구간이다.
+    /// 맥락의 기준 사건 뒤 한 해 안에서 센 때는 그 사건 뒤의 구간이다 — 더 멀리 센 때와 한 때를 이루는 말은 묻는다.
     @Test func countedFromAContextEvent() {
         #expect(said("결혼하고 세 달 뒤에 이사했다", "full", now: later) == "2081-10-10..2082-10-09 circa lifeEvent soft")
+        #expect(said("결혼하고 3년 뒤에 이사했다", "full", now: later) == "ask:noExpression")
+        #expect(said("결혼 1년 뒤에 옮겼다", "full", now: later) == "ask:noExpression")
     }
 
     /// 앞 사건이 아닌 말 뒤의 셈은 기준 시각에서 센다.
@@ -927,6 +943,17 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         ("내일 말고 3일 뒤에 만난다", "2040-10-13..2040-10-13 exact relative none"),
         ("오후 3일 뒤에 간다", "2040-10-13..2040-10-13 exact relative none"),
         ("사흘 뒤에 결혼한다", "2040-10-13..2040-10-13 exact relative none"),
+        ("시간이 없어서 3일 뒤에 만나기로 했다", "2040-10-13..2040-10-13 exact relative none"),
+        ("예약했는데 사흘 뒤에 간다", "2040-10-13..2040-10-13 exact relative none"),
+        ("오늘은 바쁘고 3일 뒤에 만나자", "2040-10-13..2040-10-13 exact relative none"),
+        ("아침 먹고 3일 뒤에 병원에 간다", "2040-10-13..2040-10-13 exact relative none"),
+        ("할머니하고 3일 뒤에 만난다", "2040-10-13..2040-10-13 exact relative none"),
+        ("선생님하고 3일 뒤에 만난다", "2040-10-13..2040-10-13 exact relative none"),
+        ("수술 3일 뒤에 받는다", "2040-10-13..2040-10-13 exact relative none"),
+        ("수술 세 달 전에 받았다", "2040-07-01..2040-07-31 month relative none"),
+        ("결혼 3년 전에 했다", "2037-01-01..2037-12-31 year relative none"),
+        ("달리기 세 달 전에 시작했다", "2040-07-01..2040-07-31 month relative none"),
+        ("소나기 사흘 전에 왔다", "2040-10-07..2040-10-07 exact relative none"),
     ])
     func countedFromNow(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 }
@@ -966,8 +993,8 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 203)
-        #expect(w.joinedDays.count == 1 && w.gates.count == 18 && w.thisWords.count == 3)
+        #expect(patterns == 207)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 20 && w.thisWords.count == 3)
         #expect(w.nowWords.count == 5)
         #expect(lists == [3, 10, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
