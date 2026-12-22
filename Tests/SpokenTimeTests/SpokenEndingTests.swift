@@ -125,9 +125,9 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
     }
 
     /// 시간대 · 서머타임이 날을 바꾸지 않는다 — 같은 글은 어느 시간대에서도 같은 년 · 월 · 일이고 날은 그 시간대의 정오다.
-    @Test(arguments: ["Pacific/Pago_Pago", "Pacific/Kiritimati", "America/New_York", "Asia/Seoul", "Europe/London", "Pacific/Apia"])
-    func sameDayInEveryZone(_ id: String) {
-        let z = TimeZone(identifier: id)!
+    @Test(arguments: [-39600, -18000, 0, 32400, 46800, 50400])
+    func sameDayInEveryZone(_ offset: Int) {
+        let id = "UTC\(offset)", z = TimeZone(secondsFromGMT: offset)!
         let now = day("2040-10-10", in: z)
         for (s, expect) in [("2039년 3월 1일부터 반년 동안 쉬었다", "2039-08-31"), ("2039년 3월 10일부터 일주일 동안 쉬었다", "2039-03-16"), ("2039년 10월 30일부터 3일 동안 쉬었다", "2039-11-01"),
                             ("2036년 2월 29일부터 1년 동안 쉬었다", "2037-02-28"), ("2039년 3월부터 지금까지 일했다", "2040-10-10")] {
@@ -141,8 +141,8 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
     /// 「지금까지」의 날은 기준 시각이 그 시간대에서 가리키는 날이다 — 같은 순간도 시간대에 따라 하루가 다르다.
     @Test func nowIsTheDayInTheZone() {
         let instant = day("2040-10-10", hour: 23, in: TimeZone(secondsFromGMT: 0)!)   // 2040-10-10 23:00 UTC
-        for (id, expect) in [("Asia/Seoul", "2040-10-11"), ("America/New_York", "2040-10-10"), ("Pacific/Kiritimati", "2040-10-11"), ("Pacific/Pago_Pago", "2040-10-10")] {
-            let z = TimeZone(identifier: id)!
+        for (offset, expect) in [(32400, "2040-10-11"), (-18000, "2040-10-10"), (50400, "2040-10-11"), (-39600, "2040-10-10")] {
+            let id = "UTC\(offset)", z = TimeZone(secondsFromGMT: offset)!
             let s = "2039년 3월부터 지금까지 일했다"
             #expect(SpokenReading.ending(s, start: SpokenReading.day(s, now: instant, zone: z), now: instant, zone: z)?.day.text == expect, "\(id)")
         }
@@ -150,7 +150,7 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
 
     /// 시작을 다른 시간대에서 지어도 날이 어긋나지 않는다 — 시작은 그 연 · 월 · 일로 센다.
     @Test func startIsCountedByItsDate() {
-        let other = TimeZone(identifier: "Pacific/Kiritimati")!
+        let other = TimeZone(secondsFromGMT: 50400)!
         let start = SpokenReading.Day(year: 2039, month: 3, day: 1, precision: .exact, zone: other)
         let e = SpokenReading.ending("3개월 동안 쉬었다", start: start, now: nowDay, zone: zone)
         #expect(e?.day.text == "2039-05-31" && e?.day.date == day("2039-05-31"))
