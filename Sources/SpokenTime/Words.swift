@@ -41,7 +41,7 @@ struct Words: Decodable, Sendable {
         let years: Int?
     }
     struct Modifier: Decodable, Sendable { let pattern: String; let kind: SpanReader.Mod }
-    /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업) · `shared` 면 배우자가 겪어도 내 사건이다(출산).
+    /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업) · `shared` 면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
     struct CountedEvent: Decodable, Sendable { let pattern: String; let key: String; let end: Bool?; let shared: Bool? }
     struct Stage: Decodable, Sendable { let heads: [String]; let band: String?; let from: Int; let to: Int }
     struct StageRest: Decodable, Sendable { let from: Int; let to: Int }

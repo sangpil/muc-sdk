@@ -77,12 +77,7 @@ extension SpanReader {
             let event = countedEvent(segment)
             let eventAt = event.map { wordStart(segment, $0.at) } ?? eventWord(segment, max(0, s.distance(from: open, to: found.lead.lowerBound)))
             let said = saidTime(String(segment.prefix(eventAt)), now: now)
-            // 끝 날을 모르는 사건(대학 졸업)은 생년 · 처음 날이 있으면 학교 셈이 읽는다
-            let schooled = said == nil && event.map { e in
-                e.end && !context.anchors.contains { $0.key == e.key && $0.end != nil }
-                    && (context.birth != nil || e.key.map { context.anchor($0) != nil } == true)
-            } == true
-            if said == nil && event == nil || schooled {
+            if said == nil, event == nil {
                 done = past
                 continue
             }
@@ -109,10 +104,13 @@ extension SpanReader {
         let bare = Rx.replacing(segment, p.countedGap, with: ""), e = Rx.strip(bare)
         for row in words.countedEvents {
             guard let x = Rx.first(e, row.pattern) else { continue }
-            let at = bare.distance(from: bare.startIndex, to: SpanReader.unstripped(bare, x.range, in: e).lowerBound)
+            let event = SpanReader.unstripped(bare, x.range, in: e)
+            let at = bare.distance(from: bare.startIndex, to: event.lowerBound)
+            // 다시 겪은 것을 이르는 말은 이 사건에 걸친 것만이다(「둘째를 낳고 이사하고」의 둘째는 이사의 말이 아니다)
+            let again = Rx.all(bare, p.countedAgain).contains { $0.lowerBound <= event.lowerBound && event.lowerBound < $0.upperBound }
             let who = String(e[..<x.range.lowerBound])
             let others = othersEvent(e, x.range) || Rx.has(who, p.countedOthers) || row.shared != true && Rx.has(who, p.countedSpouse)
-            return (others ? nil : row.key, Rx.has(e, p.countedAgain), row.end ?? false, at)
+            return (others ? nil : row.key, again, row.end ?? false, at)
         }
         return nil
     }

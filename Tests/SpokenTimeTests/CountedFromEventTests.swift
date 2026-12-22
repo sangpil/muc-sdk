@@ -159,6 +159,15 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         ("결혼하기 세 달 전쯤에 이사했다", "2094-02-01..2094-02-28 circa lifeEvent soft"),
         ("입대해 이주 뒤에 면회를 갔다", "2081-04-28..2081-05-04 month lifeEvent none"),
         ("이사했더니 일주 뒤에 물이 샜다", "2092-03-03..2092-03-09 month lifeEvent none"),
+        ("둘째 아이를 낳고 100일 뒤에 잔치를 했다", "ask:noExpression"),
+        ("둘째 딸이 태어나고 한 달 뒤에 이사했다", "ask:noExpression"),
+        ("딸이 출산하고 세 달 뒤에 이사했다", "ask:noExpression"),
+        ("딸 출산하고 세 달 뒤에 이사했다", "2095-04-01..2095-04-30 month lifeEvent none"),
+        ("아들 출산 100일 후에 잔치를 했다", "2095-05-11..2095-05-11 exact lifeEvent none"),
+        // 다시 겪은 것을 이르는 말은 그 사건에 걸친 것만이다
+        ("둘째를 낳고 이사하고 세 달 뒤에 정리했다", "2092-05-01..2092-05-31 month lifeEvent none"),
+        ("재취업하고 결혼하고 세 달 뒤에 이사했다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("소재 회사에 입사하고 세 달 뒤에 옮겼다", "2086-06-01..2086-06-30 month lifeEvent none"),
     ])
     func whoseEventAndWhich(_ s: String, _ expect: String) { #expect(told(s, "kept") == expect, "\(s)") }
 
@@ -168,11 +177,19 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         #expect(told("내년 5월에 결혼하고 세 달 뒤에 이사해요", "planned") == "2097-08-01..2097-08-31 month lifeEvent none")
     }
 
-    /// 끝 날을 모르는 대학 졸업은 생년으로 읽는 학교 셈이 있으면 그것이 읽는다.
-    @Test func graduationWithoutItsDay() {
+    /// 끝 날을 모르는 대학 졸업은 생년 · 입학 날이 있어도 묻는다 — 남의 졸업은 때가 아니다.
+    @Test(arguments: [
+        ("대학 졸업하고 세 달 뒤에 취직했다", "ask:needsAnchor:university"),
+        ("대학 졸업하고 3년 뒤에 취직했다", "ask:needsAnchor:university"),
+        ("친구가 대학 졸업하고 세 달 뒤에 취직했다", "ask:noExpression"),
+    ])
+    func graduationWithoutItsDay(_ s: String, _ expect: String) {
         let born = SpokenReading.Context(birth: day("2056-05-10"), anchors: [])
-        guard case .span(let s) = SpokenReading.read("대학 졸업하고 세 달 뒤에 취직했다", now: day("2096-10-10"), zone: zone, context: born) else { Issue.record("구간이 아니다"); return }
-        #expect("\(text(s.from))..\(text(s.to)) \(s.rule)" == "2079-02-01..2080-01-31 lifeEvent")
+        let entered = SpokenReading.Context(birth: nil, anchors: [.init(key: "university", start: day("2080-03-02"))])
+        for c in [born, entered] {
+            guard case .ask(let a) = SpokenReading.read(s, now: day("2096-10-10"), zone: zone, context: c) else { Issue.record("묻기가 아니다 — \(s)"); continue }
+            #expect("ask:\(a.reason.rawValue)" + (a.anchorKey.map { ":" + $0 } ?? "") == expect, "\(s)")
+        }
     }
 
     /// `phrase` 는 센 토막의 글자(빈칸 없이) — 후보도 같은 글자를 든다.
@@ -269,6 +286,9 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         ("엄마 일주 전에 수술했어", "2096-10-03..2096-10-03 exact relative none"),
         ("동생이 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
         ("서울은 일주 전에 다녀왔다", "2096-10-03..2096-10-03 exact relative none"),
+        ("힘들었지만 일주 뒤에 나았다", "2096-10-17..2096-10-17 exact relative none"),
+        ("늦었지만 이주 전에 냈다", "2096-09-26..2096-09-26 exact relative none"),
+        ("나만 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
     ])
     func weeksStayWeeks(_ s: String, _ expect: String) { #expect(told(s) == expect, "\(s)") }
 
