@@ -42,7 +42,7 @@ extension DayReader {
         else if let d = words.nativeDays.first(where: { $0.word == g[1] }) { days = d.value }
         else {
             let unit = g[3].isEmpty ? g[5] : g[3], number = g[3].isEmpty ? g[4] : g[2]
-            guard let n = count(number) ?? words.lengthCount[number], n > 0 else { return nil }
+            guard let n = count(number), n > 0 else { return nil }
             if unit == words.dayUnit {
                 guard !Rx.has(before, p.lengthDateLead) else { return nil }   // 「5월 3일, 8일 동안」 = 날짜 나열
                 days = n

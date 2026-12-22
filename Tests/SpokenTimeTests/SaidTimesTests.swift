@@ -1157,6 +1157,7 @@ struct Said: Sendable, CustomTestStringConvertible {
             ("correction", p.correction, ["4년 전 아니 6년 전", "작년 아냐 올해", "작년, 정정할게, 올해", "작년, 다시 말하면 올해", "작년, 아 아니다, 올해"]),
             ("comparedWith", p.comparedWith, ["작년보다", "작년보단", "작년보다도"]), ("thenNext", p.thenNext, ["그 다음에", "그다음에"]), ("frequency", p.frequency, ["4년에 한 번"]),
             ("length", p.length, ["한 달 동안", "반년 동안", "3일 동안에는", "일주일 동안"]),
+            ("countInWord", p.countInWord, ["보석 달 전시", "좌석 개월 전", "분석 달 전", "감넉 달 뒤"]),
         ]
         #expect(Set(samples.map(\.0)) == Set(w.gates.keys))
         for (name, pattern, texts) in samples { for s in texts { #expect(Rx.has(s, pattern) && w.may(name, s), "\(name) — \(s)") } }

@@ -530,6 +530,30 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
                       ("어제 운동 안 했다", false)])   // 낱말 사이 빈칸이 뜻을 가른다 — 「동안」이 아니다
     func spanSignal(_ s: String, _ expect: Bool) { #expect(SpokenReading.hasSpanSignal(s) == expect, "\(s)") }
 
+    /// 「석 · 넉」은 달 앞의 셋 · 넷이다 — 「안에 · 이내」(앞일) · 「전 · 뒤 · 후」 · 낱말 끝 글자(「보석 달」)는 수가 아니다. 네 자리 수의 「안에」도 읽는다.
+    @Test(arguments: [
+        ("석 달 안에 끝낸다", SpokenReading.Direction.future, "2041-01-01..2041-01-31 circa relative soft"),
+        ("넉 달 이내에 갚는다", .future, "2041-02-01..2041-02-28 circa relative soft"),
+        ("석 주 안에 끝낸다", .future, "2040-10-31..2040-10-31 exact relative soft"),
+        ("1000일 안에 끝낸다", .future, "2043-07-07..2043-07-07 exact relative soft"),
+        ("석 달 전에 이사했다", .past, "2040-07-01..2040-07-31 month relative none"),
+        ("넉 달 뒤에 본다", .past, "2041-02-01..2041-02-28 month relative none"),
+        ("석 달 후에 다시 온다", .past, "2041-01-01..2041-01-31 month relative none"),
+        ("석 달 후기를 남겼다", .past, "ask:noExpression"),
+        ("「석 달 전」이라는 노래를 들었다", .past, "ask:noExpression"),
+        ("보석 달 전시를 봤다", .past, "ask:noExpression"),
+        ("참석일 전까지 알린다", .past, "ask:noExpression"),
+        ("좌석 일 전부 팔렸다", .past, "ask:noExpression"),
+    ])
+    func threeAndFourMonths(_ s: String, _ direction: SpokenReading.Direction, _ expect: String) { #expect(said(s, direction: direction) == expect, "\(s)") }
+
+    /// 고유어 수 낱말은 어느 것이든 「N 달 안에」로 읽힌다 — 「안에」의 수 목록이 표와 갈리지 않는다.
+    @Test func everyNativeNumberWordReadsWithin() {
+        for word in Words.shared.nativeCount.keys.sorted() {
+            #expect(said("\(word) 달 안에 끝낸다", direction: .future).hasSuffix(" circa relative soft"), "\(word)")
+        }
+    }
+
     /// 두 자리 해 · 두 자리 연대 — 기준 해의 세기에 붙인다. 지난 일(기본): 기준 해보다 뒤면 한 세기 앞 · 앞일: 기준 해 이상 가장 가까운 해.
     /// 기준 날은 기준 해의 끝 두 자리가 26 인 해 — 날 글자를 적지 않고 해만 견준다.
     @Test(arguments: [
@@ -735,11 +759,11 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 184)
-        #expect(w.joinedDays.count == 1 && w.gates.count == 13)
-        #expect(w.nowWords.count == 5 && w.lengthCount.count == 2)
+        #expect(patterns == 188)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 14)
+        #expect(w.nowWords.count == 5)
         #expect(lists == [3, 10, 9, 6])
-        #expect(numbers == [7, 10, 10, 10, 13])
+        #expect(numbers == [7, 12, 10, 10, 13])
         #expect(offsets == [11, 6, 6, 6, 8])
         #expect(seasons == [6, 6, 5, 1, 2, 2])
         #expect(shifts == [3, 3, 4, 4])
