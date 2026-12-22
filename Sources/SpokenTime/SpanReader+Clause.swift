@@ -51,17 +51,6 @@ extension SpanReader {
         return ungap(read(SpanReader.gapped(raw, spoken), now: now, context: context, rangeStart: rangeStart), loose: true)   // 남은 문장의 꾸미는 마디는 다시 읽는 손이 가른다
     }
 
-    /// 가름 글자 — 가린 토막의 자리(빈칸을 뺀 글에서도 둘레의 수 · 낱말이 붙지 않게 · 낸 `phrase` 에서는 뺀다).
-    static let gap = "|"
-    /// 자리 범위들을 가른 글 — 범위마다 첫 자리는 가름 글자 · 나머지는 빈칸(자리 수는 그대로).
-    static func gapped(_ raw: String, _ rs: [Range<Int>]) -> String {
-        var c = Array(raw)
-        for r in rs where !r.isEmpty {
-            for i in r { c[i] = " " }
-            c[r.lowerBound] = Character(gap)
-        }
-        return String(c)
-    }
     /// 가른 글의 읽음 — 구간이 아니면 `loose` 일 때 nil(지금 손으로).
     func ungap(_ x: SpokenReading, loose: Bool) -> SpokenReading? {
         switch x {

@@ -118,7 +118,7 @@ public struct Hello: Codable, Equatable, Sendable {
     public var screens: [ScreenInfo]?
     public var layers: [LayerInfo]?
     public var formats: [FrameFormat]?
-    /// host → engine — 프로젝트의 데이터(`HelloProject.swift`): IA 낱말 · 기기 틀 · 빌드된 표 요약. 셋 다 선택(nil = 싣지 않음 · 엔진은 그 칸 없는 길로).
+    /// host → engine — 프로젝트의 데이터(칸마다 뜻은 `HelloProject.swift` 머리): IA 낱말 · 기기 틀 · 빌드된 표 요약. 셋 다 선택(nil = 싣지 않음 · 엔진은 그 칸 없는 길로).
     public var ia: IAInfo?
     public var frames: [DeviceFrameInfo]?
     public var tokensBuilt: BuiltTokens?

@@ -13,7 +13,7 @@ import PreviewWire
 //   시작점     : `PreviewHost` · `PreviewScreen` · `PreviewSession` · `FrameRenderer`
 //
 // 호스트 진입점 — 프로젝트의 `main.swift` 는 이 한 줄이다: `PreviewHost.main(name:, screens:, layers:)` — 프로젝트의 데이터(IA 낱말 · 기기 틀 ·
-// 빌드된 표 요약 — `PreviewProtocol` `HelloProject.swift`)를 함께 넘기면 hello 에 싣는다(`ia:` · `frames:` · `tokensBuilt:` · 없으면 싣지 않는다).
+// 빌드된 표 요약 — `PreviewProtocol` 의 `IAInfo` · `DeviceFrameInfo` · `BuiltTokens`)를 함께 넘기면 hello 에 싣는다(`ia:` · `frames:` · `tokensBuilt:` · 없으면 싣지 않는다).
 //
 //   <호스트> --socket <경로>            엔진이 띄운다 · 연결을 받는다(연결 = 세션 · 여럿) · 연결이 모두 닫히면 끝난다
 //   <호스트> --folder <프로젝트 폴더>    소켓 자리를 폴더 경로 해시로(`SocketPath.forFolder`)

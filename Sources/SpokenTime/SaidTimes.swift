@@ -33,6 +33,17 @@ extension SpanReader {
         for r in rs { for i in r { c[i] = " " } }
         return String(c)
     }
+    /// 가름 글자 — 가린 토막의 자리(빈칸을 뺀 글에서도 둘레의 수 · 낱말이 붙지 않게 · 낸 `phrase` 에서는 뺀다).
+    static let gap = "|"
+    /// 자리 범위들을 가른 글 — 범위마다 첫 자리는 가름 글자 · 나머지는 빈칸(자리 수는 그대로).
+    static func gapped(_ raw: String, _ rs: [Range<Int>]) -> String {
+        var c = Array(raw)
+        for r in rs where !r.isEmpty {
+            for i in r { c[i] = " " }
+            c[r.lowerBound] = Character(gap)
+        }
+        return String(c)
+    }
     /// 겹치거나 닿은 범위를 이은 것(앞에서부터).
     static func joined(_ rs: [Range<Int>]) -> [Range<Int>] {
         var out: [Range<Int>] = []
