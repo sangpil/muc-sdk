@@ -17,8 +17,12 @@ extension DayReader {
         let p = words.patterns
         var s = text
         if let m = Rx.first(s, p.quotedWhole), let inner = m.g.first(where: { !$0.isEmpty }) { s = inner }
-        // 겹수가 아닌 「열 · 쉰」(「진열 두 달」 · 「문을 열 두 달 전」)과 낱말 끝의 「이 · 구 · 사」(「동생이 십 년」)는 뒤의 수와 갈라 겹수로 읽지 않는다
-        s = Rx.replacing(s, p.splitTens, with: "$1$2$3$4$5 " + SpanReader.gap + " ")
+        // 겹수가 아닌 「열 · 쉰」(「진열 두 달」 · 「문을 열 두 달 전」)은 뒤의 수와 가르고, 띄어 쓴 겹수(「열 두 달」 · 「삼 십 년」)는 붙인다 —
+        // 빈칸 있는 글을 읽는 손(「안에」 · 「동안」 · 센 때)이 뒤 글자만 읽지 않는다
+        s = Rx.replacing(s, p.splitTens, with: "$1$2$3$4 " + SpanReader.gap + " ")
+        // 붙여 쓴 「친구십년」 · 「입사십년」은 낱말과 수를 띄운다(맨 뒤에서 그 빈칸을 가른다)
+        s = Rx.replacing(s, p.splitGlued, with: " ")
+        s = Rx.replacing(Rx.replacing(s, p.joinNative, with: "$1"), p.joinSino, with: "$1$2")
         for (name, pattern) in [("quoted", p.quoted), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("weekTouching", s) { s = touchingWeek(s, p) }
@@ -33,6 +37,8 @@ extension DayReader {
         if words.may("anchoredFar", s) { s = Rx.replacing(s, p.anchoredFar, with: " " + SpanReader.gap + " ") }
         for (name, pattern) in [("anchoredOffset", p.anchoredOffset), ("anchoredBefore", p.anchoredBefore), ("anchoredNoun", p.anchoredNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: "$1 " + SpanReader.gap + " ") }
+        // 낱말 끝의 「이 · 구 · 사」(「동생이 십 년」)는 빈칸을 뺀 글에서 겹수가 되지 않게 가른다 — 사건 낱말을 읽는 앞 걸음 뒤에서
+        s = SpanReader.splitSino(s, p)
         // 흐린 겹수(「열두어 달」 · 「수십 년」)는 뒤 글자만 읽지 않는다 — 수를 가린다
         return Rx.replacing(s, p.vagueUnit, with: " " + SpanReader.gap + " ")
     }

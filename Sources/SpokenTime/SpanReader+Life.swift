@@ -15,7 +15,14 @@ extension SpanReader {
         }
         if let x = lifeEvent(t, c) { return x }
         // 남의 학년 · 나이 · 학교급 · 시대는 내 생년에서 셈하지 않는다
-        let mine = { (x: Life?) -> Life? in x.flatMap { self.othersBefore(String(t[..<$0.range.lowerBound]), shared: false) ? nil : $0 } }
+        // 화제말(「아내는」) 뒤의 때에 만난 것은 내 시절이다
+        let mine = { (x: Life?) -> Life? in
+            x.flatMap { found in
+                let head = String(t[..<found.range.lowerBound])
+                let met = Rx.has(head, self.p.topicHead) && Rx.has(String(t[found.range.upperBound...]), self.p.metAfter)
+                return !met && self.othersBefore(head, shared: false) ? nil : found
+            }
+        }
         if let x = mine(grade(t, raw: raw, c)) { return x }
         if let x = mine(age(t, c)) { return x }
         if let x = mine(ageBand(t, raw: raw, c)) { return x }
@@ -204,6 +211,8 @@ extension SpanReader {
 
     /// 남의 일 — 바로 앞 글이 다른 사람(낱말 표의 한 목록)으로 끝나면 내 일이 아니다. `shared`(출산)가 아니면 배우자 · 낳은 아이도 남이다.
     func othersBefore(_ head: String, shared: Bool) -> Bool { Rx.has(head, p.others) || !shared && Rx.has(head, p.familyShared) }
+    /// 「…의」가 앞에 선 일 — 남의 것이다. 배우자 · 낳은 아이의 출산(「아내의 출산」)은 내 일이다.
+    func otherOwned(_ head: String, shared: Bool) -> Bool { Rx.has(head, p.possessive) && !(shared && Rx.has(head, p.familyShared)) }
 
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
     func lifeEvent(_ t: String, _ c: SpokenReading.Context) -> Life? {
@@ -211,7 +220,7 @@ extension SpanReader {
         for x in words.anchored {
             guard let m = Rx.first(t, x.pattern), case let (k, r)? = modifier(t, after: m.range) else { continue }
             let who = String(t[..<m.range.lowerBound])
-            guard !othersBefore(who, shared: x.shared == true), !Rx.has(who, p.possessive) else { continue }
+            guard !othersBefore(who, shared: x.shared == true), !otherOwned(who, shared: x.shared == true) else { continue }
             guard let a = c.anchor(x.key) else { return .ask(.needsAnchor, x.key, "lifeEvent", r) }
             let e = d(a.start)
             if let years = x.years {

@@ -24,7 +24,12 @@ private func context(_ name: String, in z: TimeZone = zone) -> SpokenReading.Con
 }
 
 private func told(_ sentence: String, _ name: String = "none", direction: SpokenReading.Direction = .past) -> String {
-    switch SpokenReading.read(sentence, now: day("2096-10-10"), zone: zone, context: context(name), direction: direction) {
+    told(sentence, context: context(name), direction: direction)
+}
+
+/// 읽음 하나의 기대 글 — 앵커 · 자리표 글자도 함께 본다.
+func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenReading.Direction = .past) -> String {
+    switch SpokenReading.read(sentence, now: day("2096-10-10"), zone: zone, context: context, direction: direction) {
     case .span(let s):
         #expect(s.anchor == s.from, "앵커는 늘 구간 첫 날 — \(sentence)")
         #expect(!s.phrase.unicodeScalars.contains { (0xE000...0xF8FF).contains($0.value) }, "자리표 글자가 새지 않는다 — \(sentence)")
@@ -177,6 +182,20 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         ("kept", "결혼하고 몇 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "ask:noExpression"),
     ])
     func chained(_ name: String, _ s: String, _ expect: String) { #expect(told(s, name) == expect, "\(s)") }
+
+    /// 낱말의 끝 글자 · 풀이말 · 꾸밈말의 경계.
+    @Test(arguments: [
+        ("kept", "입사 십 년 뒤에 퇴사했다", "2096-01-01..2096-12-31 year lifeEvent none"),
+        ("kept", "이사 이 년 후", "2094-01-01..2094-12-31 year lifeEvent none"),
+        ("kept", "결혼하고 열 석 달 뒤에 이사했다", "2095-06-01..2095-06-30 month lifeEvent none"),
+        ("kept", "아내의 출산 세 달 뒤에", "2095-04-01..2095-04-30 month lifeEvent none"),
+        ("kept", "결혼하고 세 달 뒤에 이사했어 퇴사하고 한 달 뒤에 여행 갔어", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 일본 가고 두 달 뒤에 돌아왔다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 부산 가서 두 달 뒤에 돌아왔다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 부서 옮기고 두 달 뒤에 수술했다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 퇴사하고 이 주 안에 이사했다", "2094-06-01..2094-06-30 month lifeEvent none"),
+    ])
+    func wordEdges(_ name: String, _ s: String, _ expect: String) { #expect(told(s, name) == expect, "\(s)") }
 
     @Test func chainedPlanAndPhrase() {
         #expect(told("결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산할 거다", "late", direction: .future) == "2097-07-01..2097-07-31 month lifeEvent none")

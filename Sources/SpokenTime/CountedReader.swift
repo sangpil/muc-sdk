@@ -95,9 +95,11 @@ extension SpanReader {
             // 끝 낱말(차례 말 「나서 · 지 · 뒤」 밖)은 뒤 토막의 것이고 그 앞에는 풀이말 · 꾸밈말이 없어야 한다
             let said = s[lead].split(separator: " ").map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !Rx.has($0, p.chainMarker) }
             guard !said.dropLast().contains(where: { Rx.has($0, p.chainPredicate) || Rx.has($0, p.chainAdnominal) }) else { break }
+            let within = Rx.has(String(s[way]), p.withinTail)
+            guard !(within && Rx.has(String(s[count]), p.countedThisWeek)) else { break }
             out.append(Found(whole: m.range, lead: at..<lead.upperBound, count: String(s[count]),
                              soft: m.g[2] != nil || (m.g.count > 4 && m.g[4] != nil),
-                             way: Rx.has(String(s[way]), p.withinTail) ? .within : .after))
+                             way: within ? .within : .after))
             at = m.range.upperBound
         }
         return out
@@ -194,7 +196,7 @@ extension SpanReader {
             // 다시 겪은 것을 이르는 말은 이 사건에 걸친 것만이다(「둘째를 낳고 이사하고」의 둘째는 이사의 말이 아니다)
             let again = Rx.all(bare, p.countedAgain).contains { $0.lowerBound <= event.lowerBound && event.lowerBound < $0.upperBound }
             let who = String(e[..<x.range.lowerBound])
-            let others = othersBefore(who, shared: row.shared == true) || Rx.has(who, p.possessive)
+            let others = othersBefore(who, shared: row.shared == true) || otherOwned(who, shared: row.shared == true)
             return (others ? nil : row.key, again, row.end ?? false, at)
         }
         return nil
@@ -214,6 +216,8 @@ extension SpanReader {
 
     /// 사건 낱말 앞의 말한 때 — 마지막 것이 사건에 맞닿았을 때만(상한 「N년 안에」는 때가 아니다).
     private func saidTime(_ head: String, now: Date) -> (time: S, at: Int)? {
+        // 읽개는 빈칸을 뺀 글을 본다 — 글자 수가 같은 가름이라 자리는 그대로다
+        let head = SpanReader.splitSino(head, p)
         var body = head, best: (S, Int, Int)?
         for _ in 0..<SpanReader.most {
             guard let x = absRel(body, now: now), let first = x.parts.first?.lowerBound, let end = x.parts.last?.upperBound else { break }

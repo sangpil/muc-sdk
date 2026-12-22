@@ -35,6 +35,8 @@ extension SpanReader {
     }
     /// 가름 글자 — 가린 토막의 자리(빈칸을 뺀 글에서도 둘레의 수 · 낱말이 붙지 않게 · 낸 `phrase` 에서는 뺀다).
     static let gap = "|"
+    /// 낱말 끝의 수 글자(「동생이 · 회사」)와 뒤의 「십」 사이 빈칸 하나를 가름 글자로(글자 수 그대로).
+    static func splitSino(_ s: String, _ p: Words.Patterns) -> String { Rx.replacing(s, p.splitSino, with: "$1" + gap) }
     /// 자리 범위들을 가른 글 — 범위마다 첫 자리는 가름 글자 · 나머지는 빈칸(자리 수는 그대로).
     static func gapped(_ raw: String, _ rs: [Range<Int>]) -> String {
         var c = Array(raw)

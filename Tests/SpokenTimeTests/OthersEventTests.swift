@@ -12,13 +12,7 @@ private let context = SpokenReading.Context(birth: day("2070-05-10"), anchors: [
     .init(key: "move", start: day("2092-02-29")), .init(key: "university", start: day("2089-03-02"), end: day("2093-02-20")),
 ])
 
-private func whose(_ sentence: String) -> String {
-    switch SpokenReading.read(sentence, now: day("2096-10-10"), zone: zone, context: context) {
-    case .span(let s): return "\(text(s.from))..\(text(s.to)) \(s.precision.rawValue) \(s.rule) \(s.soft ? "soft" : "none")"
-    case .ask(let a): return "ask:\(a.reason.rawValue)" + (a.anchorKey.map { ":" + $0 } ?? "")
-    case .recurring: return "recurring"
-    }
-}
+private func whose(_ sentence: String) -> String { told(sentence, context: context) }
 
 @Suite struct OthersEventTests {
     @Test(arguments: [
@@ -36,6 +30,7 @@ private func whose(_ sentence: String) -> String {
         "친구 환갑 때", "아버지 환갑 때", "딸 대학 때", "동생 대학교 때", "동생 중2 때", "아들 어릴 때", "아이가 어릴 때", "동생 학창시절",
         "우리 애 대학 때", "애 초등학교 때", "우리 애 세 살 때", "큰애 어릴 때", "둘째 애 유치원 때", "우리애 대학 때", "애들 어릴 때",
         "아이들 초등학교 때", "첫째 대학 때", "둘째 초등학교 때", "아들내미 대학 때", "자녀 대학 때", "우리 애 결혼했을 때", "누나의 결혼 때",
+        "아들은 세 살 때 걸었다",
     ])
     func othersLifeGivesNoDay(_ s: String) { #expect(whose(s) == "ask:noExpression", "\(s)") }
 
@@ -66,6 +61,11 @@ private func whose(_ sentence: String) -> String {
         ("나의 결혼 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
         ("우리의 결혼 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
         ("저의 입대 때", "2081-04-15..2081-04-15 exact lifeEvent soft"),
+        ("막내딸 낳았을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("캐나다로 건너가 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("허락을 받아내 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("아내는 대학 때 만났다", "2089-03-01..2096-02-29 period schoolStage soft"),
+        ("그 친구는 초등학교 때 만났다", "2077-03-01..2083-02-28 period schoolStage soft"),
         ("우리 애 낳았을 때","2095-01-31..2095-01-31 exact lifeEvent soft"),
         ("연애하던 대학 때", "2089-03-01..2096-02-29 period schoolStage soft"),
         ("동생이 2090년에 결혼했을 때", "2090-01-01..2090-12-31 year absolute none"),

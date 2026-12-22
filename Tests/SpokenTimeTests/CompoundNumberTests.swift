@@ -66,6 +66,7 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
 
     @Test func withinTakesTheWholeNumber() {
         #expect(counted("열두 달 안에", direction: .future) == "2097-10-01..2097-10-31 circa relative soft")
+        #expect(counted("열 두 달 안에", direction: .future) == "2097-10-01..2097-10-31 circa relative soft")
         #expect(counted("스물한 해 이내", direction: .future) == "2117-01-01..2117-12-31 circa relative soft")
     }
 
@@ -119,8 +120,22 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
         ("직장인 십일 년 전", "2085-01-01..2085-12-31 year relative none"),
         ("진열 한두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
         ("이백 이십 년 전", "ask:noExpression"),
+        ("오륙십 년 전", "ask:noExpression"),
     ])
     func wordsStayApart(_ s: String, _ expect: String) { #expect(counted(s) == expect, "\(s)") }
+
+    /// 겹수 꼴의 낱말은 값 표에 있다 — 십 단위와 낱수를 모두 곱해 수로 읽는다.
+    @Test func everyCompoundWordHasAValue() {
+        let w = Words.shared, p = w.patterns
+        func parts(_ f: String) -> [String] { f.dropFirst(3).dropLast().split(separator: "|").map(String.init) }
+        #expect(Set(parts(p.compoundTen)) == Set(w.nativeTens.keys).subtracting(["스무"]))
+        for ten in parts(p.compoundTen) {
+            for one in parts(p.compoundOne) {
+                let value = w.nativeCount[one] ?? w.nativeOnes[one]
+                #expect(value != nil && w.number(ten + one) == value.map { w.nativeTens[ten]! + $0 }, "\(ten)\(one)")
+            }
+        }
+    }
 
     /// 흐린 겹수 · 백 단위가 붙은 수는 날을 내지 않는다(뒤 글자만 읽지 않는다).
     @Test(arguments: [
