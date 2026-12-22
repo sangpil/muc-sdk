@@ -42,7 +42,8 @@ public enum SpokenReading: Sendable, Hashable {
     public static func read(_ sentence: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
         reader.renamed = DayReader.renamed(sentence, words: .shared)
-        return reader.read(DayReader.masked(sentence, words: .shared), now: now, context: context)
+        let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: context) }
+        return reader.read(text, now: now, context: context)
     }
 
     /// 문장 하나를 날 하나로 읽는다 — 같은 글 · 같은 방향 · 빈 맥락의 `read` 가 낸 저장 꼴(앵커 · 정밀도) 그대로다(셈은 `read` 한 벌):
@@ -50,7 +51,9 @@ public enum SpokenReading: Sendable, Hashable {
     /// `read` 가 묻기 · 되풀이면 nil(나이 · 학년 · 기준 사건 같은 때는 맥락이 있는 `read` 로). 예외 하나 — 「A부터 B까지」가 서면 A 의 제 꼴(끝은 `end` 가 B 를 읽는다).
     /// - Parameter direction: 방향(`Direction` — `read` 와 같은 뜻).
     public static func day(_ sentence: String, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        SpanReader(zone: zone, words: .shared, direction: direction).storedDay(DayReader.masked(sentence, words: .shared), now: now)
+        var reader = SpanReader(zone: zone, words: .shared, direction: direction)
+        let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
+        return reader.storedDay(text, now: now)
     }
 
     /// 문장이 말한 끝 날 — 말한 끝만(지어내지 않는다): 「A부터 B까지」 = B(빠진 해 · 달은 시작에서 잇고, 이은 끝이 시작보다 앞이면 빠진 쪽의 윗 단위를
@@ -170,12 +173,15 @@ public enum SpokenReading: Sendable, Hashable {
             public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
         }
         public let reason: Reason
-        /// `needsAnchor` 면 그 기준 사건의 키(`Context.Anchor.key` 와 같은 낱말).
+        /// `needsAnchor` 면 그 기준 사건의 키(`Context.Anchor.key` 와 같은 낱말). 앞 사건에서 센 때의 `conflict` 도 그 사건의 키를 든다.
+        /// The anchor the reading needs; a `conflict` about a time counted from an anchor names that anchor too.
         public let anchorKey: String?
         /// 읽은 규칙의 이름(`Span.rule` 과 같은 낱말 · 때 표현이 없으면 `none` · 끝 없는 때는 `vague` · 때가 둘이면 `conflict`).
         public let rule: String
         /// `conflict` 면 겹치지 않는 때들 — 문장에 나온 차례(읽는 차례 · 이른 차례가 아니다) · 그 밖의 까닭은 빈 목록.
+        /// 앞 사건에서 센 때의 `conflict` 는 같은 키의 사건마다 센 구간(이른 차례) · 센 날이 오늘 뒤뿐이면 빈 목록.
         /// The spans that do not overlap when the reason is `conflict`, in the order the sentence says them; empty for every other reason.
+        /// For a time counted from an anchor they are one span per event of that key, earliest first, and empty when the counted day is after today.
         public let candidates: [Span]
         /// `unbounded` 에서 낱말이 품은 방향(「미래에 · 나중에 · 훗날」 = 앞일 ⟂ 「과거에 · 예전에 · 옛날에」 = 지난 일) — 「언젠가 · 그때」처럼 품지 않거나 둘이 함께 서면 nil
         /// (방향은 부르는 쪽의 힌트로). 날은 짓지 않는다.
@@ -220,7 +226,7 @@ public enum SpokenReading: Sendable, Hashable {
         /// 생년도 기준 사건도 없다.
         public static let empty = Context(birth: nil)
 
-        /// 같은 키가 여럿이면 가장 이른 것.
+        /// 같은 키가 여럿이면 가장 이른 것 — 앞 사건에서 센 때는 고르지 않고 저마다 센다(`countFromEvents`).
         func anchor(_ key: String) -> Anchor? { anchors.filter { $0.key == key }.min { $0.start < $1.start } }
     }
 }

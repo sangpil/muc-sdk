@@ -14,6 +14,8 @@ struct SpanReader: Sendable {
     let direction: SpokenReading.Direction
     /// 읽기 앞에 바꾼 낱말 — `phrase` 에는 말한 글자를 낸다(`DayReader.renamed`).
     var renamed: [(read: String, said: String)] = []
+    /// 앞 사건에서 센 때의 답 — 글의 자리표 글자가 가리킨다(`countFromEvents`).
+    var counted: [Counted] = []
     var words: Words { day.words }
     var p: Words.Patterns { day.words.patterns }
 
@@ -31,6 +33,8 @@ struct SpanReader: Sendable {
         private init(utc date: Date) { let c = D.utc.dateComponents([.year, .month, .day], from: date); self.init(c.year!, c.month!, c.day!) }
         static func < (a: D, b: D) -> Bool { (a.y, a.m, a.d) < (b.y, b.m, b.d) }
         func adding(_ c: Calendar.Component, _ n: Int) -> D { D(utc: D.utc.date(byAdding: c, value: n, to: utcNoon)!) }
+        /// 그 주의 월요일.
+        var weekStart: D { adding(.day, -((D.utc.component(.weekday, from: utcNoon) + 5) % 7)) }
         static func last(_ y: Int, _ m: Int) -> D { D(y, m, utc.range(of: .day, in: .month, for: D(y, m, 1).utcNoon)!.count) }
     }
     /// 읽은 구간 — `parts` = 맞은 자리(읽은 글의 글자 자리 · 앞에서부터) · `bare` = 해를 기준 해로 채웠다(수식 없는 달 · 계절) · `decade` = 연대 · `bound` = 상한(「N년 안에」) ·
@@ -74,11 +78,12 @@ struct SpanReader: Sendable {
     }
     func finish(_ s: S) -> SpokenReading.Span {
         let (a, precision) = SpanReader.store(s.from, s.to, soft: s.soft)
-        let phrase = renamed.reduce(s.phrase.replacingOccurrences(of: SpanReader.gap, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
+        let said = counted.enumerated().reduce(s.phrase) { $0.replacingOccurrences(of: SpanReader.mark($1.offset), with: $1.element.phrase) }
+        let phrase = renamed.reduce(said.replacingOccurrences(of: SpanReader.gap, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
         return SpokenReading.Span(from: date(s.from), to: date(s.to), anchor: date(a), precision: precision, rule: s.rule, soft: s.soft, phrase: phrase)
     }
-    func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, direction: SpokenReading.Direction? = nil) -> SpokenReading {
-        .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule, direction: direction))
+    func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, candidates: [SpokenReading.Span] = [], direction: SpokenReading.Direction? = nil) -> SpokenReading {
+        .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule, candidates: candidates, direction: direction))
     }
 
     // ── 문장 하나 → 읽음 하나
@@ -286,7 +291,7 @@ struct SpanReader: Sendable {
                 let first = lifeReach(x, raw: raw, t: t).lowerBound < (a.parts.first?.lowerBound ?? 0)
                 switch x {
                 case .span(let l, _): if first || (l.from <= a.to && d(now) <= l.to) { return .span(finish(l)) }
-                case .ask(let w, let k, let b, _): if first { return ask(w, k, b) }
+                case .ask(let w, let k, let b, let r): if first { return ask(w, k, b, candidates: countedCandidates(t[r])) }
                 }
             }
             // 토씨 없이 이름씨를 꾸미는 연대는 학년에도 진다 · 해를 채운 달은 학년에 붙은 달에 진다
@@ -294,7 +299,7 @@ struct SpanReader: Sendable {
                (gradeMonthOf(x, in: t) && a.bare && !describes(reach, a, raw)) || (a.decade && SpanReader.isGrade(x) && decadeYields(a, to: reach, raw)) {
                 switch x {
                 case .span(let l, _): return .span(finish(l))
-                case .ask(let w, let k, let b, _): return ask(w, k, b)
+                case .ask(let w, let k, let b, let r): return ask(w, k, b, candidates: countedCandidates(t[r]))
                 }
             }
             if case .span(let l, let r)? = lifeHit, a.from <= l.to, l.from <= a.to {
@@ -308,7 +313,7 @@ struct SpanReader: Sendable {
         }
         switch lifeHit {
         case .span(let s, _)?: return .span(finish(s))
-        case .ask(let w, let k, let b, _)?: return ask(w, k, b)
+        case .ask(let w, let k, let b, let r)?: return ask(w, k, b, candidates: countedCandidates(t[r]))
         case nil: break
         }
         if let r = recent(t, now: now) { return .span(finish(r)) }
@@ -457,14 +462,21 @@ struct SpanReader: Sendable {
 
     private func range(_ v: [Int]?) -> (Int, Int)? { v.flatMap { $0.count == 2 ? ($0[0], $0[1]) : nil } }
 
-    // ── 생년 · 기준 사건에서(인생 사건 > 학년 > 나이 > 나잇대 > 학교급 > 시대)
+    // ── 생년 · 기준 사건에서(앞 사건에서 센 때 > 인생 사건 > 학년 > 나이 > 나잇대 > 학교급 > 시대)
+    //   센 때가 날을 못 정해 사건의 날만 묻는 것은 다른 읽음이 있으면 그것에 진다.
     func lifeRead(_ t: String, raw: String, _ c: SpokenReading.Context) -> Life? {
+        let counted = countedRead(t)
+        switch counted {
+        case .span?: return counted
+        case .ask(let why, _, _, _)? where why == .conflict: return counted
+        default: break
+        }
         if let x = lifeEvent(t, c) { return x }
         if let x = grade(t, raw: raw, c) { return x }
         if let x = age(t, c) { return x }
         if let x = ageBand(t, raw: raw, c) { return x }
         if let x = stage(t, c) { return x }
-        return era(t, c)
+        return era(t, c) ?? counted
     }
 
     struct Birth {
