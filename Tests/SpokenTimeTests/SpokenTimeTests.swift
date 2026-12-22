@@ -993,7 +993,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 228)
+        #expect(patterns == 242)
         #expect(w.joinedDays.count == 1 && w.gates.count == 24 && w.thisWords.count == 3)
         #expect(w.countedEvents.count == 12 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5)

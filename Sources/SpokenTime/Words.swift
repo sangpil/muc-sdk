@@ -11,10 +11,10 @@ struct Words: Decodable, Sendable {
         let attachedTail, fuzzyAttached, fuzzyWhen, monthMid, monthLate, recurring, vagueCount: String
         let seasonWord, season, relativeSeason, repeatDay, yearEnd: String
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
-        let halfYear, countWord, monthCountWord, numberWord, notThisUnit, notThisWeek, notOneWeek, notFewDays, weekNoun, withinTail, durationLead, thisWithin, count, unitsAgo: String
+        let halfYear, countWord, countUnit, compoundTen, compoundOne, compoundNumber, farCompound, vagueNumber, vagueUnit, splitTens, monthCountWord, numberWord, notThisUnit, notThisWeek, notOneWeek, notFewDays, weekNoun, withinTail, durationLead, thisWithin, count, unitsAgo: String
         let weekDay, thisWeekday, lastWeekday, weekAgo, agoAfterWord, daysAgo, dayWordGuard: String
         let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
-        let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others: String
+        let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others, othersPerson, possessive, familyShared: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
         let range, endMonthDay, endDay, endMonth: String
         let decade, decadeAsTime, twoDigitYear, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
@@ -23,7 +23,7 @@ struct Words: Decodable, Sendable {
         let ageExact, firstBirthday, sixtieth, age, bandMark, bandTime, bandPart, counted, ageBand: String
         let bornYear, bornDay, school, examDay, gapYear: String
         let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, olInside, yearPart, gradeMonth, bornInMonth, daysTogether, joinedWordGuard, afterWord, agoUnit, agoWord, approxCount, nFinal, countedSpan, eventNoun, actionNoun, anchorEnd, anchorGap, anchoredOffset, anchoredBefore, lightVerb, farCount, anchoredNoun, anchoredFar, thenNext: String
-        let tensNumber, tensUnit, countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedParts, countedMark, countedTight, countedMarker, countedAgain, countedOthers, countedSpouse, weekTouching, weekKeeps: String
+        let tensNumber, tensUnit, countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedParts, countedMark, countedTight, countedMarker, countedAgain, chainVerb, chainNext, chainPredicate, chainAdnominal, chainMarker, weekTouching, weekKeeps: String
         let comparedWith, comparedTail, comparedVague, decadeNoun, yearsAgoBefore, yearsAgoMonth, ownYearMonth: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, within, quotedWhole, quoted, timeWord, namedTime, agoTail, yearsCount: String
@@ -39,6 +39,8 @@ struct Words: Decodable, Sendable {
         let endKey: String?
         /// 있으면 시작부터 이 햇수의 구간
         let years: Int?
+        /// 있으면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
+        let shared: Bool?
     }
     struct Modifier: Decodable, Sendable { let pattern: String; let kind: SpanReader.Mod }
     /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업) · `shared` 면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
@@ -84,6 +86,21 @@ struct Words: Decodable, Sendable {
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).
     let gates: [String: [String]]
     func may(_ name: String, _ s: String) -> Bool { gates[name].map { words in words.contains { Rx.holds(s, $0) } } ?? true }
+
+    /// 수 낱말 → 수 — 숫자 · 한 낱말(「열」 · 「이」 · 「하나」) · 겹수(「열두」 · 「스물한」 · 「십이」 · 「삼십오」). 그 밖은 nil.
+    func number(_ s: String) -> Int? {
+        let one = { (w: String) in self.nativeCount[w] ?? self.nativeOnes[w] ?? self.sinoCount[w] }
+        if let n = Int(s) ?? one(s) { return n }
+        if let (word, tens) = nativeTens.first(where: { s.hasPrefix($0.key) }) {
+            let rest = String(s.dropFirst(word.count))
+            if rest.isEmpty { return tens }
+            return (nativeCount[rest] ?? nativeOnes[rest]).map { tens + $0 }
+        }
+        guard let ten = sinoCount.first(where: { $0.value == 10 })?.key, let r = s.range(of: ten) else { return nil }
+        let head = String(s[..<r.lowerBound]), tail = String(s[r.upperBound...])
+        guard let tens = head.isEmpty ? 1 : sinoCount[head], let units = tail.isEmpty ? 0 : sinoCount[tail] else { return nil }
+        return tens * 10 + units
+    }
 
     /// 이 모듈의 자원 자리(번들 `muc-sdk_SpokenTime` 안).
     static var resourceURL: URL? { Bundle.module.url(forResource: "words", withExtension: "json") }

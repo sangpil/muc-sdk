@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import SpokenTime
+
+// 남의 일 — 남을 가리키는 낱말 바로 뒤의 사건 · 학교 · 나이 · 태어남은 내 날을 내지 않는다. 배우자 · 낳은 아이의 출산은 내 일이다.
+// 기준 날 2096-10-10(수) · 시간대 UTC+9 고정 오프셋 · 생년월일 2070-05-10 · 날은 합성 값. 기대 글은 `CountedFromEventTests` 와 같은 꼴.
+
+private let context = SpokenReading.Context(birth: day("2070-05-10"), anchors: [
+    .init(key: "wedding", start: day("2094-05-20")), .init(key: "first-job", start: day("2086-03-02")),
+    .init(key: "military-enlist", start: day("2081-04-15")), .init(key: "military-discharge", start: day("2082-10-14")),
+    .init(key: "childbirth", start: day("2095-01-31")), .init(key: "retirement", start: day("2096-07-01")),
+    .init(key: "move", start: day("2092-02-29")), .init(key: "university", start: day("2089-03-02"), end: day("2093-02-20")),
+])
+
+private func whose(_ sentence: String) -> String {
+    switch SpokenReading.read(sentence, now: day("2096-10-10"), zone: zone, context: context) {
+    case .span(let s): return "\(text(s.from))..\(text(s.to)) \(s.precision.rawValue) \(s.rule) \(s.soft ? "soft" : "none")"
+    case .ask(let a): return "ask:\(a.reason.rawValue)" + (a.anchorKey.map { ":" + $0 } ?? "")
+    case .recurring: return "recurring"
+    }
+}
+
+@Suite struct OthersEventTests {
+    @Test(arguments: [
+        "아들이 결혼했을 때", "아들 결혼 때", "딸 결혼했을 때", "아버지 퇴직 때", "아버지가 퇴직했을 때", "아버지 은퇴하고 나서", "할머니 이사 전에",
+        "조카 입대 후", "삼촌 결혼 때", "아들 군대 갔을 때", "아들 입대 때", "그녀가 결혼했을 때", "걔 입사 때", "할아버지 전역 후", "아들 첫 출근 때",
+        "이모 결혼 때부터", "아들이 입사했을 때", "아내 입사 때", "남편이 퇴직한 뒤", "남편 입대 때", "아내가 퇴직한 때", "팀장님 퇴직 때", "너 결혼할 때",
+        "동생이 결혼했을 때", "동생 결혼할 때", "형 결혼 무렵", "친구 결혼식 때",
+    ])
+    func othersEventsGiveNoDay(_ s: String) { #expect(whose(s) == "ask:noExpression", "\(s)") }
+
+    /// 남의 태어남 · 학교 · 나이 · 시험 — 내 생년에서 셈하지 않는다.
+    @Test(arguments: [
+        "동생 태어났을 때", "동생이 태어났을 때", "조카 태어났을 때", "손주 태어났을 때", "아버지 태어난 해", "막내 태어났을 때",
+        "동생 초등학교 때", "아들 초등학교 때", "아들이 세 살 때", "동생이 스무 살 때", "아버지 서른 살 때", "아들 고등학교 졸업 때", "동생 수능 때",
+        "친구 환갑 때", "아버지 환갑 때", "딸 대학 때", "동생 대학교 때", "동생 중2 때", "아들 어릴 때", "아이가 어릴 때", "동생 학창시절",
+    ])
+    func othersLifeGivesNoDay(_ s: String) { #expect(whose(s) == "ask:noExpression", "\(s)") }
+
+    /// 내 일 — 배우자 · 낳은 아이의 출산 · 함께 한 일 · 내가 말한 나이.
+    @Test(arguments: [
+        ("아들이 태어났을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("아들 태어났을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("딸 낳았을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("아내가 출산했을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("아들 출산 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("우리 애 태어났을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("첫째 태어났을 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("우리 결혼할 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("아내랑 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("남편 만나 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("내가 입대했을 때", "2081-04-15..2081-04-15 exact lifeEvent soft"),
+        ("친구랑 이사했을 때", "2092-02-29..2092-02-29 exact lifeEvent soft"),
+        ("남동생이랑 이사할 때", "2092-02-29..2092-02-29 exact lifeEvent soft"),
+        ("아버지랑 이사했을 때", "2092-02-29..2092-02-29 exact lifeEvent soft"),
+        ("엄마 되고 나서", "ask:noExpression"),
+        ("내가 세 살 때 동생이 태어났다", "2072-01-01..2073-12-31 period age soft"),
+        ("동생이 태어난 건 내가 세 살 때", "2072-01-01..2073-12-31 period age soft"),
+        ("동생이 태어났을 때 나는 세 살", "2072-01-01..2073-12-31 period age soft"),
+        ("초등학교 때 친구", "2077-03-01..2083-02-28 period schoolStage soft"),
+        ("친구들이랑 대학 때", "2089-03-01..2096-02-29 period schoolStage soft"),
+        ("내가 태어났을 때", "2070-05-10..2070-05-10 exact lifeEvent none"),
+        ("동생이 2090년에 결혼했을 때", "2090-01-01..2090-12-31 year absolute none"),
+    ])
+    func myOwnDay(_ s: String, _ expect: String) { #expect(whose(s) == expect, "\(s)") }
+}

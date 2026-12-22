@@ -146,6 +146,44 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
     ])
     func shiftedFromANarrowTime(_ s: String, _ expect: String) { #expect(told(s) == expect, "\(s)") }
 
+    /// 이어 센 때 — 「A 하고 N 뒤에 B 하고 M 뒤에」는 A + N + M 이다(두 토막 사이에 풀이말 하나). 정밀도는 가장 굵은 단위 · 흐림은 하나라도 흐리면 흐림.
+    @Test(arguments: [
+        ("kept", "결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "2095-03-01..2095-03-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에", "2095-03-01..2095-03-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 임신했고 아홉 달 뒤에 출산했다", "2095-03-01..2095-03-31 month lifeEvent none"),
+        ("none", "결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "ask:needsAnchor:wedding"),
+        ("none", "2094년 5월에 결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "2095-03-01..2095-03-31 circa relative soft"),
+        ("none", "작년 5월에 결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "2096-03-01..2096-03-31 circa relative soft"),
+        ("kept", "결혼하고 한 달 뒤에 퇴사하고 두 달 뒤에 수술하고 세 달 뒤에 여행을 갔다", "2094-11-01..2094-11-30 month lifeEvent none"),
+        ("kept", "결혼하고 3일 뒤에 신혼여행 가고 열흘 뒤에 돌아와서 이틀 뒤에 출근했다", "2094-06-04..2094-06-04 exact lifeEvent none"),
+        ("kept", "결혼하고 1년 뒤에 퇴사하고 3일 뒤에 여행을 갔다", "2095-01-01..2095-12-31 year lifeEvent none"),
+        ("kept", "결혼하고 두세 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "2095-04-01..2095-05-31 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달쯤 뒤에 임신하고 아홉 달 뒤에 출산했다", "2095-03-01..2095-03-31 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달 뒤에 임신하고 아홉 달 안에 출산했다", "2094-06-20..2095-03-20 circa lifeEvent soft"),
+        ("kept", "결혼하기 세 달 전에 퇴사하고 두 달 뒤에 여행을 갔다", "2094-04-01..2094-04-30 month lifeEvent none"),
+        ("kept", "입대하고 100일 뒤에 휴가 나오고 100일 뒤에 전역했다", "2081-11-01..2081-11-01 exact lifeEvent none"),
+        ("none", "입대하고 100일 뒤에 휴가 나오고 100일 뒤에 전역했다", "ask:needsAnchor:military-enlist"),
+        ("kept", "아이가 태어나고 한 달 뒤에 퇴원하고 한 달 뒤에 회식을 했다", "2095-03-01..2095-03-31 month lifeEvent none"),
+        ("eve", "결혼하고 이틀 뒤에 귀국하고 하루 뒤에 출근했다", "2095-01-02..2095-01-02 exact lifeEvent none"),
+        ("none", "2092년 1월 31일에 결혼하고 한 달 뒤에 퇴사하고 하루 뒤에 떠났다", "2092-03-01..2092-03-31 circa relative soft"),
+        // 뒤 토막의 앞 사건에 그 날이 하나 있으면 그것에서 센다
+        ("kept", "결혼하고 한 달 뒤에 이사하고 세 달 뒤에 퇴사했다", "2092-05-01..2092-05-31 month lifeEvent none"),
+        // 풀이말이 둘이면 나란한 두 일 — 앞 토막 그대로
+        ("kept", "결혼하고 세 달 뒤에 이사했고, 퇴사하고 한 달 뒤에 여행을 갔다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        // 지난 일인데 이어 센 때가 오늘 뒤면 묻는다
+        ("late", "결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "ask:conflict:wedding"),
+        ("kept", "동생이 결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 낳았다", "ask:noExpression"),
+        // 「몇」으로 센 앞 토막 뒤는 세지 않는다 — 기준 시각에서 센 날을 내지 않는다
+        ("kept", "결혼하고 몇 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "ask:noExpression"),
+    ])
+    func chained(_ name: String, _ s: String, _ expect: String) { #expect(told(s, name) == expect, "\(s)") }
+
+    @Test func chainedPlanAndPhrase() {
+        #expect(told("결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산할 거다", "late", direction: .future) == "2097-07-01..2097-07-31 month lifeEvent none")
+        guard case .span(let s) = SpokenReading.read("결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", now: day("2096-10-10"), zone: zone, context: context("kept")) else { Issue.record("구간이 아니다"); return }
+        #expect(s.phrase == "결혼하고한달뒤에임신하고아홉달뒤")
+    }
+
     /// 다시 겪은 사건 · 남의 사건은 하나뿐인 기준 사건의 날에서 세지 않는다 — 배우자의 출산은 내 사건이다.
     @Test(arguments: [
         ("두 번째 회사에 입사하고 세 달 뒤에 옮겼다", "ask:noExpression"),

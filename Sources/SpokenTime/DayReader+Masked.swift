@@ -17,6 +17,8 @@ extension DayReader {
         let p = words.patterns
         var s = text
         if let m = Rx.first(s, p.quotedWhole), let inner = m.g.first(where: { !$0.isEmpty }) { s = inner }
+        // 겹수가 아닌 「열 · 쉰」(「진열 두 달」 · 「문을 열 두 달 전」)은 뒤의 수와 갈라 겹수로 읽지 않는다
+        s = Rx.replacing(s, p.splitTens, with: "$1$2$3$4 " + SpanReader.gap + " ")
         for (name, pattern) in [("quoted", p.quoted), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("weekTouching", s) { s = touchingWeek(s, p) }
@@ -31,7 +33,8 @@ extension DayReader {
         if words.may("anchoredFar", s) { s = Rx.replacing(s, p.anchoredFar, with: " " + SpanReader.gap + " ") }
         for (name, pattern) in [("anchoredOffset", p.anchoredOffset), ("anchoredBefore", p.anchoredBefore), ("anchoredNoun", p.anchoredNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: "$1 " + SpanReader.gap + " ") }
-        return s
+        // 흐린 겹수(「열두어 달」 · 「수십 년」)는 뒤 글자만 읽지 않는다 — 수를 가린다
+        return Rx.replacing(s, p.vagueUnit, with: " " + SpanReader.gap + " ")
     }
 
     /// 「일주 · 이주」 바로 앞에 이름씨나 「…로」가 토씨 없이 맞닿으면 때가 아니다(「섬 일주 후」 · 「제주로 이주 후」) — 가른다.

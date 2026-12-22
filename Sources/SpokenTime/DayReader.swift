@@ -72,8 +72,6 @@ struct DayReader: Sendable {
         var y = ny; while start(y) <= today { y += 1 }; return start(y)
     }
 
-    func count(_ s: String) -> Int? { Int(s) ?? words.nativeCount[s] ?? words.sinoCount[s] }
-
     /// 날 하나 셈의 답 — 날 + 맞은 자리(빈칸 뺀 글의 글자 자리) + 흐림(「N년 안에」) + 해를 기준 해로 채웠는가(수식 없는 달 · 계절).
     struct Hit {
         var day: SpokenReading.Day
@@ -208,7 +206,7 @@ struct DayReader: Sendable {
             let spot = DayReader.at(x.range, in: months)
             // 바로 앞에 맞닿은 「N년 전 · 뒤 · 후」(쯤)의 달은 그 해의 달
             if g[0].isEmpty, case let lead = String(months[..<x.range.lowerBound].suffix(14)), let a = Rx.first(lead, p.yearsAgoBefore),
-               let n = count(a.g[0]), let y = add(.year, n * sign(a.g[1])).map({ ymd($0).0 }) {
+               let n = words.number(a.g[0]), let y = add(.year, n * sign(a.g[1])).map({ ymd($0).0 }) {
                 let lo = spot.lowerBound - lead.distance(from: a.range.lowerBound, to: a.range.upperBound)
                 parts = [lo..<spot.upperBound]
                 var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy ? .circa : .month)
@@ -260,7 +258,7 @@ struct DayReader: Sendable {
         }
         // 상대 — 달 수 · 해 수
         if let g = groups(p.halfYear), g.count == 1, let at = add(.month, 6 * sign(g[0])) { let (y, m, _) = ymd(at); return done(noon(y, m, 1), .month) }
-        if let g = groups(p.unitsAgo), g.count == 3, let n = count(g[0]) {
+        if let g = groups(p.unitsAgo), g.count == 3, let n = words.number(g[0]) {
             let k = sign(g[2])
             if words.monthUnits.contains(g[1]) { guard let at = add(.month, n * k) else { return nil }; let (y, m, _) = ymd(at); return done(noon(y, m, 1), .month) }
             guard let at = add(.year, n * k) else { return nil }
@@ -278,7 +276,7 @@ struct DayReader: Sendable {
             date = cal.date(byAdding: .month, value: 6, to: now); precision = .month
         } else if let d = words.nativeDays.first(where: { $0.word == g[1] }) {
             date = cal.date(byAdding: .day, value: d.value, to: now); precision = .exact
-        } else if let n = count(g[2]) {
+        } else if let n = words.number(g[2]) {
             if words.monthUnits.contains(g[3]) { date = cal.date(byAdding: .month, value: n, to: now); precision = .month }
             else if g[3] == words.dayUnit { date = cal.date(byAdding: .day, value: n, to: now); precision = .exact }
             else if words.weekUnits.contains(g[3]) { date = cal.date(byAdding: .day, value: 7 * n, to: now); precision = .exact }
@@ -322,7 +320,7 @@ struct DayReader: Sendable {
         for d in words.nativeDays where Rx.holds(t, d.word) {
             if let g = groups(d.word + p.agoAfterWord), g.count == 1 { return add(.day, d.value * sign(g[0])).map(exact) }
         }
-        if let g = groups(p.daysAgo), g.count == 3, let n = count(g[0]) {
+        if let g = groups(p.daysAgo), g.count == 3, let n = words.number(g[0]) {
             let (days, over) = ((g[1] == words.dayUnit ? 1 : 7) * sign(g[2])).multipliedReportingOverflow(by: n)
             return over ? nil : add(.day, days).map(exact)
         }
