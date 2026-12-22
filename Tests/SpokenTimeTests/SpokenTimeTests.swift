@@ -570,7 +570,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         #expect(s.phrase == a.replacingOccurrences(of: " ", with: ""), "\(s.phrase)")
     }
 
-    /// 「이 · 일」 뒤의 달 · 해 · 주 · 일과 「한 · 두 · 세 · 네 · 석 · 넉」 뒤의 「일」은 수가 아니다 — 가릴 수 없으면 읽지 않는다.
+    /// 「이 · 일」 뒤의 달 · 해 · 일과 「한 · 두 · 세 · 네 · 석 · 넉」 뒤의 「일」은 수가 아니다 — 가릴 수 없으면 읽지 않는다.
     @Test(arguments: [
         "이 달 전에 샀다", "이달 전에 샀다", "이 일 전에 만났다", "이 해 전에 갔다", "이 달 후에 본다", "이주 안에 끝낸다", "이해 안에 끝낸다", "일 달 안에 끝낸다",
         "세일 전에 샀다", "네일 전에 예약했다", "세일 안에 산다", "세 일 전에 왔다", "한 일 전에 일어났다", "한일 전 봤다", "두 일 뒤에 본다", "석 일 안에 끝낸다", "세일 동안 많이 샀다",
@@ -627,8 +627,28 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         ("2주 전에 갔다", "2040-09-26..2040-09-26 exact relative none"),
         ("이주일 전에 갔다", "2040-09-26..2040-09-26 exact relative none"),
         ("일주일 뒤에 간다", "2040-10-17..2040-10-17 exact relative none"),
+        ("이 주 전이었다", "2040-09-26..2040-09-26 exact relative none"),
+        ("이 주 전인데 아직이다", "2040-09-26..2040-09-26 exact relative none"),
+        ("이 주 전서부터 아팠다", "2040-09-26..2040-09-26 exact relative none"),
+        ("이 주 전 친구를 만났다", "2040-09-26..2040-09-26 exact relative none"),
+        ("이 주 뒤로 미뤘다", "2040-10-24..2040-10-24 exact relative none"),
+        ("이 주 후가 마감이다", "2040-10-24..2040-10-24 exact relative none"),
+        ("서울로 이 주 후에 간다", "2040-10-24..2040-10-24 exact relative none"),
+        ("바로 이주 전에 샀다", "2040-09-26..2040-09-26 exact relative none"),
+        ("앞으로 이주 뒤에 간다", "2040-10-24..2040-10-24 exact relative none"),
+        ("그일주 뒤에 간다", "2040-10-17..2040-10-17 exact relative none"),
     ])
     func weekFormsKeepReading(_ s: String, _ expect: String) { #expect(said(s, direction: s.contains("안에") || s.contains("이내") ? .future : .past) == expect, "\(s)") }
+
+    /// 「전 · 후 · 뒤」가 다른 낱말의 첫 글자이거나 「이 · 일」이 앞 낱말의 끝이면 두 주 · 한 주가 아니다 — 「세계 일주」도.
+    @Test(arguments: [
+        "이 주 전체를 쉬었다", "이 주 전부 바빴다", "이 주 전시를 봤다", "이 주 전화를 걸었다", "이 주 전주에 간다", "이 주 후반에 갔다", "이 주 뒤풀이에 갔다",
+        "일주 전시회에 갔다", "매일 주전자에 물을 끓인다", "아이 주 전부터 아팠다", "친구들이 주 전부터 모였다",
+        "세계 일주 후에 귀국했다", "전국 일주 전에 샀다", "세계 일주 안에 끝내겠다",
+    ])
+    func wordsThatOnlyLookLikeWeeksAreUnread(_ s: String) {
+        for direction in [SpokenReading.Direction.past, .future] { #expect(said(s, direction: direction) == "ask:noExpression", "\(s)") }
+    }
 
     /// 수로 말한 꼴은 그대로 읽는다 — 숫자 · 「이 개월」 · 「이 주일」 · 「이 년」 · 다섯부터의 「일」 · 「한 일주일」.
     @Test(arguments: [
@@ -856,8 +876,8 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 194)
-        #expect(w.joinedDays.count == 1 && w.gates.count == 14 && w.thisWords.count == 3)
+        #expect(patterns == 195)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 15 && w.thisWords.count == 3)
         #expect(w.nowWords.count == 5)
         #expect(lists == [3, 10, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])

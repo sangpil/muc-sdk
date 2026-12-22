@@ -28,6 +28,7 @@
     "notThisWeek": "(?!이\\s*주(?!일))",
     "notOneWeek": "(?!일\\s*주(?!일))",
     "notFewDays": "(?!(?:한|두|세|네|{monthCountWord})\\s*일(?!\\s*주))",
+    "weekNoun": "(?:(?<=[가-힣])(?:이|일)\\s+|(?<=(?:세계|전국|국내|유럽)\\s{0,3})일)주(?!일)(?=\\s*(?:전|후|뒤|안|이내))|(?<![가-힣])(?:이|일)\\s*주(?!일)(?=\\s*(?:전|후|뒤)(?!{agoTail}|는|가|를|로|서|야|면|랑))",
     "withinTail": "(?:안(?:에|엔|으로)|이내(?=$|[^가-힣]|에|엔|로))",
     "durationLead": "(?:앞으로|향후|최근|지난|남은|마지막|처음|다음|대략|불과|겨우|부터|나서|자마자|[^리\\s]고|[^그]리고|[와해돼가아어여]서|[한온간된난본은인]지|\\b(?:한|약|단|딱|채|첫|지)|[^오]후(?:에|로)?|뒤(?:에|로)?)",
     "thisWithin": "(?<![가-힣\\d])(?:이\\s*달|(?<!{durationLead}\\s{0,20})이\\s+주(?!일)|이\\s+해)(?=\\s*{withinTail})",
@@ -275,7 +276,7 @@
   "nowWords": ["지금", "현재", "이제", "여태", "아직"],
   "gates": {
     "namedTime": ["라는", "란"], "yearsCount": ["전"], "daysTogether": ["어제오늘"], "bornInMonth": ["월생"], "ageApart": ["살"], "ageEach": ["짜리"], "afterWord": ["후"], "longNumberBlock": ["년"],
-    "thisWithin": ["안", "이내"], "correction": ["아니", "아냐", "정정할게", "다시"], "comparedWith": ["보다", "보단"], "thenNext": ["다음에"], "frequency": ["번"], "length": ["동안"]
+    "thisWithin": ["안", "이내"], "weekNoun": ["주"], "correction": ["아니", "아냐", "정정할게", "다시"], "comparedWith": ["보다", "보단"], "thenNext": ["다음에"], "frequency": ["번"], "length": ["동안"]
   },
   "fixedDays": [{ "word": "크리스마스", "month": 12, "day": 25 }],
   "thisTime": "이맘",
