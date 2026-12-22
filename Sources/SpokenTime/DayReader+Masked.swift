@@ -17,8 +17,8 @@ extension DayReader {
         let p = words.patterns
         var s = text
         if let m = Rx.first(s, p.quotedWhole), let inner = m.g.first(where: { !$0.isEmpty }) { s = inner }
-        // 겹수가 아닌 「열 · 쉰」(「진열 두 달」 · 「문을 열 두 달 전」)은 뒤의 수와 갈라 겹수로 읽지 않는다
-        s = Rx.replacing(s, p.splitTens, with: "$1$2$3$4 " + SpanReader.gap + " ")
+        // 겹수가 아닌 「열 · 쉰」(「진열 두 달」 · 「문을 열 두 달 전」)과 낱말 끝의 「이 · 구 · 사」(「동생이 십 년」)는 뒤의 수와 갈라 겹수로 읽지 않는다
+        s = Rx.replacing(s, p.splitTens, with: "$1$2$3$4$5 " + SpanReader.gap + " ")
         for (name, pattern) in [("quoted", p.quoted), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("weekTouching", s) { s = touchingWeek(s, p) }

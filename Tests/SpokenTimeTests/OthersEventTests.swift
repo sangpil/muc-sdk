@@ -34,6 +34,8 @@ private func whose(_ sentence: String) -> String {
         "동생 태어났을 때", "동생이 태어났을 때", "조카 태어났을 때", "손주 태어났을 때", "아버지 태어난 해", "막내 태어났을 때",
         "동생 초등학교 때", "아들 초등학교 때", "아들이 세 살 때", "동생이 스무 살 때", "아버지 서른 살 때", "아들 고등학교 졸업 때", "동생 수능 때",
         "친구 환갑 때", "아버지 환갑 때", "딸 대학 때", "동생 대학교 때", "동생 중2 때", "아들 어릴 때", "아이가 어릴 때", "동생 학창시절",
+        "우리 애 대학 때", "애 초등학교 때", "우리 애 세 살 때", "큰애 어릴 때", "둘째 애 유치원 때", "우리애 대학 때", "애들 어릴 때",
+        "아이들 초등학교 때", "첫째 대학 때", "둘째 초등학교 때", "아들내미 대학 때", "자녀 대학 때", "우리 애 결혼했을 때", "누나의 결혼 때",
     ])
     func othersLifeGivesNoDay(_ s: String) { #expect(whose(s) == "ask:noExpression", "\(s)") }
 
@@ -61,6 +63,11 @@ private func whose(_ sentence: String) -> String {
         ("초등학교 때 친구", "2077-03-01..2083-02-28 period schoolStage soft"),
         ("친구들이랑 대학 때", "2089-03-01..2096-02-29 period schoolStage soft"),
         ("내가 태어났을 때", "2070-05-10..2070-05-10 exact lifeEvent none"),
+        ("나의 결혼 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("우리의 결혼 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
+        ("저의 입대 때", "2081-04-15..2081-04-15 exact lifeEvent soft"),
+        ("우리 애 낳았을 때","2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("연애하던 대학 때", "2089-03-01..2096-02-29 period schoolStage soft"),
         ("동생이 2090년에 결혼했을 때", "2090-01-01..2090-12-31 year absolute none"),
     ])
     func myOwnDay(_ s: String, _ expect: String) { #expect(whose(s) == expect, "\(s)") }

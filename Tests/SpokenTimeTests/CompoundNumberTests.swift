@@ -48,7 +48,11 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
         ("열넉 달 뒤", "2097-12-01..2097-12-31 month relative none"),
         ("열 두 달 뒤", "2097-10-01..2097-10-31 month relative none"),
         ("딱 열 두 달 뒤", "2097-10-01..2097-10-31 month relative none"),
-        ("결혼하고열두달뒤", "2097-10-01..2097-10-31 month relative none"),
+        ("아마 열 두 달 전", "2095-10-01..2095-10-31 month relative none"),
+        ("벌써 열 두 해 전", "2084-01-01..2084-12-31 year relative none"),
+        ("내가 열 한 달 전", "2095-11-01..2095-11-30 month relative none"),
+        ("휴가를 열 두 달 전에 썼다", "2095-10-01..2095-10-31 month relative none"),
+        ("결혼하고열두달뒤","2097-10-01..2097-10-31 month relative none"),
         ("십이 년 전", "2084-01-01..2084-12-31 year relative none"),
         ("이십 년 전", "2076-01-01..2076-12-31 year relative none"),
         ("삼십오 년 전", "2061-01-01..2061-12-31 year relative none"),
@@ -100,6 +104,23 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
         ("회사 쉰 한 달", "ask:noExpression"),
     ])
     func unchanged(_ s: String, _ expect: String) { #expect(counted(s) == expect, "\(s)") }
+
+    /// 앞 낱말의 끝 글자(「동생이 · 친구 · 회사」)는 빈칸 건너 「십」과 붙어 겹수가 되지 않는다.
+    @Test(arguments: [
+        ("동생이 십 년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("친구 십 년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("회사 십 년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("친구십년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("우리 사이 십 년 전","2086-01-01..2086-12-31 year relative none"),
+        ("교육 십 년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("선수 십 년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("공백 십 년 전", "2086-01-01..2086-12-31 year relative none"),
+        ("휴일 이십 년 전", "2076-01-01..2076-12-31 year relative none"),
+        ("직장인 십일 년 전", "2085-01-01..2085-12-31 year relative none"),
+        ("진열 한두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
+        ("이백 이십 년 전", "ask:noExpression"),
+    ])
+    func wordsStayApart(_ s: String, _ expect: String) { #expect(counted(s) == expect, "\(s)") }
 
     /// 흐린 겹수 · 백 단위가 붙은 수는 날을 내지 않는다(뒤 글자만 읽지 않는다).
     @Test(arguments: [
