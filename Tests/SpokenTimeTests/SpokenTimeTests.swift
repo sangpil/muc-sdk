@@ -971,7 +971,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     @Test func everyPatternCompiles() throws {
         let w = Words.shared
         var all = Mirror(reflecting: w.patterns).children.compactMap { $0.value as? String }
-        all += w.grades.map(\.pattern) + w.anchored.map(\.pattern) + w.modifiers.map(\.pattern)
+        all += w.grades.map(\.pattern) + w.anchored.map(\.pattern) + w.modifiers.map(\.pattern) + w.countedEvents.map(\.pattern)
         all += w.monthOffset.map { $0.word + w.patterns.dayAfterWord } + w.nativeDays.map { $0.word + w.patterns.agoAfterWord }
         all += w.dayOffset.map { $0.word + w.patterns.dayWordGuard } + w.joinedDays.map { $0 + w.patterns.joinedWordGuard } + ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
         for p in all { #expect((try? NSRegularExpression(pattern: p)) != nil, "\(p)") }
@@ -993,7 +993,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 226)
+        #expect(patterns == 228)
         #expect(w.joinedDays.count == 1 && w.gates.count == 24 && w.thisWords.count == 3)
         #expect(w.countedEvents.count == 12 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5)
@@ -1002,6 +1002,14 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         #expect(offsets == [11, 6, 6, 6, 8])
         #expect(seasons == [6, 6, 5, 1, 2, 2])
         #expect(shifts == [3, 3, 4, 4])
+    }
+
+    /// 같은 낱말을 드는 두 자리는 맞물린다 — 센 때의 사건 키 = 사건 표의 키 + 대학 · 어림수 꼴의 낱말 = 값 표의 낱말.
+    @Test func countedTablesAgree() {
+        let w = Words.shared
+        #expect(Set(w.countedEvents.map(\.key)) == Set(w.anchored.map(\.key) + [w.school.universityKey]))
+        let approx = w.patterns.approxCount.dropFirst(3).dropLast().split(separator: "|").map(String.init)
+        #expect(Set(approx) == Set(w.approxCounts.keys))
     }
 
     /// 계절 표 — 첫 달 · 달 수(봄 3 · 여름 6 · 가을 9 · 겨울 12 · 방학은 여름 7~8 · 겨울 12~2).

@@ -23,7 +23,7 @@ struct Words: Decodable, Sendable {
         let ageExact, firstBirthday, sixtieth, age, bandMark, bandTime, bandPart, counted, ageBand: String
         let bornYear, bornDay, school, examDay, gapYear: String
         let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, olInside, yearPart, gradeMonth, bornInMonth, daysTogether, joinedWordGuard, afterWord, agoUnit, agoWord, approxCount, nFinal, countedSpan, eventNoun, actionNoun, anchorEnd, anchorGap, anchoredOffset, anchoredBefore, lightVerb, farCount, anchoredNoun, anchoredFar, thenNext: String
-        let tensNumber, tensUnit, countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedParts, countedMark, countedTight, countedMarker, countedAgain, weekTouching, weekKeeps: String
+        let tensNumber, tensUnit, countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedParts, countedMark, countedTight, countedMarker, countedAgain, countedOthers, countedSpouse, weekTouching, weekKeeps: String
         let comparedWith, comparedTail, comparedVague, decadeNoun, yearsAgoBefore, yearsAgoMonth, ownYearMonth: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, within, quotedWhole, quoted, timeWord, namedTime, agoTail, yearsCount: String
@@ -41,8 +41,8 @@ struct Words: Decodable, Sendable {
         let years: Int?
     }
     struct Modifier: Decodable, Sendable { let pattern: String; let kind: SpanReader.Mod }
-    /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업).
-    struct CountedEvent: Decodable, Sendable { let pattern: String; let key: String; let end: Bool? }
+    /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업) · `shared` 면 배우자가 겪어도 내 사건이다(출산).
+    struct CountedEvent: Decodable, Sendable { let pattern: String; let key: String; let end: Bool?; let shared: Bool? }
     struct Stage: Decodable, Sendable { let heads: [String]; let band: String?; let from: Int; let to: Int }
     struct StageRest: Decodable, Sendable { let from: Int; let to: Int }
     struct School: Decodable, Sendable {

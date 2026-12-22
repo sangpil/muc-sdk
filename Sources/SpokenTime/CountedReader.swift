@@ -77,14 +77,21 @@ extension SpanReader {
             let event = countedEvent(segment)
             let eventAt = event.map { wordStart(segment, $0.at) } ?? eventWord(segment, max(0, s.distance(from: open, to: found.lead.lowerBound)))
             let said = saidTime(String(segment.prefix(eventAt)), now: now)
-            if said == nil, event == nil {
+            // 끝 날을 모르는 사건(대학 졸업)은 생년 · 처음 날이 있으면 학교 셈이 읽는다
+            let schooled = said == nil && event.map { e in
+                e.end && !context.anchors.contains { $0.key == e.key && $0.end != nil }
+                    && (context.birth != nil || e.key.map { context.anchor($0) != nil } == true)
+            } == true
+            if said == nil && event == nil || schooled {
                 done = past
                 continue
             }
+            // 다시 겪은 사건은 그 키의 날이 하나뿐이면 그 날이 아니다 — 둘 이상이면 저마다 센 후보로 묻는다
+            let key = event.flatMap { e in e.again && context.anchors.filter { $0.key == e.key }.count < 2 ? nil : e.key }
             let pieceStart = s.index(open, offsetBy: said?.at ?? eventAt)
             let phrase = Rx.strip(String(s[pieceStart..<found.whole.upperBound]))
             let cut = s.distance(from: s.startIndex, to: pieceStart)
-            guard let answer = answer(event?.key, end: event?.end ?? false, said: said?.time, distance, found.way, soft: found.soft, phrase: phrase, now: now, context: context) else {
+            guard let answer = answer(key, end: event?.end ?? false, said: said?.time, distance, found.way, soft: found.soft, phrase: phrase, now: now, context: context) else {
                 // 남의 사건 · 다시 겪은 사건에 말한 때가 없다 — 날을 내지 않는다
                 s.replaceSubrange(pieceStart..<found.whole.upperBound, with: " " + SpanReader.gap + " ")
                 done = cut + 3
@@ -97,14 +104,15 @@ extension SpanReader {
         return s
     }
 
-    /// 앞 말의 끝에 선 사건 — 키(남의 사건 · 다시 겪은 사건이면 nil) · 끝에서 세는가 · 사건 낱말이 시작하는 글자 자리.
-    private func countedEvent(_ segment: String) -> (key: String?, end: Bool, at: Int)? {
+    /// 앞 말의 끝에 선 사건 — 키(남의 사건이면 nil) · 다시 겪었나 · 끝에서 세는가 · 사건 낱말이 시작하는 글자 자리.
+    private func countedEvent(_ segment: String) -> (key: String?, again: Bool, end: Bool, at: Int)? {
         let bare = Rx.replacing(segment, p.countedGap, with: ""), e = Rx.strip(bare)
         for row in words.countedEvents {
             guard let x = Rx.first(e, row.pattern) else { continue }
             let at = bare.distance(from: bare.startIndex, to: SpanReader.unstripped(bare, x.range, in: e).lowerBound)
-            let others = othersEvent(e, x.range) || Rx.has(String(e[..<x.range.lowerBound]), p.countedAgain)
-            return (others ? nil : row.key, row.end ?? false, at)
+            let who = String(e[..<x.range.lowerBound])
+            let others = othersEvent(e, x.range) || Rx.has(who, p.countedOthers) || row.shared != true && Rx.has(who, p.countedSpouse)
+            return (others ? nil : row.key, Rx.has(e, p.countedAgain), row.end ?? false, at)
         }
         return nil
     }
@@ -190,15 +198,17 @@ extension SpanReader {
             return S(from: a, to: to, rule: "lifeEvent", soft: true, phrase: phrase)
         }
         let early = min(shifted(n.lo), shifted(n.hi)), late = max(shifted(n.lo), shifted(n.hi))
-        let whole = { (x: D) -> (D, D) in
-            switch n.unit {
-            case .day: (x, x)
-            case .week: (x.weekStart, x.weekStart.adding(.day, 6))
-            case .month: SpanReader.month(x.y, x.m)
-            case .year: SpanReader.year(x.y)
-            }
+        return S(from: whole(early, n.unit).0, to: whole(late, n.unit).1, rule: "lifeEvent", soft: soft, phrase: phrase)
+    }
+
+    /// `x` 가 든 단위 하나의 첫 날 · 끝 날(날 · 월요일부터의 주 · 달 · 해).
+    private func whole(_ x: D, _ unit: Unit) -> (D, D) {
+        switch unit {
+        case .day: (x, x)
+        case .week: (x.weekStart, x.weekStart.adding(.day, 6))
+        case .month: SpanReader.month(x.y, x.m)
+        case .year: SpanReader.year(x.y)
         }
-        return S(from: whole(early).0, to: whole(late).1, rule: "lifeEvent", soft: soft, phrase: phrase)
     }
 
     /// 말한 때의 구간을 센 거리만큼 민 것(늘 흐림).
@@ -210,14 +220,25 @@ extension SpanReader {
         case .within: (said.from, move(past, n.hi, 1).adding(.day, -1))
         case .before: (move(said.from, n.hi, -1), move(past, n.lo, -1).adding(.day, -1))
         }
-        return S(from: from, to: to, rule: "relative", soft: true, phrase: phrase)
+        // 옮겨 간 달에 그날이 없으면 끝이 처음에 선다
+        let end = max(from, to)
+        // 말한 때가 센 단위보다 좁으면(하루에서 달을 셈) 구간은 센 단위를 따른다
+        let next = switch n.unit {
+        case .day: said.from.adding(.day, 1)
+        case .week: said.from.adding(.day, 7)
+        case .month: said.from.adding(.month, 1)
+        case .year: said.from.adding(.year, 1)
+        }
+        guard way != .within, past < next else { return S(from: from, to: end, rule: "relative", soft: true, phrase: phrase) }
+        return S(from: whole(from, n.unit).0, to: whole(end, n.unit).1, rule: "relative", soft: true, phrase: phrase)
     }
 
     /// 토막의 답 — nil 이면 날을 내지도 묻지도 않는다(키도 말한 때도 없다).
     private func answer(_ key: String?, end: Bool, said: S?, _ n: Distance, _ way: Way, soft: Bool, phrase: String,
                         now: Date, context: SpokenReading.Context) -> Counted.Answer? {
         let today = d(now)
-        let past = direction == .past
+        // 해까지 밝힌 앞일(「내년 5월에」)을 말했으면 센 날이 앞인 것이 맞다. 해를 채운 때(「12월에」)는 지난 일이면 묻는다
+        let past = direction == .past && !(said.map { !$0.bare && $0.from > today } ?? false)
         let conflict = { (candidates: [S]) in Counted.Answer.ask(.conflict, key, candidates.map(finish)) }
         let days = context.anchors.filter { $0.key == key }.compactMap { end ? $0.end : $0.start }.map(d).sorted()
         let known = said.map { s in days.filter { inside($0, s) } } ?? days
@@ -232,8 +253,7 @@ extension SpanReader {
         }
         if let said {
             let s = shift(said, n, way, phrase: phrase)
-            // 말한 때가 앞일이면 센 날이 앞인 것이 맞다
-            return past && s.from > today && said.from <= today ? conflict([]) : .span(s)
+            return past && s.from > today ? conflict([]) : .span(s)
         }
         return key.map { .ask(.needsAnchor, $0, []) }
     }
