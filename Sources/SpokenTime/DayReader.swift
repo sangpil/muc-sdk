@@ -410,8 +410,14 @@ struct DayReader: Sendable {
         statedEnd(text, start: start, now: now, future: future)?.day
     }
 
-    /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`).
+    /// 달력에 있는 날인가 — 저장 꼴에서 읽은 시작이 달력 밖(해 0 · 10000 넘음 · 월 13 · 일 99)이면 날을 셈하지 않는다.
+    static func inCalendar(_ s: SpokenReading.Day) -> Bool {
+        (1...9999).contains(s.year) && (1...12).contains(s.month) && (1...SpanReader.D.last(s.year, s.month).d).contains(s.day)
+    }
+
+    /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`) · 달력에 없는 시작은 nil.
     func statedEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool) -> (day: SpokenReading.Day, nights: Bool)? {
+        if let s = start, !DayReader.inCalendar(s) { return nil }
         let reader = SpanReader(zone: zone, words: words, direction: future ? .future : .past)
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
         let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }

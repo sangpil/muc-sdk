@@ -12,6 +12,7 @@ import Foundation
 
 extension DayReader {
     func resolveEnding(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool) -> SpokenReading.Ending? {
+        if let s = start, !DayReader.inCalendar(s) { return nil }
         if let stated = statedEnd(text, start: start, now: now, future: future) {
             return SpokenReading.Ending(day: stated.day, basis: stated.nights ? .length : .said)
         }
@@ -30,11 +31,11 @@ extension DayReader {
     /// 말한 길이가 지난 마지막 날 — 길이가 하나이고 시작이 점일 때만(`period` · 흐린 길이는 nil).
     func lengthEnd(_ spaced: String, start s: SpokenReading.Day) -> SpokenReading.Day? {
         let p = words.patterns
-        guard s.precision != .period, words.may("length", spaced),
-              (1...9999).contains(s.year), (1...12).contains(s.month), (1...SpanReader.D.last(s.year, s.month).d).contains(s.day) else { return nil }
+        guard s.precision != .period, words.may("length", spaced) else { return nil }
         let text = Rx.oneSpace(spaced)
-        guard Rx.all(text, p.length).count == 1, let m = Rx.first(text, p.length),
-              !Rx.has(String(text[..<m.range.lowerBound]), p.lengthLead) else { return nil }
+        guard Rx.all(text, p.length).count == 1, let m = Rx.first(text, p.length) else { return nil }
+        let before = String(text[..<m.range.lowerBound])
+        guard !Rx.has(before, p.lengthLead) else { return nil }
         let g = m.g
         var months = 0, days = 0
         if !g[0].isEmpty { months = 6 }
@@ -42,7 +43,10 @@ extension DayReader {
         else {
             let unit = g[3].isEmpty ? g[5] : g[3], number = g[3].isEmpty ? g[4] : g[2]
             guard let n = count(number) ?? words.lengthCount[number], n > 0 else { return nil }
-            if unit == words.dayUnit { days = n }
+            if unit == words.dayUnit {
+                guard !Rx.has(before, p.lengthDateLead) else { return nil }   // 「5월 3일, 8일 동안」 = 날짜 나열
+                days = n
+            }
             else if words.weekUnits.contains(unit) { days = 7 * n }
             else if words.monthUnits.contains(unit) { months = n }
             else { months = 12 * n }

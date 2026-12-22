@@ -47,6 +47,14 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         ("2039년 10월 5일 일주일 동안 쉬었다", "2039-10-11 exact length"),
         ("2039년 3월에 이 일 한 달 동안 했다", "2039-03-31 month length"),
         ("2039년 3월 1일에 서울에서 5일 동안 지냈다", "2039-03-05 exact length"),
+        ("2039년 3월 1일, 한 달 동안 쉬었다", "2039-03-31 exact length"),
+        ("2039년 3월 1일, 반년 동안 휴학했다", "2039-08-31 exact length"),
+        ("2039년 3월 1일, 3개월 동안 쉬었다", "2039-05-31 exact length"),
+        ("2039년 3월 1일, 이틀 동안 쉬었다", "2039-03-02 exact length"),
+        ("2039년 3월 1일에 이 일, 한 달 동안 했다", "2039-03-31 exact length"),
+        ("2039년 3월 1일에 이 일에서 한 달 동안 빠졌다", "2039-03-31 exact length"),
+        ("2039년 3월 1일에 구에서 5일 동안 봉사했다", "2039-03-05 exact length"),
+        ("2039년 3월 1일에 네, 3개월 동안 쉬었어요", "2039-05-31 exact length"),
     ])
     func length(_ s: String, _ expect: String) { #expect(ending(s) == expect, "\(s)") }
 
@@ -100,6 +108,8 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         "2039년 3월 1일부터 하루나 이틀 동안 쉬었다", "2039년 3월 1일부터 2주나 3주 동안 쉬었다", "2039년 3월 1일부터 2주 아니면 3주 동안 쉬었다",   // 고름 · 날 · 주 길이
         "2039년 3월부터 1년 6개월 동안 쉬었다", "2039년 3월 1일부터 2주 3일 동안 쉬었다", "2039년 3월 1일부터 한 달 보름 동안 쉬었다",   // 겹친 길이
         "2039년 3월에 이 달 동안 쉬었다", "2039년에 이 해 동안 쉬었다", "2039년 3월 1일부터 이 주 동안 쉬었다", "2039년 3월 1일부터 이 일 동안 고생했다",   // 가리키는 말
+        "2039년 3월에 3개월, 혹은 6개월 동안 쉬었다", "2039년 3월에 몇 달 혹은 6개월 동안 쉬었다", "2039년 3월에 며칠이나 일주일 동안 쉬었다", "2039년 3월에 여러 달 또는 석 달 동안 쉬었다",   // 이음말이 겹친 고름 · 흐린 수 뒤의 고름
+        "2039년 5월 3일과 8일 동안 쉬었다", "2039년 5월 3일하고 8일 동안 쉬었다", "2039년 5월 3일, 8일 동안 쉬었다", "2039년 3월 1일에 5에서 7일 동안 쉬었다",   // 날짜 나열 · 수의 범위
         "2039년 3월에 3시간 동안 쉬었다", "2039년 3월에 3개월간 쉬었다", "2039년 3월 1일부터 내 일 마칠 때까지 3개월 동안 쉬었다",   // 하루 밑 · 「간」 · 못 읽은 끝
     ])
     func unread(_ s: String) {
@@ -149,6 +159,34 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         }
     }
 
+    /// 서머타임이 바뀌는 날에도 날이 어긋나지 않는다 — 이 기계가 아는 시간대마다 2039년의 바뀌는 날과 그 앞 날에서 3일 동안.
+    @Test func sameDayAcrossDaylightSaving() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        func shifted(_ c: DateComponents, by days: Int) -> DateComponents {
+            utc.dateComponents([.year, .month, .day], from: utc.date(byAdding: .day, value: days, to: utc.date(from: DateComponents(year: c.year, month: c.month, day: c.day, hour: 12))!)!)
+        }
+        var zones = 0
+        for id in TimeZone.knownTimeZoneIdentifiers {
+            guard let z = TimeZone(identifier: id), let turn = z.nextDaylightSavingTimeTransition(after: day("2039-01-01", in: z)) else { continue }
+            var local = Calendar(identifier: .gregorian)
+            local.timeZone = z
+            let turnDay = local.dateComponents([.year, .month, .day], from: turn)
+            guard turnDay.year == 2039 else { continue }
+            zones += 1
+            let now = day("2040-10-10", in: z)
+            for from in [shifted(turnDay, by: -1), turnDay] {
+                let s = "\(from.year!)년 \(from.month!)월 \(from.day!)일부터 3일 동안 쉬었다"
+                let end = shifted(from, by: 2)
+                let expect = String(format: "%04d-%02d-%02d", end.year!, end.month!, end.day!)
+                let e = SpokenReading.ending(s, start: SpokenReading.day(s, now: now, zone: z), now: now, zone: z)
+                #expect(e?.day.text == expect, "\(id) \(s)")
+                if let e { #expect(e.day.date == day(e.day.text, in: z), "\(id) \(s) — 그 시간대의 정오") }
+            }
+        }
+        #expect(zones > 0, "서머타임이 바뀌는 시간대를 하나도 못 찾음")
+    }
+
     /// 「지금까지」의 날은 기준 시각이 그 시간대에서 가리키는 날이다 — 같은 순간도 시간대에 따라 하루가 다르다.
     @Test func nowIsTheDayInTheZone() {
         let instant = day("2040-10-10", hour: 23, in: TimeZone(secondsFromGMT: 0)!)   // 2040-10-10 23:00 UTC
@@ -167,6 +205,14 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         #expect(e?.day.text == "2039-05-31" && e?.day.date == day("2039-05-31"))
     }
 
+    /// 길이 낱말 꼴은 낱말 표에서 따라온다 — 토박이 날 낱말 · 수 낱말이 표와 같다.
+    @Test func lengthFragmentsFollowTheTables() {
+        let w = Words.shared, p = w.patterns
+        func parts(_ f: String) -> Set<String> { Set(f.split(separator: "|").map(String.init)) }
+        #expect(parts(p.lengthNative) == Set(w.nativeDays.map(\.word)))
+        #expect(parts(p.lengthNumber).subtracting(["\\d{1,3}"]) == Set(w.nativeCount.keys).union(w.sinoCount.keys).union(w.lengthCount.keys))
+    }
+
     /// 값 꼴 — 저장 꼴로 오가고 모르는 길의 낱말도 그대로 든다.
     @Test func codable() throws {
         let e = SpokenReading.Ending(day: SpokenReading.Day(year: 2039, month: 8, day: 31, precision: .month, zone: zone)!, basis: .length)
@@ -176,16 +222,20 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         #expect(unknown.rawValue == "somethingNew" && !SpokenReading.Ending.Basis.known.contains(unknown))
     }
 
-    /// 방향은 길이를 바꾸지 않는다 — 앞일 문장의 길이도 같은 끝이다.
-    /// 저장 꼴에서 읽은 달력에 없는 시작은 거절한다 — 멈추지 않는다.
+    /// 저장 꼴에서 읽은 달력에 없는 시작은 거절한다 — 멈추지 않는다(말한 끝 · 「N박」 · 길이 · 「지금까지」 어느 길이든 `end` 도).
     @Test func startOutsideTheCalendarIsRefused() throws {
         let start = try #require(SpokenReading.Day(year: 2039, month: 3, day: 1, precision: .exact, zone: zone))
         let json = try #require(String(data: JSONEncoder().encode(start), encoding: .utf8))
         for (was, now) in [("\"year\":2039", "\"year\":99999999999"), ("\"month\":3", "\"month\":13"), ("\"day\":1", "\"day\":99")] {
             let broken = try JSONDecoder().decode(SpokenReading.Day.self, from: Data(json.replacingOccurrences(of: was, with: now).utf8))
-            #expect(SpokenReading.ending("3개월 동안 쉬었다", start: broken, now: nowDay, zone: zone) == nil, "\(now)")
+            for s in ["3개월 동안 쉬었다", "3월 1일부터 5일까지 쉬었다", "3박 4일 다녀왔다", "지금까지 일했다", "3월부터 5월까지 일했다"] {
+                #expect(SpokenReading.ending(s, start: broken, now: nowDay, zone: zone) == nil, "\(now) \(s)")
+                #expect(SpokenReading.end(s, start: broken, now: nowDay, zone: zone) == nil, "\(now) \(s)")
+            }
         }
     }
+
+    /// 방향은 길이를 바꾸지 않는다 — 앞일 문장의 길이도 같은 끝이다.
     @Test func directionDoesNotMoveALength() {
         let s = "내년 3월부터 반년 동안 쉰다"
         #expect(ending(s, direction: .future) == "2041-08-31 month length" && ending(s) == "2041-08-31 month length")
