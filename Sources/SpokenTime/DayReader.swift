@@ -454,6 +454,13 @@ struct DayReader: Sendable {
     ///   뒤에 낱말이 이은 「전」 앞의 햇수(「20년 전통」) · 붙여 쓴 「어제오늘」 · 해 없는 「N월생」 · 나이 차(「두 살 어린 · 두 살 터울 · 두 살짜리」)는 가름 글자로 ·
     ///   「N일 · 주 · 달 · 년」과 「후」로 시작하는 낱말(「후배 · 후기 · 후회」 — 닫힌 목록) 사이는 가른다 · 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해」로 바꾼다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
     static func masked(_ text: String, words: Words) -> String {
+        var s = hidden(text, words: words)
+        if words.may("thisWithin", s) { s = thisNamed(s, words) }
+        return words.may("longNumberBlock", s) ? Rx.replacing(s, words.patterns.longNumberBlock, with: " ") : s
+    }
+
+    /// `masked` 의 앞 걸음 — 이름 · 인용 · 때가 아닌 토막을 가른 글(낱말을 바꾸기 전).
+    static func hidden(_ text: String, words: Words) -> String {
         let p = words.patterns
         var s = text
         if let m = Rx.first(s, p.quotedWhole), let inner = m.g.first(where: { !$0.isEmpty }) { s = inner }
@@ -461,8 +468,7 @@ struct DayReader: Sendable {
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("ageEach", s) { s = eachAge(s, p) }
         if words.may("afterWord", s) { s = Rx.replacing(s, p.afterWord, with: "$1 " + SpanReader.gap + " ") }
-        if words.may("thisWithin", s) { s = thisNamed(s, words) }
-        return words.may("longNumberBlock", s) ? Rx.replacing(s, p.longNumberBlock, with: " ") : s
+        return s
     }
 
     /// 「이 달 · 이 주 · 이 해 안에」의 때 낱말을 「이번 달 · 이번 주 · 올해」로 바꾼 글 — 「이」는 수 2 가 아니다.
@@ -476,12 +482,12 @@ struct DayReader: Sendable {
         return out + s[end...]
     }
 
-    /// 바꾼 낱말과 말한 낱말(빈칸 없이) — `phrase` 에 말한 글자를 되돌린다. 문장이 바꾼 낱말도 따로 말했으면 두지 않는다.
+    /// 바꾼 낱말과 말한 낱말(빈칸 없이) — `phrase` 에 말한 글자를 되돌린다. 가르지 않은 글이 바꾼 낱말도 따로 말했으면 두지 않는다.
     static func renamed(_ text: String, words: Words) -> [(read: String, said: String)] {
         guard words.may("thisWithin", text) else { return [] }
-        let whole = Rx.strip(text)
-        return Rx.all(text, words.patterns.thisWithin).compactMap { r in
-            let said = Rx.strip(String(text[r]))
+        let s = hidden(text, words: words), whole = Rx.strip(s)
+        return Rx.all(s, words.patterns.thisWithin).compactMap { r in
+            let said = Rx.strip(String(s[r]))
             guard let read = words.thisWords[String(said.suffix(1))].map(Rx.strip), !whole.contains(read) else { return nil }
             return (read, said)
         }
