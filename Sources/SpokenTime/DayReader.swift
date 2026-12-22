@@ -407,6 +407,11 @@ struct DayReader: Sendable {
     /// 「N박」 = 시작 + N일(시작이 exact 일 때만) · 그 밖은 nil.
     /// 시작은 그 연 · 월 · 일로 센다(다른 시간대에서 지은 날이어도 날이 어긋나지 않게).
     func resolveEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool = false) -> SpokenReading.Day? {
+        statedEnd(text, start: start, now: now, future: future)?.day
+    }
+
+    /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`).
+    func statedEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool) -> (day: SpokenReading.Day, nights: Bool)? {
         let reader = SpanReader(zone: zone, words: words, direction: future ? .future : .past)
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
         let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
@@ -416,24 +421,24 @@ struct DayReader: Sendable {
             if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1 {
                 var e = make(noon(s.year, s.month, v[0]), .exact)
                 if before(e, s) { e = make(noon(s.year, s.month + 1, v[0]), .exact) }
-                return e
+                return (e, false)
             }
             if let s = start, let v = Rx.ints(b, p.endMonthDay), v.count == 2 {
                 var e = make(noon(s.year, v[0], v[1]), .exact)
                 if before(e, s) { e = make(noon(s.year + 1, v[0], v[1]), .exact) }
-                return e
+                return (e, false)
             }
             // 해 없는 달만(「M월」 · 달 안의 때 표지는 붙어도 된다) — 해는 시작에서 잇고, 이은 끝의 달이 시작의 달보다 앞이면 한 해 올린다(방향과 상관없이)
             if let s = start, let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]),
                let r = resolve(b, now: now, future: future), r.month == v[0] {
                 let y = v[0] < s.month ? s.year + 1 : s.year
-                return make(noon(y, r.month, r.day), r.precision)
+                return (make(noon(y, r.month, r.day), r.precision), false)
             }
             // 그 밖의 끝은 끝 쪽 제 꼴 — 날 하나 읽기와 같은 읽음(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날)
-            return reader.storedDay(b, now: now)
+            return reader.storedDay(b, now: now).map { ($0, false) }
         }
         if let s = start, s.precision == .exact, let v = Rx.ints(t, p.nights), v.count == 1 {
-            return cal.date(byAdding: .day, value: v[0], to: noon(s.year, s.month, s.day)).map { make($0, .exact) }
+            return cal.date(byAdding: .day, value: v[0], to: noon(s.year, s.month, s.day)).map { (make($0, .exact), true) }
         }
         return nil
     }
