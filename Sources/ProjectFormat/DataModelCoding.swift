@@ -260,7 +260,7 @@ enum DataModelCoding {
     static func encodeSchema(_ s: DataSchema) -> [String: JSONValue] {
         var o: [String: JSONValue] = ["name": .string(s.name)]
         if let ns = s.idNamespace { o["idNamespace"] = .string(ns) }
-        if let v = s.revision { o["revision"] = .number(Double(v)) }
+        if let v = s.revision { o["revision"] = .int(Int64(v)) }
         if !s.layers.isEmpty {
             o["layers"] = .array(s.layers.map { l in
                 var lo: [String: JSONValue] = ["id": .string(l.id)]
@@ -374,7 +374,7 @@ enum DataModelCoding {
         if !d.label.isEmpty { o["label"] = .string(d.label) }
         if let c = d.clock { o["clock"] = .object(["now": .string(c.now), "tz": .string(c.tz)]) }
         if !d.records.isEmpty { o["records"] = .object(d.records.mapValues { .array($0.map { .object($0) }) }) }
-        if !d.nextIDs.isEmpty { o["nextIDs"] = .object(d.nextIDs.mapValues { .number(Double($0)) }) }
+        if !d.nextIDs.isEmpty { o["nextIDs"] = .object(d.nextIDs.mapValues { .int(Int64($0)) }) }
         if let life = d.life { o["life"] = .object(life) }
         return ExtraKeys.merge(o, d.extra)
     }
