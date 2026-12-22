@@ -50,6 +50,12 @@ enum Rx {
         guard let r = regex(p) else { return [] }
         return r.matches(in: s, range: NSRange(s.startIndex..., in: s)).compactMap { Range($0.range, in: s) }
     }
+    /// `from` 뒤에서 처음 맞은 자리와 묶음 자리 — 앞 글은 뒤돌아보기에만 보인다.
+    static func next(_ s: String, _ p: String, from: String.Index) -> (range: Range<String.Index>, g: [Range<String.Index>?])? {
+        guard let r = regex(p), let m = r.firstMatch(in: s, options: .withTransparentBounds, range: NSRange(from..., in: s)),
+              let whole = Range(m.range, in: s) else { return nil }
+        return (whole, (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: s) })
+    }
     /// 자모로 푼 글(NFD)에서 맞추기 — 꼴도 같이 푼다. 받침 하나를 꼴로 잡을 때 쓴다(꼴 안의 음절 묶음 `[…]` 은 풀리면 뜻이 바뀌니 쓰지 않는다).
     /// 푼 글에서 꼴의 음절은 앞머리로도 맞는다(받침이 뒤 자모라 「하」는 「한 · 할」의 앞에도 맞는다) — 음절 하나를 통째로 잡으려면 받침 있는 꼴을 직접 적거나 뒤에 받침 없음을 적는다.
     static func hasDecomposed(_ s: String, _ p: String) -> Bool {
@@ -453,30 +459,46 @@ struct DayReader: Sendable {
     ///   해가 아닌 긴 수의 덩이는 빈칸으로 · 이름 · 인용(낫표 · 따옴표 안 · 「X(이)라는 · (이)란 · (이)라고」 앞의 때 낱말)과
     ///   뒤에 낱말이 이은 「전」 앞의 햇수(「20년 전통」) · 붙여 쓴 「어제오늘」 · 해 없는 「N월생」 · 나이 차(「두 살 어린 · 두 살 터울 · 두 살짜리」)는 가름 글자로 ·
     ///   「N일 · 주 · 달 · 년」과 「후」로 시작하는 낱말(「후배 · 후기 · 후회」 — 닫힌 목록) 사이는 가른다 · 다른 낱말의 첫 글자인 「전」(「세 달 전시」)도 가른다 ·
-    ///   앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 가름 글자로 · 두 주가 아닌 「이 주 · 일주」(「이 주 전체」 · 「매일 주전자」 · 「세계 일주 후」)는 가름 글자로 · 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해」로 바꾼다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
-    static func masked(_ text: String, words: Words) -> String {
-        var s = hidden(text, words: words)
+    ///   앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 `counting` 이 세고 남은 것은 가름 글자로 · 두 주가 아닌 「이 주 · 일주」(「이 주 전체」 · 「매일 주전자」 · 앞말이 맞닿은 「섬 일주 후」)는 가름 글자로 · 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해」로 바꾼다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
+    static func masked(_ text: String, words: Words, counting: (String) -> String = { $0 }) -> String {
+        var s = hidden(text, words: words, counting: counting)
         if words.may("thisWithin", s) { s = thisNamed(s, words) }
         return words.may("longNumberBlock", s) ? Rx.replacing(s, words.patterns.longNumberBlock, with: " ") : s
     }
 
     /// `masked` 의 앞 걸음 — 이름 · 인용 · 때가 아닌 토막을 가른 글(낱말을 바꾸기 전).
-    static func hidden(_ text: String, words: Words) -> String {
+    static func hidden(_ text: String, words: Words, counting: (String) -> String = { $0 }) -> String {
         let p = words.patterns
         var s = text
         if let m = Rx.first(s, p.quotedWhole), let inner = m.g.first(where: { !$0.isEmpty }) { s = inner }
         for (name, pattern) in [("quoted", p.quoted), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
+        if words.may("weekTouching", s) { s = touchingWeek(s, p) }
         if words.may("ageEach", s) { s = eachAge(s, p) }
         if words.may("afterWord", s) { s = Rx.replacing(s, p.afterWord, with: "$1 " + SpanReader.gap + " ") }
         // 「전」이 다른 낱말의 첫 글자면(「세 달 전시」) 그 글자만 가른다 — 앞의 날(「5월 3일 전시」)은 남는다
         if words.may("agoWord", s) { s = Rx.replacing(s, p.agoWord, with: "$1 " + SpanReader.gap + " ") }
-        // 앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 기준 시각에서 세지 않는다 — 센 토막을 가르고 앞 사건의 읽음만 남긴다
+        // 앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 기준 시각에서 세지 않는다 — 읽는 손(`read` · `day`)은 `counting` 이 그 날을 센다 ·
+        // 남은 토막(끝 날 · 기간 신호의 손 · 세지 않은 것)은 가르고 앞 사건의 읽음만 남긴다
+        s = counting(s)
         // 앞 사건에서 한 해 넘게 센 때는 앞 사건의 구간도 그 때가 아니다(「결혼하고 3년 뒤」) — 사건 낱말까지 가른다
         if words.may("anchoredFar", s) { s = Rx.replacing(s, p.anchoredFar, with: " " + SpanReader.gap + " ") }
         for (name, pattern) in [("anchoredOffset", p.anchoredOffset), ("anchoredBefore", p.anchoredBefore), ("anchoredNoun", p.anchoredNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: "$1 " + SpanReader.gap + " ") }
         return s
+    }
+
+    /// 「일주 · 이주」 바로 앞에 이름씨나 「…로」가 토씨 없이 맞닿으면 때가 아니다(「섬 일주 후」 · 「제주로 이주 후」) — 가른다.
+    ///   앞에 아무것도 없거나 문장 부호가 서거나, 앞 낱말이 때를 여는 말 · 앞 사건 · 토씨 · 이음으로 끝난 것이면 그대로다(`weekKeeps`).
+    static func touchingWeek(_ s: String, _ p: Words.Patterns) -> String {
+        var out = s
+        for r in Rx.all(s, p.weekTouching).reversed() {
+            let head = s[..<r.lowerBound].reversed().drop { $0 == " " }
+            let word = String(head.prefix { $0.isLetter }.reversed())
+            guard !word.isEmpty, !Rx.has(word, p.weekKeeps) else { continue }
+            out.replaceSubrange(r, with: " " + SpanReader.gap + " ")
+        }
+        return out
     }
 
     /// 「이 달 · 이 주 · 이 해 안에」의 때 낱말을 「이번 달 · 이번 주 · 올해」로 바꾼 글 — 「이」는 수 2 가 아니다.
