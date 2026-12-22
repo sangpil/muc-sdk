@@ -11,7 +11,7 @@ struct Words: Decodable, Sendable {
         let attachedTail, fuzzyAttached, fuzzyWhen, monthMid, monthLate, recurring, vagueCount: String
         let seasonWord, season, relativeSeason, repeatDay, yearEnd: String
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
-        let halfYear, countWord, monthCountWord, numberWord, count, unitsAgo: String
+        let halfYear, countWord, monthCountWord, numberWord, notThisUnit, notFewDays, withinTail, thisWithin, count, unitsAgo: String
         let weekDay, thisWeekday, lastWeekday, weekAgo, agoAfterWord, daysAgo, dayWordGuard: String
         let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others: String
@@ -73,6 +73,8 @@ struct Words: Decodable, Sendable {
     let nowWords: [String]
     /// 원문에 붙어 있을 때만 날인 낱말(「내 일」은 「내일」이 아니다).
     let joinedDays: [String]
+    /// 「안에」 앞의 「이 달 · 이 주 · 이 해」가 뜻하는 낱말 — 열쇠는 단위 글자.
+    let thisWords: [String: String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).
     let gates: [String: [String]]
     func may(_ name: String, _ s: String) -> Bool { gates[name].map { words in words.contains { Rx.holds(s, $0) } } ?? true }

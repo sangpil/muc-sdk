@@ -12,6 +12,8 @@ struct SpanReader: Sendable {
     let day: DayReader
     /// 두 자리 해의 방향(지난 일 ⟂ 앞일).
     let direction: SpokenReading.Direction
+    /// 읽기 앞에 바꾼 낱말 — `phrase` 에는 말한 글자를 낸다(`DayReader.renamed`).
+    var renamed: [(read: String, said: String)] = []
     var words: Words { day.words }
     var p: Words.Patterns { day.words.patterns }
 
@@ -72,8 +74,8 @@ struct SpanReader: Sendable {
     }
     func finish(_ s: S) -> SpokenReading.Span {
         let (a, precision) = SpanReader.store(s.from, s.to, soft: s.soft)
-        return SpokenReading.Span(from: date(s.from), to: date(s.to), anchor: date(a), precision: precision, rule: s.rule, soft: s.soft,
-                                  phrase: s.phrase.replacingOccurrences(of: SpanReader.gap, with: ""))
+        let phrase = renamed.reduce(s.phrase.replacingOccurrences(of: SpanReader.gap, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
+        return SpokenReading.Span(from: date(s.from), to: date(s.to), anchor: date(a), precision: precision, rule: s.rule, soft: s.soft, phrase: phrase)
     }
     func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, direction: SpokenReading.Direction? = nil) -> SpokenReading {
         .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule, direction: direction))
