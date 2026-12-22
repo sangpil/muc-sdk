@@ -13,7 +13,7 @@ struct Words: Decodable, Sendable {
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
         let halfYear, count, unitsAgo: String
         let weekDay, thisWeekday, lastWeekday, weekAgo, agoAfterWord, daysAgo, dayWordGuard: String
-        let fromUntil, nights, spanWords: String
+        let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
         let range, endMonthDay, endDay, endMonth: String
@@ -69,6 +69,10 @@ struct Words: Decodable, Sendable {
     let fixedDays: [FixedDay]
     let thisTime, from, until, before, dayUnit, monthUnit, weekend, when, yearSuffix: String
     let monthUnits, weekUnits: [String]
+    /// 「…부터 지금까지」의 끝 낱말 — 끝이 기준 시각의 날이다.
+    let nowWords: [String]
+    /// 길이 낱말(「석 달」 · 「넉 달」)의 수 — 날 수 읽기의 낱말 표에 없는 것만.
+    let lengthCount: [String: Int]
     /// 원문에 붙어 있을 때만 날인 낱말(「내 일」은 「내일」이 아니다).
     let joinedDays: [String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).

@@ -9,7 +9,7 @@ import Foundation
 //   되풀이 문장은 말한 시작(「A부터」의 A)만 · 흐린 수(「몇 달 전」)는 날을 정하지 않는다(구간 읽기가 「최근」으로 읽는다). 주는 월요일에 시작한다.
 //   해와 달 사이의 「도 · 의 · 쉼표」는 그 해의 달 · 해 수 뒤 「인가」는 흐림 표지(「1977년인가 3월」 = 그 해의 달 circa) — 띄어 써도 뒤가 달 · 계절이면 흐림(「77년 인가 3월」) · 그 밖의 띄어 쓴 「인가」는 이름씨라 흐림이 아니다.
 //   해가 아닌 긴 수(다섯 자리 이상 · 쉼표 수)는 해 자리를 차지한다 — 그 수와 꼬리(년 · 년도 · 년의 · 년 전 + 뒤의 달 · 날 · 계절 + 그것으로 여는 구간)를
-//   덩이째 가린 글을 읽는다(`masked` — 세 손이 같은 글). 가린 달 · 계절을 기준 해로 채우면 해를 지어낸 것이다 · 덩이 밖 때 표현은 평소대로.
+//   덩이째 가린 글을 읽는다(`masked` — 공개 손이 같은 글). 가린 달 · 계절을 기준 해로 채우면 해를 지어낸 것이다 · 덩이 밖 때 표현은 평소대로.
 //   날은 기준 시간대의 정오(12:00)다.
 
 /// 정규식 손 — 꼴이 서지 않으면 맞지 않은 것으로 친다(꼴은 자원 시험이 미리 짓는다). 지은 꼴은 한 번만 짓고 든다(꼴 글자가 열쇠 · 자물쇠 하나).
@@ -407,6 +407,17 @@ struct DayReader: Sendable {
     /// 「N박」 = 시작 + N일(시작이 exact 일 때만) · 그 밖은 nil.
     /// 시작은 그 연 · 월 · 일로 센다(다른 시간대에서 지은 날이어도 날이 어긋나지 않게).
     func resolveEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool = false) -> SpokenReading.Day? {
+        statedEnd(text, start: start, now: now, future: future)?.day
+    }
+
+    /// 달력에 있는 날인가 — 저장 꼴에서 읽은 시작이 달력 밖(해 0 · 10000 넘음 · 월 13 · 일 99)이면 날을 셈하지 않는다.
+    static func inCalendar(_ s: SpokenReading.Day) -> Bool {
+        (1...9999).contains(s.year) && (1...12).contains(s.month) && (1...SpanReader.D.last(s.year, s.month).d).contains(s.day)
+    }
+
+    /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`) · 달력에 없는 시작은 nil.
+    func statedEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool) -> (day: SpokenReading.Day, nights: Bool)? {
+        if let s = start, !DayReader.inCalendar(s) { return nil }
         let reader = SpanReader(zone: zone, words: words, direction: future ? .future : .past)
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
         let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
@@ -416,29 +427,29 @@ struct DayReader: Sendable {
             if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1 {
                 var e = make(noon(s.year, s.month, v[0]), .exact)
                 if before(e, s) { e = make(noon(s.year, s.month + 1, v[0]), .exact) }
-                return e
+                return (e, false)
             }
             if let s = start, let v = Rx.ints(b, p.endMonthDay), v.count == 2 {
                 var e = make(noon(s.year, v[0], v[1]), .exact)
                 if before(e, s) { e = make(noon(s.year + 1, v[0], v[1]), .exact) }
-                return e
+                return (e, false)
             }
             // 해 없는 달만(「M월」 · 달 안의 때 표지는 붙어도 된다) — 해는 시작에서 잇고, 이은 끝의 달이 시작의 달보다 앞이면 한 해 올린다(방향과 상관없이)
             if let s = start, let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]),
                let r = resolve(b, now: now, future: future), r.month == v[0] {
                 let y = v[0] < s.month ? s.year + 1 : s.year
-                return make(noon(y, r.month, r.day), r.precision)
+                return (make(noon(y, r.month, r.day), r.precision), false)
             }
             // 그 밖의 끝은 끝 쪽 제 꼴 — 날 하나 읽기와 같은 읽음(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날)
-            return reader.storedDay(b, now: now)
+            return reader.storedDay(b, now: now).map { ($0, false) }
         }
         if let s = start, s.precision == .exact, let v = Rx.ints(t, p.nights), v.count == 1 {
-            return cal.date(byAdding: .day, value: v[0], to: noon(s.year, s.month, s.day)).map { make($0, .exact) }
+            return cal.date(byAdding: .day, value: v[0], to: noon(s.year, s.month, s.day)).map { (make($0, .exact), true) }
         }
         return nil
     }
 
-    /// 때가 아닌 것을 가린 글 — 공개 손 넷이 읽기 전에 한 번(가린 토막 밖 글은 그대로).
+    /// 때가 아닌 것을 가린 글 — 공개 손 다섯이 읽기 전에 한 번(가린 토막 밖 글은 그대로).
     ///   해가 아닌 긴 수의 덩이는 빈칸으로 · 이름 · 인용(낫표 · 따옴표 안 · 「X(이)라는 · (이)란 · (이)라고」 앞의 때 낱말)과
     ///   뒤에 낱말이 이은 「전」 앞의 햇수(「20년 전통」) · 붙여 쓴 「어제오늘」 · 해 없는 「N월생」 · 나이 차(「두 살 어린 · 두 살 터울 · 두 살짜리」)는 가름 글자로 ·
     ///   「N일 · 주 · 달 · 년」과 「후」로 시작하는 낱말(「후배 · 후기 · 후회」 — 닫힌 목록) 사이는 가른다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
