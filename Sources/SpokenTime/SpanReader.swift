@@ -48,7 +48,16 @@ struct SpanReader: Sendable {
         var bare = false, decade = false, bound = false
         var reach: ClosedRange<D>?
     }
-    enum Life { case span(S, Range<String.Index>); case ask(SpokenReading.Ask.Reason, String?, String, Range<String.Index>) }
+    enum Life {
+        case span(S, Range<String.Index>)
+        case ask(SpokenReading.Ask.Reason, String?, String, Range<String.Index>)
+        /// 읽은 낱말의 자리.
+        var range: Range<String.Index> {
+            switch self {
+            case .span(_, let r), .ask(_, _, _, let r): r
+            }
+        }
+    }
 
     func d(_ date: Date) -> D { let c = day.ymd(date); return D(c.0, c.1, c.2) }
     func date(_ x: D) -> Date { day.noon(x.y, x.m, x.d) }
@@ -61,13 +70,6 @@ struct SpanReader: Sendable {
         guard let s = words.seasons.first(where: { $0.word == word }) else { return SpanReader.year(y) }
         let end = D(y, s.first, 1).adding(.month, s.months - 1)
         return (D(y, s.first, 1), D.last(end.y, end.m))
-    }
-    func nativeNumber(_ s: String) -> Int? {
-        if let n = Int(s) { return n }
-        var v = 0, rest = Substring(s)
-        if let t = words.nativeTens.keys.sorted(by: { $0.count > $1.count }).first(where: { rest.hasPrefix($0) }) { v += words.nativeTens[t]!; rest = rest.dropFirst(t.count) }
-        if !rest.isEmpty { guard let o = words.nativeOnes[String(rest)] else { return nil }; v += o }
-        return v == 0 ? nil : v
     }
     /// 구간 → 저장 값 — 앵커 = 구간 첫 날 · 정밀도 = 폭(하루 exact · 끝 < 첫 날 + 1달 month · 끝 < 첫 날 + 1해 year · 흐리면 둘 다 circa · 그 밖 period).
     static func store(_ f: D, _ t: D, soft: Bool) -> (D, SpokenReading.Precision) {

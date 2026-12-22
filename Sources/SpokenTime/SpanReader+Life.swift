@@ -14,11 +14,20 @@ extension SpanReader {
         default: break
         }
         if let x = lifeEvent(t, c) { return x }
-        if let x = grade(t, raw: raw, c) { return x }
-        if let x = age(t, c) { return x }
-        if let x = ageBand(t, raw: raw, c) { return x }
-        if let x = stage(t, c) { return x }
-        return era(t, c) ?? counted
+        // 남의 학년 · 나이 · 학교급 · 시대는 내 생년에서 셈하지 않는다
+        // 화제말(「아내는」) 뒤의 때에 만난 것은 내 시절이다
+        let mine = { (x: Life?) -> Life? in
+            x.flatMap { found in
+                let head = String(t[..<found.range.lowerBound])
+                let met = Rx.has(head, self.p.topicHead) && Rx.has(String(t[found.range.upperBound...]), self.p.metAfter)
+                return !met && self.othersBefore(head, shared: false) ? nil : found
+            }
+        }
+        if let x = mine(grade(t, raw: raw, c)) { return x }
+        if let x = mine(age(t, c)) { return x }
+        if let x = mine(ageBand(t, raw: raw, c)) { return x }
+        if let x = mine(stage(t, c)) { return x }
+        return mine(era(t, c)) ?? counted
     }
 
     struct Birth {
@@ -102,14 +111,14 @@ extension SpanReader {
     ///   「A살에서 · 부터 B살 사이 · 까지」 = A 의 처음 … B 의 끝(「만」이 붙으면 생일에서 센다).
     func age(_ t: String, _ c: SpokenReading.Context) -> Life? {
         if let m = Rx.first(t, p.ageRange), case let ends = m.g.dropFirst().filter({ !$0.isEmpty }), ends.count == 2,
-           let n = nativeNumber(ends[0]), let z = nativeNumber(ends[1]), n <= z {
+           let n = words.number(ends[0]), let z = words.number(ends[1]), n <= z {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "age", m.range) }
             let exact = !m.g[0].isEmpty
             let f = exact ? b.day.adding(.year, n) : D(b.y + n - 1, 1, 1)
             let e = exact ? b.day.adding(.year, z + 1).adding(.day, -1) : D(b.y + z, 12, 31)
             return .span(S(from: f, to: e, rule: "age", soft: !exact, phrase: String(t[m.range])), m.range)
         }
-        if let m = Rx.first(t, p.ageExact), let n = nativeNumber(m.g.first { !$0.isEmpty } ?? "") {
+        if let m = Rx.first(t, p.ageExact), let n = words.number(m.g.first { !$0.isEmpty } ?? "") {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "age", m.range) }
             let f = b.day.adding(.year, n)
             return .span(S(from: f, to: f.adding(.year, 1).adding(.day, -1), rule: "age", soft: false, phrase: String(t[m.range])), m.range)
@@ -124,7 +133,7 @@ extension SpanReader {
             let (f, e) = SpanReader.year(b.y + 60)
             return .span(S(from: f, to: e, rule: "age", soft: true, phrase: String(t[m.range])), m.range)
         }
-        if let m = Rx.first(t, p.age), let n = nativeNumber(m.g.first { !$0.isEmpty } ?? "") {
+        if let m = Rx.first(t, p.age), let n = words.number(m.g.first { !$0.isEmpty } ?? "") {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "age", m.range) }
             return withSeason(t, m.range, year: b.y + n - 1, base: (D(b.y + n - 1, 1, 1), D(b.y + n, 12, 31)), rule: "age", soft: true, b: b)
         }
@@ -200,14 +209,23 @@ extension SpanReader {
         }
     }
 
-    /// 남의 사건 — 사건 낱말 바로 앞이 다른 사람이면 내 기준 사건이 아니다.
-    func othersEvent(_ t: String, _ r: Range<String.Index>) -> Bool { Rx.has(String(t[..<r.lowerBound]), p.others) }
+    /// 남의 일 — 바로 앞 글이 다른 사람(낱말 표의 한 목록)으로 끝나면 내 일이 아니다. `shared`(출산)가 아니면 배우자 · 낳은 아이도 남이다.
+    func othersBefore(_ head: String, shared: Bool) -> Bool {
+        if Rx.has(head, p.others) { return true }
+        guard let family = Rx.first(head, p.familyShared) else { return false }
+        // 출산이어도 그 배우자 · 아이가 남의 것이면(「친구 아내의 출산」) 남의 일이다
+        return !shared || Rx.has(String(head[..<family.range.lowerBound]), p.others)
+    }
+    /// 「…의」가 앞에 선 일 — 남의 것이다. 배우자 · 낳은 아이의 출산(「아내의 출산」)은 내 일이다.
+    func otherOwned(_ head: String, shared: Bool) -> Bool { Rx.has(head, p.possessive) && !(shared && Rx.has(head, p.familyShared)) }
 
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
     func lifeEvent(_ t: String, _ c: SpokenReading.Context) -> Life? {
         // 기준 사건 — 없으면 지어내지 않고 묻는다
         for x in words.anchored {
-            guard let m = Rx.first(t, x.pattern), case let (k, r)? = modifier(t, after: m.range), !othersEvent(t, m.range) else { continue }
+            guard let m = Rx.first(t, x.pattern), case let (k, r)? = modifier(t, after: m.range) else { continue }
+            let who = String(t[..<m.range.lowerBound])
+            guard !othersBefore(who, shared: x.shared == true), !otherOwned(who, shared: x.shared == true) else { continue }
             guard let a = c.anchor(x.key) else { return .ask(.needsAnchor, x.key, "lifeEvent", r) }
             let e = d(a.start)
             if let years = x.years {
@@ -223,17 +241,18 @@ extension SpanReader {
             return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: s.2, phrase: String(t[r]), reach: SpanReader.reach(k, (e, e))), r)
         }
         // 생년에서 — 태어난 해(흐림) · 태어난 날(생년월일로 아는 날)
-        if let m = Rx.first(t, p.bornYear) {
+        let mine = { (r: Range<String.Index>) in !self.othersBefore(String(t[..<r.lowerBound]), shared: false) }
+        if let m = Rx.first(t, p.bornYear), mine(m.range) {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", m.range) }
             return .span(S(from: D(b.y, 1, 1), to: D(b.y, 12, 31), rule: "lifeEvent", soft: true, phrase: String(t[m.range])), m.range)
         }
-        if let m = Rx.first(t, p.bornDay) {
+        if let m = Rx.first(t, p.bornDay), mine(m.range) {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", m.range) }
             return .span(S(from: b.day, to: b.day, rule: "lifeEvent", soft: false, phrase: String(t[m.range])), m.range)
         }
         // 학교의 처음 = 3월 · 끝 = 2월 — 대학의 처음 해 = 맥락의 대학 사건의 해 · 없으면 생년 + 19 · 대학의 끝 = 처음 해 + 4 의 2월
         let school = words.school
-        if let m = Rx.first(t, p.school), case let (k, r)? = modifier(t, after: m.range) {
+        if let m = Rx.first(t, p.school), mine(m.range), case let (k, r)? = modifier(t, after: m.range) {
             let lv = String(m.g[0].prefix(1)), isEntry = m.g[1] != school.graduationWord
             guard let off = isEntry ? school.entry[lv] : school.graduation[lv] else { return nil }
             let uni = lv == school.universityLevel ? c.anchor(school.universityKey).map { d($0.start).y } : nil
@@ -248,7 +267,7 @@ extension SpanReader {
             return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: s.2 || early, phrase: String(t[r]), reach: SpanReader.reach(k, e)), r)
         }
         // 대입 시험 = 고3 학년도의 11월(「끝나고」 = 시험 … 고3 학년도 끝)
-        if let m = Rx.first(t, p.examDay), case let (k, r)? = modifier(t, after: m.range) {
+        if let m = Rx.first(t, p.examDay), mine(m.range), case let (k, r)? = modifier(t, after: m.range) {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", r) }
             let y = b.y + 18
             var s: (D, D)
@@ -261,7 +280,7 @@ extension SpanReader {
             return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[r]), reach: SpanReader.reach(k, b.widen(SpanReader.month(y, 11)))), r)
         }
         // 고3 다음 학년도
-        if let m = Rx.first(t, p.gapYear) {
+        if let m = Rx.first(t, p.gapYear), mine(m.range) {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", m.range) }
             let s = b.widen(SpanReader.schoolYear(b.y + 19))
             return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[m.range])), m.range)

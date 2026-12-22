@@ -37,6 +37,10 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         ("2039년 3월 1일부터 이 개월 동안 쉬었다", "2039-04-30 exact length"),
         ("2039년 3월 1일부터 이 주일 동안 쉬었다", "2039-03-14 exact length"),
         ("2039년에 일 년 동안 일했다", "2039-12-31 year length"),
+        ("2039년 3월 1일부터 열두 달 동안 쉬었다", "2040-02-29 exact length"),
+        ("2039년 3월 1일부터 열 두 달 동안 쉬었다", "2040-02-29 exact length"),
+        ("2030년 3월 1일부터 십이 년 동안 살았다", "2042-02-28 exact length"),
+        ("2039년 3월 1일부터 삼 십 일 동안 쉬었다", "2039-03-30 exact length"),
         ("2039년 6개월 동안 쉬었다", "2039-06-30 year length"),
         ("2039년 3월 한 달 동안 쉬었다", "2039-03-31 month length"),
         ("2039년 3월, 한 달 동안 쉬었다", "2039-03-31 month length"),
@@ -210,7 +214,8 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         let w = Words.shared, p = w.patterns
         func parts(_ f: String) -> Set<String> { Set(f.split(separator: "|").map(String.init)) }
         #expect(parts(p.lengthNative) == Set(w.nativeDays.map(\.word)))
-        #expect(parts(p.lengthNumber).subtracting(["\\d{1,3}"]) == Set(w.nativeCount.keys).union(w.sinoCount.keys))
+        // 겹수 꼴은 낱말 하나가 아니다 — 빼고 잰다
+        #expect(parts(p.lengthNumber.replacingOccurrences(of: p.compoundNumber + "|", with: "")).subtracting(["\\d{1,3}"]) == Set(w.nativeCount.keys).union(w.sinoCount.keys))
     }
 
     /// 값 꼴 — 저장 꼴로 오가고 모르는 길의 낱말도 그대로 든다.
