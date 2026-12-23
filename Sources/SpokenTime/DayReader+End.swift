@@ -122,15 +122,17 @@ extension SpanReader {
             // 달의 토막 · 계절처럼 한 단위가 아닌 시작은 두 끝에서 센다
             to = max(to, d(late.to))
         }
-        guard (from, to) != (d(s.from), d(s.to)) else { return read }
+        guard unit == nil || (from, to) != (d(s.from), d(s.to)) else { return read }
         return .span(finish(S(from: from, to: to, rule: s.rule, soft: s.soft || unit == nil, phrase: s.phrase)))
     }
 
-    /// 끝 손이 보는 시작의 마지막 날 — 날까지 선 시작이면 그 날 · 아니면 「부터」 앞 글의 읽음에서(못 읽으면 nil).
+    /// 끝 손이 보는 시작의 마지막 날 — 날까지 선 시작이면 그 날 · 아니면 「부터」 앞 글이 말한 폭으로(못 읽으면 nil).
+    /// 부른 쪽의 시작 `a` 가 글의 읽음과 다르면 글의 단위(주 · 달 · 해)만 `a` 에 입힌다 — 글의 날을 섞지 않는다.
     func startLast(_ text: String, from a: D, exact: Bool, now: Date) -> D? {
         if exact { return a }
         guard let head = Rx.groups(text, p.range)?.first, case .span(let s) = readOne(head, now: now, context: .empty) else { return nil }
-        return d(s.to)
+        if d(s.from) == a { return d(s.to) }
+        return SpanReader.unit(d(s.from), d(s.to)).map { SpanReader.whole(a, $0).1 }
     }
     /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」와 달 · 계절 앞의 「N년 뒤(인)」는 오늘이 아니라 시작의 해에서 센다 — 그 말을 네 자리 해로 바꾼 글(`text`) ·
     /// 바꾼 해(`read`)와 말한 낱말(`said` · 빈칸 없이 — `phrase` 에 되돌린다). 그 말로 열지 않으면 nil.

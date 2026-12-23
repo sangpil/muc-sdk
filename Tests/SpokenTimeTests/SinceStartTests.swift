@@ -25,6 +25,7 @@ struct SinceStartTests {
         ("2080년 3월 5일부터 한 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
         ("2080년 3월 5일부터 사흘 뒤쯤 끝났다", "2080-03-08..2080-03-08 exact relative soft"),
         ("2080년 3월 5일부터 사흘 뒤더라", "2080-03-08..2080-03-08 exact relative none"),
+        ("2080년 3월 5일부터 사흘뒤퇴원했다", "2080-03-08..2080-03-08 exact relative none"),
         ("2080년 3월 5일에서부터 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
         ("2080년 3월 5일부터 다시 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
         ("2080년 3월 20일 아침 아홉 시부터 사흘 뒤에 끝났다", "2080-03-23..2080-03-23 exact relative none"),
@@ -64,6 +65,16 @@ struct SinceStartTests {
         ("2080년부터 3년 후임을 맡았다", "2080-01-01..2080-12-31 year absolute none"),
     ])
     func onlyADistanceRightAfterTheStartCounts(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
+    /// 「로부터」 뒤는 앞 사건에서 세는 갈래가 읽는다 — 「만에 · 안에」도 그대로 읽힌다.
+    @Test(arguments: [
+        ("2080년 3월 5일로부터 3년 만에 돌아왔다", "2083-01-01..2083-12-31 circa relative soft"),
+        ("2080년 3월 5일로부터 3년 안에 끝냈다", "2080-03-01..2083-03-31 period relative soft"),
+        ("2080년 3월 5일로부터 두 달 뒤에 끝났다", "2080-05-01..2080-05-31 circa relative soft"),
+    ])
+    func theFormalParticleStaysWithEventCounting(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 

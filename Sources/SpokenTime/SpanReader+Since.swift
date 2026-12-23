@@ -47,9 +47,8 @@ extension SpanReader {
         }
         guard let reach = found, let lead, !Rx.has(SpanReader.slice(t, reach.spot.upperBound..<t.count), p.startRange) else { return nil }
         let chars = Array(raw), solid = chars.indices.filter { chars[$0] != " " }
-        // 「3년 후임」처럼 「뒤 · 후」로 시작하는 다른 낱말은 거리가 아니다
-        let next = solid[reach.spot.upperBound - 1] + 1
-        guard next == chars.count || Rx.has(String(chars[next...]), p.startBound) else { return nil }
+        // 「3년 후임 · 후불」은 거리가 아니라 다른 낱말이다
+        guard !Rx.has(String(chars[solid[reach.spot.upperBound - 1]...]), p.startOtherWord) else { return nil }
         // 「N년 뒤 M월」은 거리와 달이 한 토막이다(해로 센 거리만 — 「두 달 뒤 1월」의 달은 따로다)
         let month = words.reaches(raw, "agoMonth", p.agoMonth).first { $0.spot.lowerBound == reach.spot.lowerBound && $0.distance.yearly }
         var upper = (month ?? reach).spot.upperBound, choice = false

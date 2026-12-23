@@ -235,7 +235,7 @@
     "startLead": "부터(?:는|도)?(?:딱|정확히|정확하게|꼭|불과|겨우|고작|채|바로|약|대략|한|거의|다시|그){0,2}(?:(?:{countedTerm}|\\d{1,3})(?:[~∼,·]|이?나|에서|또는|아니면|혹은))?$",
     "startTail": "^(?:쯤|께|경|무렵|즈음)?(?:\\([월화수목금토일]\\)|[월화수목금토일]요일)?{dayPart}(?:(?:\\d{1,2}|{countWord})시(?:(?:\\d{1,2}|{countWord})분|반)?(?:쯤|께|경)?)?(?:에서)?$",
     "startRange": "^(?:{countedSoft}|께|경|무렵|즈음)?(?:에)?까지",
-    "startBound": "^(?:[^가-힣]|[에의인면부까쯤께경무즈정였이라다로는은엔서야만나지니던일겠예래랬도를가고며거랑와밖마뿐잖더네구냐군죠요])",
+    "startOtherWord": "^후[임불손식보반방]",
     "startSoft": "^(?:{countedSoft}|께|경|무렵|즈음)",
     "countedSoft": "(?:쯤|정도|가량)",
     "countedAfter": "((?:{anchorEnd}){anchorGap})({countedSpan})(\\s{0,2}{countedSoft})?\\s{0,2}(뒤|후|만에|{withinTail})(\\s?{countedSoft})?",

@@ -108,7 +108,7 @@ private func span(_ sentence: String) -> String {
         ("2080년 3월 20일부터 3일쯤 뒤까지", "2080-03-23"), ("2080년 3월 20일부터 3일째까지", "2080-03-22"),
         ("2080년 3월 20일부터 두 달 뒤까지", "2080-05-31"), ("2080년 3월 20일부터 3일 전까지", "2096-10-07"),
         ("2080년부터 두 달 뒤까지", "2080-12-31"), ("2080년 3월부터 두 달 뒤까지", "2080-05-31"),
-        ("2080년 3월부터 40일 뒤까지", "2080-04-30"), ("2080년부터 3년 뒤까지", "2083-12-31"), ("2080년 3월 20일부터 3일까지", "2080-04-03"),
+        ("2080년 3월부터 40일 뒤까지", "2080-04-30"), ("2080년 3월부터 사흘 뒤까지", "2080-03-31"), ("2080년부터 3년 뒤까지", "2083-12-31"), ("2080년 3월 20일부터 3일까지", "2080-04-03"),
         ("2080년 3월 말부터 사흘 뒤까지", "2080-04-03"), ("2080년 여름부터 한 달 뒤까지", "2080-09-30"),
     ])
     func aDistanceEndIsNotADayOfTheMonth(_ sentence: String, _ last: String) {
@@ -123,6 +123,19 @@ private func span(_ sentence: String) -> String {
     func aDistanceEndFollowsTheStartPrecision(_ sentence: String, _ expect: String) {
         let start = SpokenReading.day(sentence, now: now, zone: zone)
         #expect(SpokenReading.end(sentence, start: start, now: now, zone: zone).map(shown) == expect, "\(sentence)")
+    }
+
+    /// 부른 쪽이 넘긴 시작이 글의 읽음과 달라도 글의 폭만 입힌다 — 글의 날과 섞지 않는다.
+    @Test func anotherStartKeepsItsOwnDay() {
+        let start = SpokenReading.day("2070년 3월", now: now, zone: zone)
+        #expect(SpokenReading.end("2080년 3월부터 사흘 뒤까지", start: start, now: now, zone: zone).map(shown) == "2070-03-01 month")
+    }
+
+    /// 달의 토막 · 계절에서 센 끝은 두 끝의 답이 같아도 흐림이다(「뒤에」와 같다).
+    @Test func aDistanceFromAPartOfAMonthIsSoft() {
+        let sentence = "2080년 3월 말부터 두 달 뒤까지"
+        let start = SpokenReading.day(sentence, now: now, zone: zone)
+        #expect(SpokenReading.end(sentence, start: start, now: now, zone: zone).map(shown) == "2080-05-01 circa")
     }
 
     @Test func aDistanceEndIsTheSameDayForBothReadings() {
