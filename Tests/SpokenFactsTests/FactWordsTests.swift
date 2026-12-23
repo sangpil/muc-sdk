@@ -56,7 +56,8 @@ import SpokenBase
         }
         let w = FactWords.shared.people
         for others in [w.notName, w.modifiers, w.actions] { #expect(w.kin.intersection(others) == []) }
-        for others in [w.ranks, w.posts] { #expect(w.kin.intersection(others) == []) }
+        for others in [w.ranks, w.posts, w.folk] { #expect(w.kin.intersection(others) == []) }
+        #expect(w.folk.intersection(w.ranks.union(w.posts).union(w.actions)) == [])
         for part in [w.aside, w.introducers, w.bareKinOnly, w.younger] { #expect(part.subtracting(w.kin) == []) }
         for letters in [w.nameEnds, w.surnames] { #expect(Dictionary(grouping: letters) { $0 }.filter { $1.count > 1 }.map(\.key) == []) }
     }

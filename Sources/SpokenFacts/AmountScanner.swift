@@ -6,8 +6,8 @@ struct Amount { let value: Double?; let range: Range<Int> }
 
 /// 글에서 금액이 선 자리를 찾는 손 — 원문의 띄어쓰기를 그대로 두고 읽는다(빈칸을 지우면 앞말의 끝 글자가 수로 붙는다: 「친구 만 원」).
 struct AmountScanner {
-    /// 한글로만 말한 수에서 돈이 움직인 말까지의 글자 수(「삼만오천 정도 냈다」).
-    private static let near = 8
+    /// 한글로만 말한 수에서 돈이 움직인 말까지의 글자 수(「삼만오천 정도 친구한테 보냈다」).
+    private static let near = 14
 
     let text: MoneyText
     let deeds: Deeds
@@ -65,7 +65,8 @@ struct AmountScanner {
     private func isListed(_ b: Amount, before next: Int) -> Bool {
         guard next < c.count, let v = b.value else { return false }
         let gap = text[b.range.upperBound..<next]
-        return Rx.has(gap, p.listed) && !Rx.has(gap, p.verbal) && (v.truncatingRemainder(dividingBy: 10_000) != 0 || Rx.has(gap, p.listMark) || PeopleReader(text.before(b.range.lowerBound), words: words).read().names.isEmpty == false)
+        guard Rx.has(gap, p.listed) || PeopleReader.person(gap.trimmingCharacters(in: .whitespaces), words.people) != nil else { return false }
+        return !Rx.has(gap, p.verbal) && (v.truncatingRemainder(dividingBy: 10_000) != 0 || Rx.has(gap, p.listMark) || PeopleReader(text.before(b.range.lowerBound), words: words).read().names.isEmpty == false)
     }
 
     /// 앞에서부터 — `won` 이면 「원」을 단 것, 아니면 「원」 없이 만 · 억으로 말한 아라비아 수.
@@ -96,8 +97,14 @@ struct AmountScanner {
             j += 1
         }
         // 「15만이라더니」 — 자리 글자 뒤의 「이」는 풀이말의 첫 글자다
-        if j - i > 1, isThis(j - 1), letters.groups[c[j - 2]] != nil || letters.places[c[j - 2]] != nil, Rx.has(text.after(j - 1), p.isWord) { j -= 1 }
+        if j - i > 1, isThis(j - 1), letters.groups[c[j - 2]] != nil || letters.places[c[j - 2]] != nil && !isCounting(j), Rx.has(text.after(j - 1), p.isWord) { j -= 1 }
         return j
+    }
+
+    /// 띄어 쓴 만 · 억을 세는 낱자의 끝인가(「이십이 만 원」의 이).
+    private func isCounting(_ end: Int) -> Bool {
+        let j = skipSpaces(end)
+        return j > end && j < c.count && letters.groups[c[j]] != nil && Rx.has(text.after(j + 1), p.unitAlone)
     }
 
     /// 한 덩이에서 수가 시작할 수 있는 자리 — 온 덩이 · 날 뒤(「5일3만」) · 앞 낱말의 끝 글자 뒤(「회사12만 · 친구만」).
@@ -157,7 +164,12 @@ struct AmountScanner {
     private func joins(_ stack: NumeralStack, _ next: [NumeralToken], won: Bool) -> Bool {
         guard let first = next.first else { return false }
         switch stack.last {
-        case .group:
+        case .group(let g):
+            // 「십일조 3만 원」의 십일조는 자리가 아니다 — 조 바로 뒤에는 억을 말하고, 한글로 말한 수는 한글로 잇는다
+            if g >= 1e12 {
+                if case .digits = first, !stack.hasArabic { return false }
+                if next.contains(.group(1e4)), !next.contains(.group(1e8)) { return false }
+            }
             guard next.count == 1 else { return true }
             return switch first {
             case .digits(let n): won || n >= 100
@@ -212,7 +224,8 @@ struct AmountScanner {
     /// 한글로만 말한 수가 돈인 것이 뚜렷한가(「저녁값 삼만오천 냄」) — 앞이 돈 이름이거나 바로 뒤에서 돈이 움직인다. 「이만 가자 · 천만 다행」은 수가 아니다.
     private func isSpelled(_ s: Int, _ end: Int) -> Bool {
         guard s == 0 || !c[s - 1].isLetter, letters.digits[c[s]] != nil, end - s > 2 || !isThis(s) else { return false }
-        return Rx.has(text.before(s), p.moneyLead) || deeds.moves(in: end..<min(end + Self.near, c.count))
+        // 「오만 거 다 샀다」 — 수와 풀이말 사이에 이름씨가 서면 돈이 아니다
+        return Rx.has(text.before(s), p.moneyLead) || deeds.said(in: end..<min(end + Self.near, c.count)).contains { $0.act.moves && Rx.has(text[end..<max(end, $0.range.lowerBound)], p.spelledGap) }
     }
 
     private func isThis(_ s: Int) -> Bool { String(c[s]) == words.this }
@@ -225,7 +238,9 @@ struct AmountScanner {
 
     private func isUnclear(before s: Int, after end: Int) -> Bool {
         let head = text.before(s)
-        return Rx.has(head, p.vagueLead) || Rx.has(head, p.rangeLead) || Rx.has(text.after(end), p.rangeTail)
+        // 「이천에서 3만 원 냈다」 — 한글로만 말한 앞말은 아라비아 수로 말한 금액과 한 범위가 아니다(「십만에서 20만 원」은 범위다)
+        let isPlace = NumeralLetters.isArabic(c[s]) && Rx.has(head, p.placeLeadNumber)
+        return Rx.has(head, p.vagueLead) || !isPlace && Rx.has(head, p.rangeLead) || Rx.has(text.after(end), p.rangeTail)
     }
 }
 

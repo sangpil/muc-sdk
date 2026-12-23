@@ -28,23 +28,32 @@ struct PieceReader {
     }
 
     func read() -> Pieces {
-        // 「한 봉지 9천 원 1+1」 — 덤은 값에 세지 않는다
-        if Rx.has(said.joined(separator: " "), words.patterns.bundle) { return .none }
-        for (k, word) in said.enumerated() {
-            if let head = pieceHead(word) {
-                let found = !head.isEmpty ? pieces(head, k) : k > 0 && !Rx.has(said[k - 1] + " " + word, words.patterns.notPiece) ? pieces(said[k - 1], k - 1) : .none
-                if found != .none { return found }
+        guard let found = count(from: 0) else { return .none }
+        // 「3개 2+1로 샀다」 — 몇 개 값을 냈는지 갈린다. 「커피 두 잔이랑 1+1 과자」의 덤은 딴 물건의 것이고, 「한 봉지 9천 원 1+1」은 하나의 값이다
+        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }) else { return found.pieces }
+        if bundle < found.at { return .none }
+        return bundle == found.at + 1 && !Rx.has(said[found.at], words.patterns.besides) ? .unclear : found.pieces
+    }
+
+    /// 처음 말한 개수와 그 단위가 선 낱말의 자리 — 여럿 가운데 고른 것이면(「다섯 개 중 두 개」) 고른 개수다.
+    private func count(from: Int) -> (pieces: Pieces, at: Int)? {
+        for k in from..<max(from, said.count) {
+            if let head = pieceHead(said[k], k) {
+                let found = !head.isEmpty ? pieces(head, k) : k > 0 && !Rx.has(said[k - 1] + " " + said[k], words.patterns.notPiece) ? pieces(said[k - 1], k - 1) : .none
+                if found != .none { return (k + 1 < said.count && Rx.has(said[k + 1], words.patterns.amongWord) ? count(from: k + 2) : nil) ?? (found, k) }
             }
-            if Rx.has(word, words.patterns.clauseStop) { return .none }
+            if Rx.has(said[k], words.patterns.clauseStop) { return nil }
         }
-        return .none
+        return nil
     }
 
     /// 낱말이 세는 단위로 끝나면 단위 앞의 글(「3장」 → 「3」 · 「개를」 → 빈 글).
-    private func pieceHead(_ word: String) -> String? {
-        if Rx.has(word, words.patterns.notPiece) || unit.map({ !word.contains($0) }) ?? false { return nil }
-        if Rx.has(word, words.patterns.pieceApartWord) { return "" }
-        return Rx.groups(word, words.patterns.pieceWord)?.first
+    private func pieceHead(_ word: String, _ k: Int) -> String? {
+        guard !Rx.has(word, words.patterns.notPiece), let g = Rx.groups(word, words.patterns.pieceApartWord) ?? Rx.groups(word, words.patterns.pieceWord), let found = g.last else { return nil }
+        guard let unit, unit != found, !Rx.has(unit + " " + found, words.patterns.sameUnit) else { return g.count > 1 ? g[0] : "" }
+        // 「한 잔에 5천 원인데 두 개 시켰다」 — 「개」는 어느 단위에나 쓴다. 딴 물건을 말했으면(「빵 두 개」) 그 물건의 개수다
+        let isPlain = Rx.has(found, words.patterns.anyUnit) && said[..<max(0, g[0].isEmpty ? k - 1 : k)].allSatisfy { Rx.has($0, words.patterns.pieceLead) }
+        return isPlain ? g[0] : nil
     }
 
     /// 단위 바로 앞의 글이 말하는 개수 — `k` 는 그 글이 선 낱말의 자리다. 띄어 쓴 수는 앞 낱말까지 잇는다(「열 두 개」 · 「3만 5천 개」 — 「한 두개」는 어림수).

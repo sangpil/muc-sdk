@@ -45,7 +45,8 @@ import Testing
 
     /// 같은 꼴을 되풀이한 긴 글 — 길이가 네 배면 시간은 그 몇 배 안이다(제곱으로 늘면 열여섯 배). 이 실이 쓴 CPU 시간만 재서 기계가 바빠도 같은 답이다.
     @Test(arguments: [("친구 ", ""), ("만원 버스 ", ""), ("3만 ", ""), ("3만 원 ", ""), ("가은, ", "시후랑"), ("이모가 ", "5만 원 줬다"), ("가", "개"), ("1천 원 할인 ", ""), ("열두 달마다 ", "3만 원"),
-                      ("민수 ", ""), ("만 원씩 ", "냈다"), ("내가 3만 원 ", "냈다"), ("형이 ", "3만 원 냈다"), ("깎아서 ", "3만 원"), ("나눠서 ", "3만 원"), ("안 ", "샀다"), ("줬다 ", "")] as [(String, String)])
+                      ("민수 ", ""), ("만 원씩 ", "냈다"), ("내가 3만 원 ", "냈다"), ("형이 ", "3만 원 냈다"), ("깎아서 ", "3만 원"), ("나눠서 ", "3만 원"), ("안 ", "샀다"), ("줬다 ", ""),
+                      ("3만 원, ", "3만 원 형이 냈다"), ("3만 원짜리 책과 ", "3만 원짜리 책"), ("하", "# 2만 원"), ("장비 ", "민수 서연"), ("고민하다 ", "3만 원에 샀다")] as [(String, String)])
     func growsWithLength(_ unit: String, _ tail: String) {
         func seconds(_ n: Int) -> Double {
             let s = "5천 원짜리 " + String(repeating: unit, count: n) + tail
@@ -54,7 +55,7 @@ import Testing
             return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
         }
         _ = seconds(10)
-        let short = seconds(250), long = seconds(1_000)
+        let short = seconds(400), long = seconds(1_600)
         #expect(long < short * 10, "\(unit) \(short) → \(long)")
     }
 }

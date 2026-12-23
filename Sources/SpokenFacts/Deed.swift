@@ -3,8 +3,10 @@ import SpokenBase
 
 /// 돈이 움직인 일의 갈래 — 낱말은 자원의 `acts` 가 갖는다.
 enum Act: String, Decodable, CaseIterable, Sendable {
-    /// 하지 않았거나 마음만 먹은 일(「안 샀다 · 포기했다 · 살까 말까」).
+    /// 하지 않은 일(「안 샀다 · 포기했다」).
     case idle
+    /// 마음만 먹은 일(「고민하다 · 살까 말까 · 사기로 하고」) — 뒤에 움직인 일이 서면 그 일이 뜻을 정하고, 없으면 하지 않은 일이다.
+    case waver
     /// 빌려줬다 · 돌려받았다 · 갚았다.
     case lend, regain, repay
     /// 값을 내고 빌렸다(「8만 원에 빌렸다」) · 돈을 빌렸다.
@@ -12,21 +14,25 @@ enum Act: String, Decodable, CaseIterable, Sendable {
     /// 샀다 · 팔았다 · 값에 넘겼다(「3만 원에 드렸다 · 5만 원에 해 주셨다」) · 깎아 줬다 · 줬다 · 받았다 · 냈다.
     case buy, sell, trade, discount, give, take, pay
 
+    /// 돈이 움직인 일인가.
+    var moves: Bool { self != .idle && self != .waver }
+
     /// 내가 했을 때 돈이 움직인 쪽.
     var mine: SpokenMoney.Direction {
         switch self {
         case .lend, .repay, .rent, .buy, .give, .pay: .outgoing
         case .regain, .borrow, .sell, .trade, .discount, .take: .incoming
-        case .idle: .unknown
+        case .idle, .waver: .unknown
         }
     }
 
-    /// 남이 나에게 했을 때 돈이 움직인 쪽 — 나와 주고받는 일이 아니면(「형이 저녁값을 냈다」) nil.
-    var theirs: SpokenMoney.Direction? {
+    /// 남이 했을 때 돈이 움직인 쪽 — 나와 주고받는 일이 아니면(「형이 저녁값을 냈다」) nil. `toMe` 는 나한테 했다고 말했나(「친구가 나한테 자전거를 5만 원에 팔았다」).
+    func theirs(toMe: Bool) -> SpokenMoney.Direction? {
         switch self {
         case .lend, .repay, .give: .incoming
         case .borrow, .trade, .discount: .outgoing
-        case .regain, .rent, .buy, .sell, .take, .pay, .idle: nil
+        case .sell, .take: toMe ? .outgoing : nil
+        case .regain, .rent, .buy, .pay, .idle, .waver: nil
         }
     }
 }
@@ -72,5 +78,5 @@ final class Deeds {
     }
 
     /// 그 자리에서 돈이 움직였나.
-    func moves(in area: Range<Int>) -> Bool { said(in: area).contains { $0.act != .idle } }
+    func moves(in area: Range<Int>) -> Bool { said(in: area).contains { $0.act.moves } }
 }

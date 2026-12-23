@@ -1,0 +1,93 @@
+import Foundation
+import SpokenBase
+
+/// 두 금액 사이 — 뒤의 금액이 앞 금액과 같은 일을 말하는지, 고치거나 셈한 값인지.
+extension RoleReader {
+    /// `k` 번째 금액이 바로 앞 금액과 둘 가운데 하나인가(「3만 원인가 4만 원인가」 · 「3만 원 아니면 4만 원」).
+    func isEither(_ k: Int) -> Bool {
+        let gap = between(k)
+        if Rx.has(gap, p.either) { return true }
+        if gap.allSatisfy(\.isWhitespace), Rx.has(after(k), p.around) { return true }
+        return Rx.has(after(k - 1), p.doubt) && Rx.has(after(k), p.doubt)
+    }
+
+    /// 바로 앞 금액을 고쳐 말한 금액인가(「3만 원 아니 4만 원」 · 「3만 원이 아니라 4만 원」).
+    func isCorrected(_ k: Int) -> Bool { Rx.has(between(k), p.corrected) }
+
+    private func between(_ k: Int) -> String { text[said[k - 1].amount.range.upperBound..<said[k].amount.range.lowerBound] }
+
+    /// 앞 금액을 셈한 끝의 값인가(「과태료 4만 원 미리 내서 3만 2천 원 · 6만 원에 3만 원 추가해서 9만 원」) — 딴 물건을 말하지 않고 까닭만 이었다.
+    func isOutcome(_ k: Int) -> Bool {
+        guard k > 0, said[k - 1].goesOn, said[k].span.lowerBound == said[k].amount.range.lowerBound, Rx.has(text[said[k - 1].rest], p.outcome) else { return false }
+        guard let before = said[k - 1].amount.value, let now = said[k].amount.value else { return false }
+        // 「5만 원 할인 5천 원 해서 4만 5천 원」 — 깎은 몫 뒤의 값은 그 앞의 값보다 작다
+        if role(k - 1) == .cut { return k > 1 && said[k - 2].amount.value.map { now < $0 } ?? false }
+        return role(k - 1) == .extra ? now > before : now < before
+    }
+
+    /// 앞 금액을 줄인 값인가 — 빼거나 깎았다고 말했거나(「보조금 빼고 71만 원」) 더 적은 값이다(「2만 8천 원 떨이라고 2만 원에」).
+    func isReduced(_ k: Int) -> Bool {
+        if Rx.has(lead(k), p.paidLead) { return true }
+        guard let before = said[k - 1].amount.value, let now = said[k].amount.value else { return false }
+        return now < before
+    }
+
+    /// 끝을 알 수 없는 금액인가(「10만 원 넘게」 · 「3만 원 안 되게」 · 「얼만지 모르겠다」).
+    func isLoose(_ k: Int) -> Bool {
+        if Rx.has(after(k), p.bound) || Rx.has(tail(k), p.unsure) || Rx.has(lead(k), p.atLeast) { return true }
+        // 「얼마 받았더라 5만 원인가 · 3만 원이었나 기억이 안 난다」
+        return Rx.has(after(k), p.doubt) && (Rx.has(lead(k), p.wondered) || Rx.has(after(k), p.forgot))
+    }
+
+    /// 함께 치를 다른 물건의 값표인가(「3만 원짜리 책과 5만 원짜리 가방을」).
+    func isJoint(_ k: Int) -> Bool {
+        let gap = text[said[k - 1].rest.lowerBound..<said[k].span.lowerBound]
+        return Rx.has(after(k), p.tag) && (Rx.has(gap, p.jointly) || Rx.has(gap, p.listed))
+    }
+
+    /// 앞 금액과 다른 일의 금액인가 — 사이에서 앞일이 끝났거나(「샀고」) 다른 물건 · 다른 값을 말했다(「… 주차비 5천 원」).
+    func isApart(_ k: Int) -> Bool {
+        guard said[k - 1].goesOn else { return true }
+        let own = text[said[k].span.lowerBound..<said[k].amount.range.lowerBound]
+        var gap = text[said[k - 1].rest.lowerBound..<said[k].span.lowerBound]
+        if isSwapped(k - 1) || isBareTag(k - 1) || Rx.has(lead(k), p.arrow) { return false }
+        // 「택배비 포함 4만 원인데 택배비 3천 원 빼 줬다 · 카드 할인 5백 원」 — 앞에서 말한 것이나 할인의 이름은 딴 물건이 아니다
+        if [.cut, .extra].contains(role(k)) { return Rx.has(gap, p.settled) }
+        if !own.isEmpty, Rx.has(own, p.ownNoun) { return true }
+        let settling = Rx.first(gap, p.paidLead)
+        if let settling { gap = String(gap[..<settling.range.lowerBound]) }
+        if isSettled(gap, k) || isBeside(gap) { return true }
+        guard settling == nil, !Rx.has(gap, p.ofThing), let last = words(gap).last, !isNeutral(last) else { return false }
+        // 「원래 9만 9천 원인데 블프라 5만 9천 원에 샀다」 — 부르는 값 뒤에 치른 값이 서면 사이의 말은 딴 물건이 아니다(「케이크는 3만 원에」는 딴 물건이다)
+        return !isPriced(k - 1) || !Rx.has(after(k), p.paid) || Rx.has(last, p.topic)
+    }
+
+    /// 깎거나 얹은 몫이 어느 값의 것인지 갈리나 — 딴 물건의 이름이 앞에 섰다(「커피 4천 원 빵 2천 원 할인」). 「택배비 포함 4만 원인데 택배비 3천 원 빼 줬다 · 첫구매 쿠폰 5천 원」은 앞 금액의 몫이다.
+    func isBlurred(_ k: Int) -> Bool {
+        let gap = text[said[k - 1].rest.lowerBound..<said[k].amount.range.lowerBound]
+        guard let last = words(gap).last, !isNeutral(last), !Rx.has(last, p.cutName), !Rx.has(gap, p.cutLead), !Rx.has(gap, p.ofThing) else { return false }
+        if lead(k - 1).contains(last) || Rx.has(after(k), p.attached) { return false }
+        // 「5만 원인데 배송비 3천 원 추가 · 수리비 10만 원 나왔는데 부품값 2만 원은 빼 주심」 — 한 값에 딸린 비용이다
+        return !Rx.has(gap, p.costLead) || role(k) == .cut && !isAsked(k - 1)
+    }
+
+    /// 앞 금액의 일이 사이에서 끝났나 — 물건의 값과 견적은 바로 뒤에 치른 값이 이어질 수 있다(「2만 4천 원어치 사고 2만 천 원 냈다」).
+    private func isSettled(_ gap: String, _ k: Int) -> Bool {
+        // 「로또 5천 원어치 사서 5만 원 당첨」
+        if Rx.has(gap, p.resolved), Rx.has(after(k), p.won) { return true }
+        if Rx.has(gap, p.settled) { return !isQuote(k - 1) && !(isGoods(k - 1) && Rx.has(after(k), p.paying) && words(gap).last.map(isNeutral) ?? true) }
+        return Rx.has(gap, p.used) && !Rx.has(after(k), p.resold)
+    }
+
+    /// 다른 물건과 함께 말했나(「3천 원짜리 4개랑 우유 2천5백 원」) — 사람과 함께 한 것은 아니다.
+    private func isBeside(_ gap: String) -> Bool { words(gap).contains { Rx.has($0, p.besides) && !PeopleReader.isPerson($0, text.words.people) } }
+
+    /// `k` 번째 금액의 일을 말하는 자리 — 다음 금액을 여는 말은 다음 금액의 것이다(「20만 원 가운데 내가 낸 건 4만 원」의 「낸 건」 · 「4만 원인데 셋이 나눠 내서 만 원」의 「나눠 내서」).
+    func ground(_ k: Int) -> Range<Int> {
+        let about = said[k].about
+        guard said[k].goesOn else { return about }
+        let gap = text[said[k].rest]
+        guard let next = Rx.first(gap, p.paidLead) ?? Rx.first(gap, p.splitLead) else { return about }
+        return about.lowerBound..<(about.upperBound - gap[next.range.lowerBound...].count)
+    }
+}
