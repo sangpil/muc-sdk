@@ -15,8 +15,8 @@ private func span(_ sentence: String, now: String, anchor: String? = nil, direct
 private func inWords(_ n: Int, _ unit: String) -> [String] {
     var out: [String] = []
     let rested = n == 50 && !["년", "해"].contains(unit)
-    if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(NumberWords.native(n)) }
-    if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(NumberWords.sino(n)) }
+    if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(SpelledNumbers.native(n)) }
+    if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(SpelledNumbers.sino(n)) }
     return out
 }
 

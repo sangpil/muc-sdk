@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 규칙 낱말 한 벌 — 모듈 자원 `Resources/words.json`(이 모듈의 낱말 · 꼴의 **정본**)을 한 번 읽어 든다.
 //   소스에는 낱말을 두지 않는다 — 꼴(정규식)도 낱말 목록도 이 파일에서 온다(게이트 `qa/qa-sdk-build.mjs` ⑩ 이 소스의 글자 리터럴에 ASCII 밖 글자 0 을 잰다).
@@ -73,12 +74,10 @@ struct Words: Decodable, Sendable {
     let grades: [Grade]
     let events: [PriorEvent]
     let modifiers: [Modifier]
-    /// 어림수 낱말의 작은 수와 큰 수.
-    let approxCounts: [String: [Int]]
     let stages: [Stage]
     let stageRest: StageRest
     let school: School
-    let weekday, nativeCount, sinoCount, nativeTens, nativeOnes, weekOffset, seasonShift: [String: Int]
+    let weekday, weekOffset, seasonShift: [String: Int]
     let nativeDays, yearOffset, monthOffset, dayOffset: [Valued]
     let monthShift: Shift
     let seasons: [Season]
@@ -94,6 +93,12 @@ struct Words: Decodable, Sendable {
     let thisWords: [String: String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).
     let gates: [String: [String]]
+    /// 수 낱말 표는 `SpokenBase` 의 한 벌이다.
+    var nativeCount: [String: Int] { NumberWords.shared.nativeCount }
+    var nativeOnes: [String: Int] { NumberWords.shared.nativeOnes }
+    var nativeTens: [String: Int] { NumberWords.shared.nativeTens }
+    var sinoCount: [String: Int] { NumberWords.shared.sinoCount }
+    var approxCounts: [String: [Int]] { NumberWords.shared.approxCounts }
     /// 등록부를 차례대로 편 「때」 꼴 · 「뒤」 꼴 — 앞선 꼴이 이긴다.
     var atForms: [(event: PriorEvent, form: At)] { events.flatMap { e in e.at.map { (e, $0) } } }
     var afterForms: [(event: PriorEvent, form: After)] { events.flatMap { e in e.after.map { (e, $0) } } }
@@ -134,14 +139,14 @@ struct Words: Decodable, Sendable {
     static func decode(_ data: Data) throws -> Words {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let raw = object["patterns"] as? [String: String] else { throw WordsError.shape("patterns") }
-        let expanded = try expand(raw)
+        let expanded = try WordPatterns.expand(raw)
         object["patterns"] = expanded
         let filled = { (value: Any?, key: String) throws -> [[String: Any]] in
             guard let rows = value as? [[String: Any]] else { throw WordsError.shape(key) }
             return try rows.map { row in
                 var row = row
                 guard let p = row["pattern"] as? String else { throw WordsError.shape(key) }
-                row["pattern"] = try fill(p, from: expanded, seen: [])
+                row["pattern"] = try WordPatterns.fill(p, from: expanded)
                 return row
             }
         }
@@ -161,28 +166,8 @@ struct Words: Decodable, Sendable {
               let raw = object["patterns"] as? [String: String] else { throw WordsError.shape("patterns") }
         return Set(raw.keys)
     }
-
-    static func expand(_ raw: [String: String]) throws -> [String: String] {
-        try raw.mapValues { try fill($0, from: raw, seen: []) }
-    }
-
-    private static let slot = try! NSRegularExpression(pattern: #"\{([A-Za-z]+)\}"#)
-
-    static func fill(_ pattern: String, from raw: [String: String], seen: Set<String>) throws -> String {
-        var out = pattern
-        while let m = slot.firstMatch(in: out, range: NSRange(out.startIndex..., in: out)),
-              let whole = Range(m.range, in: out), let name = Range(m.range(at: 1), in: out) {
-            let key = String(out[name])
-            guard !seen.contains(key) else { throw WordsError.cycle(key) }
-            guard let inner = raw[key] else { throw WordsError.unknownSlot(key) }
-            out.replaceSubrange(whole, with: try fill(inner, from: raw, seen: seen.union([key])))
-        }
-        return out
-    }
 }
 
 enum WordsError: Error, Equatable {
     case shape(String)
-    case unknownSlot(String)
-    case cycle(String)
 }

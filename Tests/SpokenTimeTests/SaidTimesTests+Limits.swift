@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SpokenBase
 @testable import SpokenTime
 
 // 손 사이의 같은 답 · 거름 · 폭주하지 않음 · 묻기의 부호화.

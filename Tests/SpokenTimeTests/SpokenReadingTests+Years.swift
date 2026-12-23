@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import SpokenBase
 @testable import SpokenTime
 
 // 말한 때 읽기 — 날 하나 · 두 자리 해 · 연대 · 범위 · 지난 꼴 · 되풀이.

@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 extension SpanReader {
     // ── 말 고침

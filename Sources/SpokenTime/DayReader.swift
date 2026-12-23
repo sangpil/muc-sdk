@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 날 하나 셈 — 절대 · 상대 날짜 표현 → 앵커 날 + 정밀도(exact · month · year · circa). 구간 읽기(`SpanReader`)가 그 위에 구간을 세운다 ·
 //   공개 손 `day` 는 이 셈이 아니라 구간 읽기의 저장 꼴이다(`SpanReader.storedDay`) — 이 셈은 구간 읽기 안과 끝 날 읽기의 몫.

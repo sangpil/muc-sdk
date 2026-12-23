@@ -18,7 +18,7 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
                 let direction: SpokenReading.Direction = way == "안에" ? .future : .past
                 let digits = reading("\(n)\(unit) \(way)", direction: direction)
                 #expect(!digits.hasPrefix("ask:"), "숫자 읽기가 선다 — \(n)\(unit) \(way)")
-                #expect(reading("\(NumberWords.native(n)) \(unit) \(way)", direction: direction) == digits, "\(NumberWords.native(n)) \(unit) \(way)")
+                #expect(reading("\(SpelledNumbers.native(n)) \(unit) \(way)", direction: direction) == digits, "\(SpelledNumbers.native(n)) \(unit) \(way)")
             }
         }
     }

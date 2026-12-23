@@ -62,7 +62,7 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
 }
 
 /// 수 낱말 — 토박이(「스물한」)와 한자(「이십일」). 0 … 99.
-enum NumberWords {
+enum SpelledNumbers {
     private static let ones = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"]
     private static let tens = ["", "열", "스물", "서른", "마흔", "쉰", "예순", "일흔", "여든", "아흔"]
     private static let digits = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]

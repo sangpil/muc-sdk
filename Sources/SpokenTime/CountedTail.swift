@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 extension SpanReader {
     /// 지난 꼴로 이은 앞 사건 뒤의 마디 — 지난 일 · 앞일 · 둘로 읽히는 말.

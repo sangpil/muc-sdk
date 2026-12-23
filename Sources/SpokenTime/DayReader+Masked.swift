@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 extension DayReader {
     /// 때가 아닌 것을 가린 글 — 공개 손 다섯이 읽기 전에 한 번(가린 토막 밖 글은 그대로).

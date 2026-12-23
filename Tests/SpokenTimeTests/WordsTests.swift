@@ -64,11 +64,4 @@ import Testing
     @Test func seasonTable() {
         #expect(Words.shared.seasons.map { "\($0.first)/\($0.months)" } == ["7/2", "12/3", "3/3", "6/3", "9/3", "12/3"])
     }
-
-    /// 끼움 — 모르는 이름 · 제 자신을 부르는 이름은 읽기 실패.
-    @Test func slotsFailLoudly() {
-        #expect(throws: WordsError.unknownSlot("nope")) { try Words.fill("a{nope}", from: [:], seen: []) }
-        #expect(throws: WordsError.cycle("a")) { try Words.fill("{a}", from: ["a": "x{a}"], seen: []) }
-        #expect((try? Words.fill(#"\d{1,2}{b}"#, from: ["b": "z"], seen: [])) == #"\d{1,2}z"#)
-    }
 }
