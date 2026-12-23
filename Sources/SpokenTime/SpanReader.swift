@@ -154,7 +154,7 @@ struct SpanReader: Sendable {
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
             let named = fromStartYear(m.g[1], d(a.from).y), said = named?.text ?? m.g[1]
-            let end = distanceEnd(said, from: d(a.from), exact: a.precision == .exact, now: now, context: context)
+            let end = distanceEnd(said, from: d(a.from), unit: SpanReader.unit(d(a.from), d(a.to)), now: now, context: context)
                 ?? inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
@@ -293,7 +293,9 @@ struct SpanReader: Sendable {
 
     // ── 절대 · 상대(날 하나 읽기 위에 구간)
     /// `decades` = 연대 꼴을 볼까 — 연대는 문장의 다른 때 표현에 지므로, 연대를 가린 나머지를 연대 없이 먼저 읽는다.
-    func absRel(_ raw0: String, now: Date, decades: Bool = true) -> S? {
+    /// `since` = 「A부터 N 뒤」를 A 에서 셀까(`sinceStart` — 그 손이 A 와 거리를 따로 읽을 때는 끈다).
+    func absRel(_ raw0: String, now: Date, decades: Bool = true, since: Bool = true) -> S? {
+        if since, let s = sinceStart(raw0, now: now) { return s }
         let n = d(now)
         let century = n.y - n.y % 100
         // 두 자리 해 · 두 자리 연대(「98년」 · 「90년대」) = 기준 해의 세기에 붙인다 — 지난 일(기본): 기준 해보다 뒤면 한 세기 앞 ·
@@ -312,7 +314,7 @@ struct SpanReader: Sendable {
             let rest = SpanReader.blank(raw0, [own])
             // 해가 선 다른 때 표현에 진다 — 해 없는 달 · 계절에는 지지 않는다(「90년대 어느 5월」은 기준 해의 5월이 아니다).
             // 최근에는 연대가 이름씨를 꾸밀 때만 진다(「요즘 90년대 노래」 = 요즘 ⟂ 「80년대에 살던 골목이 요즘 생각나」 = 연대 — 때 토씨가 붙은 연대는 사건의 때)
-            if yearIsSet(rest, now: now), let other = absRel(rest, now: now, decades: false) { return other }
+            if yearIsSet(rest, now: now), let other = absRel(rest, now: now, decades: false, since: since) { return other }
             if !Rx.has(String(raw0[m.range.upperBound...]), p.decadeAsTime), let r = recent(Rx.strip(rest), now: now) { return r }
             let base = m.g[0].count == 2 ? yy(v) : v
             let (lo, hi) = range(words.parts[m.g[1]]) ?? (0, 9)
