@@ -80,6 +80,14 @@ struct SpanReader: Sendable {
     }
     static func year(_ y: Int) -> (D, D) { (D(y, 1, 1), D(y, 12, 31)) }
     static func month(_ y: Int, _ m: Int) -> (D, D) { (D(y, m, 1), D.last(y, m)) }
+    /// 달의 초 · 중순 · 말(붙은 자리만) — 없으면 그 달 전체.
+    static func monthPart(_ y: Int, _ m: Int, in near: String, _ p: Words.Patterns) -> (D, D) {
+        let (f, e) = month(y, m)
+        if Rx.has(near, p.monthEarlySpaced) { return (f, D(y, m, 10)) }
+        if Rx.has(near, p.monthMidSpaced) { return (D(y, m, 11), D(y, m, 20)) }
+        if Rx.has(near, p.monthLateSpaced) { return (D(y, m, 21), e) }
+        return (f, e)
+    }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
     /// 계절 구간 — 해(또는 학년도) y 안에서 · 겨울은 이듬해 2월까지.
     func season(_ word: String, in y: Int) -> (D, D) {
@@ -378,11 +386,7 @@ struct SpanReader: Sendable {
                 span = SpanReader.month(x.y, x.m)
             } else if Rx.has(t, p.monthOrPart) {
                 // 달의 초 · 중순 · 말 — 붙은 자리만
-                let (f, e) = SpanReader.month(x.y, x.m)
-                if Rx.has(near, p.monthEarlySpaced) { span = (f, D(x.y, x.m, 10)) }
-                else if Rx.has(near, p.monthMidSpaced) { span = (D(x.y, x.m, 11), D(x.y, x.m, 20)) }
-                else if Rx.has(near, p.monthLateSpaced) { span = (D(x.y, x.m, 21), e) }
-                else { span = (f, e) }
+                span = SpanReader.monthPart(x.y, x.m, in: near, p)
             } else if Rx.has(raw, p.yearEarlySpaced) { span = (D(x.y, 1, 1), D.last(x.y, 3)) }
             else if Rx.has(raw, p.yearEnd) { span = (D(x.y, 10, 1), D(x.y, 12, 31)) }
             else { span = SpanReader.year(x.y) }

@@ -21,13 +21,17 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
         ("사흘전떠났어", "2040-10-07..2040-10-07 exact relative none"),
         ("사흘 전떠났어", "2040-10-07..2040-10-07 exact relative none"),
         ("일주일전만났던 사람", "2040-10-03..2040-10-03 exact relative none"),
+        ("온천이 십 년 전에 문을 닫았다", "2030-01-01..2030-12-31 year relative none"),
+        ("인천이 십 년 전에는 조용했다", "2030-01-01..2030-12-31 year relative none"),
+        ("두세 해 전 3월 말", "2037-03-21..2038-03-31 period relative soft"),
+        ("두세 해 전 3월 초", "2037-03-01..2038-03-10 period relative soft"),
     ])
     func spacedAndGlued(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 
     /// 어림수 · 「반」 뒤의 다른 낱말(「전시 · 전화 · 후배 · 뒤풀이」)과 띄어 쓴 큰 겹수(「백이 십 년」)는 때가 아니다.
     @Test(arguments: [
         "두어 달 전시회를 열었다", "서너 달 전화를 받았다", "여남은 날 전시", "두 달 반 전시를 준비했다", "석 달 반 전화를 받았다",
-        "두어 달 후배가 왔다", "서너 달 뒤풀이를 했다", "세 달 뒤풀이를 했다", "백이 십 년 전", "백 이 십 년 전", "삼백 이 십 년 전",
+        "두어 달 후배가 왔다", "서너 달 뒤풀이를 했다", "세 달 뒤풀이를 했다", "백이 십 년 전", "백 이 십 년 전", "삼백 이 십 년 전", "이백이 십 년 전",
     ])
     func otherWords(_ s: String) {
         #expect(said(s) == "ask:noExpression", "\(s)")
@@ -42,11 +46,13 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
     func approximateYearsWithAMonth(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 
     /// 「…의」가 가리키는 남의 학년 · 나이는 내 것이 아니다.
-    @Test(arguments: ["그의 초등학교 때", "그 사람의 30살 때 사진", "옆집의 초등학교 3학년 때", "모두의 중학교 때"])
+    @Test(arguments: ["그의 초등학교 때", "그 사람의 30살 때 사진", "옆집의 초등학교 3학년 때", "모두의 중학교 때", "김 씨의 고등학교 때", "남의 스무 살 때",
+                      "아들이 세 살 때와 다섯 살 때", "딸이 중학교 때와 고등학교 때", "형은 고3 때였고 스무 살 때 떠났다"])
     func ownedByOthers(_ s: String) { #expect(said(s, "full", now: later) == "ask:noExpression", "\(s)") }
 
-    /// 나 · 때를 가리키는 말 뒤의 「의」는 임자가 아니다.
-    @Test(arguments: ["나의 중학교 때", "그 시절의 중학교 때", "내 인생의 서른 살"])
+    /// 나 · 때 · 곳 · 것을 가리키는 말 뒤의 「의」는 임자가 아니고, 새 문장 · 「나」 뒤의 나이 · 학년은 내 것이다.
+    @Test(arguments: ["나의 중학교 때", "그 시절의 중학교 때", "내 인생의 서른 살", "추억의 학창 시절", "시골의 초등학교 때", "강남의 초등학교 때",
+                      "형이 고3 때였다. 나는 스무 살 때 떠났다", "아들이 세 살 때 나는 다섯 살 때처럼 놀았다"])
     func ownedByMe(_ s: String) { #expect(said(s, "full", now: later).hasSuffix("soft"), "\(s) → \(said(s, "full", now: later))") }
 
     /// 군 복무 「뒤 · 직후 · 끝나고 · 다녀온」은 전역 날에서, 「때 · 간 뒤」는 입대 날에서다.
@@ -66,8 +72,9 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
     /// 되풀이를 꾸밈에 쓴 마디의 때는 다른 문장의 되풀이가 있어도 문장 때가 아니다.
     @Test func modifierClauseStaysHidden() {
         let two = "2090년 5월에 아침마다 달리던 사람이 있었다. 나는 아침마다 쉰다."
-        #expect(said(two, now: later) == "ask:noExpression")
+        #expect(said(two, now: later) == "recurring")
         #expect(said(two + " 지난달에 갔다.", now: later) == "2090-09-01..2090-09-30 month relative none")
+        #expect(said("아침마다 달리던 친구가 있다. 나는 매일 수영한다.", now: later) == "recurring")
     }
 
     /// 앞 사건에서 센 때가 든 문장 — 꾸미는 때(자원 `adnominal` 의 말 + 이름씨)는 그 이름씨의 때라, 때와 꾸밈을 뺀 문장과 답이 같다.
@@ -93,6 +100,33 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
                 #expect(told("\(time) \(word) \(rest)", context: c) == told(rest, context: c), "\(time) \(word) \(rest)")
             }
         }
+    }
+
+    /// 문장 끝 표지를 붙여 써도 읽는다 — 그 문장의 꾸미는 때만 가린다.
+    @Test(arguments: [
+        ("좋았다.작년에 산 차를 팔고 결혼하고 세 달 뒤에 이사했다", "좋았다.차를 팔고 결혼하고 세 달 뒤에 이사했다"),
+        ("좋았다!작년에 산 집으로 이사하고 세 달 뒤에 팔았다. 그리고 쉬었다", "좋았다!집으로 이사하고 세 달 뒤에 팔았다. 그리고 쉬었다"),
+    ])
+    func gluedSentences(_ with: String, _ without: String) {
+        #expect(told(with, context: bornAndMarried) == told(without, context: bornAndMarried), "\(with)")
+    }
+
+    /// 뽑은 때에 자리가 없어도(연대를 이긴 「요즘」) 읽는다.
+    @Test func timeWithoutAPlace() {
+        #expect(told("요즘 90년대 노래가 생각나서 결혼하고 하루 뒤 여행 갔어", context: bornAndMarried) == "2095-10-10..2096-10-10 period relative soft")
+    }
+
+    /// 전역 기록이 없으면 입대 기록의 끝 날에서 센다 — 「다녀오고 · 갔다 오고」도 「다녀와서」와 같은 답.
+    @Test(arguments: [
+        ("군대 뒤", "2092-06-01..2093-05-31 circa lifeEvent soft"),
+        ("전역하고 한 달 뒤 복학했다", "2092-07-01..2092-07-31 month lifeEvent none"),
+        ("군대 다녀와서 한 달 뒤 복학했다", "2092-07-01..2092-07-31 month lifeEvent none"),
+        ("군대 다녀오고 한 달 뒤 복학했다", "2092-07-01..2092-07-31 month lifeEvent none"),
+        ("군대 갔다 오고 한 달 뒤 복학했다", "2092-07-01..2092-07-31 month lifeEvent none"),
+    ])
+    func dischargeFromTheEnlistment(_ s: String, _ expect: String) {
+        let c = SpokenReading.Context(birth: nil, anchors: [.init(key: "military-enlist", start: day("2090-04-01"), end: day("2092-06-01"))])
+        #expect(told(s, context: c) == expect, "\(s)")
     }
 
     /// 센 토막 뒤에 선 꾸미는 때도 같다.
@@ -146,5 +180,22 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
         #expect(SpokenReading.end(dated, start: start, now: now, zone: zone)?.text == "2094-08-01")
         let ending = SpokenReading.ending(dated, start: start, now: now, zone: zone)
         #expect(ending?.day.text == "2094-08-01" && ending?.basis == .said)
+        let broken = SpokenReading.Day(date: now, year: 2080, month: 13, day: 1, precision: .exact)
+        #expect(SpokenReading.end(dated, start: broken, now: now, zone: zone) == nil)
+    }
+
+    /// 센 끝의 말 고침 · B 의 다른 날 · 시작보다 앞선 첫 날은 말한 끝 그대로의 손이 읽는다.
+    @Test(arguments: [
+        ("2080년부터 결혼하고 세 달 뒤, 아니 2095년까지", "2095-01-01"),
+        ("2080년부터 2094년 5월 3일에 결혼하고 세 달 뒤, 아니 2095년까지 살았다", "2095-01-01"),
+        ("2050년 1월 1일부터 2050년 7월 1일에 결혼하고 하루 뒤, 아니 2050년 8월 3일까지", "2050-08-03"),
+        ("2030년부터 결혼하고 세 달 뒤인 2035년 5월 6일까지 살았다", "2035-05-06"),
+        ("2094년 8월 15일부터 2094년 5월 3일에 결혼하고 세 달 뒤까지", "2094-08-01"),
+    ])
+    func countedEndAsTheDayReader(_ s: String, _ expect: String) {
+        let now = day("2096-10-10")
+        let start = SpokenReading.day(s, now: now, zone: zone)
+        #expect(SpokenReading.end(s, start: start, now: now, zone: zone)?.text == expect, "\(s)")
+        #expect(SpokenReading.ending(s, start: start, now: now, zone: zone)?.day.text == expect, "\(s)")
     }
 }

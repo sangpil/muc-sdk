@@ -44,13 +44,18 @@ extension SpanReader {
         // 되풀이 문장의 제 구간(「…부터」 · 최근 · 생년으로 읽는 때)은 지금 손 그대로 — 가린 꾸미는 마디가 있으면 가린 글의 읽음이다
         let current = readOne(hidden.isEmpty ? raw : SpanReader.gapped(raw, hidden), now: now, context: context)
         let kept = hidden.isEmpty ? nil : current
+        // 남은 글에서도 구간이 서지 않으면 — 생년 · 기준 사건 묻기는 그대로 · 그 밖은 되풀이(가린 마디의 때를 다시 읽지 않는다)
+        let otherwise = kept.map { x -> SpokenReading in
+            if case .ask(let a) = x, a.reason == .needsBirth || a.reason == .needsAnchor { return x }
+            return .recurring
+        }
         switch current {
         case .span: return kept
         case .ask(let a) where a.reason == .conflict: return kept
         default: break
         }
         // 되풀이 문장을 뺀 다른 문장 — 구간이 설 때만(남은 글이 없으면 묻기라 nil)
-        return ungap(read(SpanReader.gapped(raw, spoken), now: now, context: context, rangeStart: rangeStart), loose: true) ?? kept   // 남은 문장의 꾸미는 마디는 다시 읽는 손이 가른다
+        return ungap(read(SpanReader.gapped(raw, spoken), now: now, context: context, rangeStart: rangeStart), loose: true) ?? otherwise   // 남은 문장의 꾸미는 마디는 다시 읽는 손이 가른다
     }
 
     /// 가른 글의 읽음 — 구간이 아니면 `loose` 일 때 nil(지금 손으로).

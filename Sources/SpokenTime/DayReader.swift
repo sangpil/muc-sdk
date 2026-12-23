@@ -217,10 +217,11 @@ struct DayReader: Sendable {
                 let blurred = a.soft || a.distance.approximate
                 parts = [a.spot.lowerBound..<spot.upperBound]
                 var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy || blurred ? .circa : .month)
-                // 어림수 거리가 두 해에 닿으면(「두세 해 전 3월」) 이른 해의 첫 날 … 늦은 해의 끝 날
+                // 어림수 거리가 두 해에 닿으면(「두세 해 전 3월」) 이른 해의 첫 날 … 늦은 해의 끝 날 · 초 · 중순 · 말은 해마다 같은 몫
                 if y != last {
-                    let early = Int(g[2]).map { SpanReader.D(y, m, $0) } ?? SpanReader.D(y, m, 1)
-                    let late = Int(g[2]).map { SpanReader.D(last, m, $0) } ?? SpanReader.D.last(last, m)
+                    let near = tail ?? t
+                    let early = Int(g[2]).map { SpanReader.D(y, m, $0) } ?? SpanReader.monthPart(y, m, in: near, p).0
+                    let late = Int(g[2]).map { SpanReader.D(last, m, $0) } ?? SpanReader.monthPart(last, m, in: near, p).1
                     h.day = make(noon(early.y, early.m, early.d), .circa)
                     h.span = (noon(early.y, early.m, early.d), noon(late.y, late.m, late.d))
                 }

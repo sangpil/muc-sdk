@@ -24,7 +24,11 @@ extension SpanReader {
                 guard let found = find(s, body) else { return nil }
                 let head = String(s[..<found.range.lowerBound])
                 let met = Rx.has(head, self.p.topicHead) && Rx.has(String(s[found.range.upperBound...]), self.p.metAfter)
-                if met || !self.belongsToOther(head, shared: false) {
+                let cut = body.distance(from: body.startIndex, to: SpanReader.unstripped(body, found.range, in: s).lowerBound)
+                // 가린 글은 글자 수 · 빈칸이 같다 — 앞의 남의 때는 본디 글에서 본다
+                let mine = !self.othersBefore(head, shared: false) && !Rx.has(String(body.prefix(cut)), self.p.personOwned)
+                    && !self.othersTime(String(raw.prefix(cut)), c)
+                if met || mine {
                     // 가린 글에서 찾은 자리를 본디 글로 옮긴다(빈칸 뺀 글의 글자 수는 같다)
                     let lo = t.index(t.startIndex, offsetBy: s.distance(from: s.startIndex, to: found.range.lowerBound))
                     return found.moved(to: lo..<t.index(lo, offsetBy: s.distance(from: found.range.lowerBound, to: found.range.upperBound)))
@@ -221,6 +225,17 @@ extension SpanReader {
 
     /// 남의 일 — 바로 앞 글이 다른 사람(낱말 표의 한 목록)이나 「…의」로 끝나면 내 일이 아니다. `shared`(출산)가 아니면 배우자 · 낳은 아이도 남이다.
     func belongsToOther(_ head: String, shared: Bool) -> Bool { othersBefore(head, shared: shared) || otherOwned(head, shared: shared) }
+    /// 앞에서 남의 학년 · 나이를 말했고 그 뒤에 내 말이 없으면 뒤의 때도 그 사람의 것이다(「아들이 세 살 때와 다섯 살 때」 · 「엄마가 20살에 결혼하고 30살에」).
+    private func othersTime(_ before: String, _ c: SpokenReading.Context) -> Bool {
+        let sentence = Rx.all(before, p.sentenceEnd).last.map { String(before[$0.upperBound...]) } ?? before
+        let said = sentence.split(separator: " ").suffix(SpanReader.most * 3)
+        return said.indices.dropLast().contains { i in
+            guard belongsToOther(Rx.strip(said[...i].joined()), shared: false) else { return false }
+            let rest = said[(i + 1)...].joined(separator: " "), t = Rx.strip(rest)
+            guard !Rx.has(rest, p.selfSaid) else { return false }
+            return grade(t, raw: rest, c) != nil || age(t, c) != nil || stage(t, c) != nil
+        }
+    }
     private func othersBefore(_ head: String, shared: Bool) -> Bool {
         if Rx.has(head, p.others) { return true }
         guard let family = Rx.first(head, p.familyShared) else { return false }
@@ -230,6 +245,14 @@ extension SpanReader {
     /// 「…의」가 앞에 선 일 — 남의 것이다. 배우자 · 낳은 아이의 출산(「아내의 출산」)은 내 일이다.
     private func otherOwned(_ head: String, shared: Bool) -> Bool { Rx.has(head, p.possessive) && !(shared && Rx.has(head, p.familyShared)) }
 
+    /// 그 키의 기준 사건들 — 그 키의 기록이 없으면 그 키로 끝나는 기간 사건(`endKey`)의 끝 날.
+    func anchors(_ key: String, _ c: SpokenReading.Context) -> [SpokenReading.Context.Anchor] {
+        let own = c.anchors.filter { $0.key == key }
+        guard own.isEmpty else { return own }
+        let periods = words.anchored.filter { $0.endKey == key }.map(\.key)
+        return c.anchors.filter { periods.contains($0.key) }.compactMap { a in a.end.map { SpokenReading.Context.Anchor(key: key, start: $0) } }
+    }
+
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
     func lifeEvent(_ t: String, _ c: SpokenReading.Context) -> Life? {
         // 기준 사건 — 없으면 지어내지 않고 묻는다
@@ -237,7 +260,7 @@ extension SpanReader {
             guard let m = Rx.first(t, x.pattern), case let (k, r)? = modifier(t, after: m.range) else { continue }
             let who = String(t[..<m.range.lowerBound])
             guard !belongsToOther(who, shared: x.shared == true) else { continue }
-            guard let a = c.anchor(x.key) else { return .ask(.needsAnchor, x.key, "lifeEvent", r) }
+            guard let a = anchors(x.key, c).min(by: { $0.start < $1.start }) else { return .ask(.needsAnchor, x.key, "lifeEvent", r) }
             let e = d(a.start)
             if let years = x.years {
                 return .span(S(from: e, to: e.adding(.year, years).adding(.day, -1), rule: "lifeEvent", soft: true, phrase: String(t[r])), r)

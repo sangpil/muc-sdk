@@ -4,8 +4,8 @@ extension DayReader {
     /// 끝 날 — 말한 끝만: 「A부터 B까지」 = B(빠진 해 · 달은 시작에서 잇고 이은 끝이 시작보다 앞이면 빠진 쪽의 윗 단위를 하나 올린다 — 「D일」 · 「M월 D일」 · 「M월」) ·
     /// 「N박」 = 시작 + N일(시작이 exact 일 때만) · 그 밖은 nil.
     /// 시작은 그 연 · 월 · 일로 센다(다른 시간대에서 지은 날이어도 날이 어긋나지 않게).
-    func resolveEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool = false) -> SpokenReading.Day? {
-        statedEnd(text, start: start, now: now, future: future)?.day
+    func resolveEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool = false, counted: SpanReader? = nil) -> SpokenReading.Day? {
+        statedEnd(text, start: start, now: now, future: future, counted: counted)?.day
     }
 
     /// 달력에 있는 날인가 — 저장 꼴에서 읽은 시작이 달력 밖(해 0 · 10000 넘음 · 월 13 · 일 99)이면 날을 셈하지 않는다.
@@ -13,10 +13,10 @@ extension DayReader {
         (1...9999).contains(s.year) && (1...12).contains(s.month) && (1...SpanReader.D.last(s.year, s.month).d).contains(s.day)
     }
 
-    /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`) · 달력에 없는 시작은 nil.
-    func statedEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool) -> (day: SpokenReading.Day, nights: Bool)? {
+    /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`) · 달력에 없는 시작은 nil. `counted` = 글의 자리표 답을 든 손.
+    func statedEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool, counted: SpanReader? = nil) -> (day: SpokenReading.Day, nights: Bool)? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
-        let reader = SpanReader(zone: zone, words: words, direction: future ? .future : .past)
+        let reader = counted ?? SpanReader(zone: zone, words: words, direction: future ? .future : .past)
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
         let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
         let until = Rx.groups(t, p.fromUntil)?.first.map { joined($0, Rx.groups(spaced, p.fromUntil)?.first ?? $0) }

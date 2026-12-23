@@ -64,15 +64,15 @@ public enum SpokenReading: Sendable, Hashable {
     ///   - start: 시작 날(보통 같은 문장의 `day`) — 그 연 · 월 · 일로 센다(다른 시간대에서 지은 날이어도 날이 어긋나지 않는다).
     ///   - direction: 방향 — 끝을 문장 그대로 읽을 때(시작이 없거나 끝에 해 · 달이 있을 때) `day` 와 같은 뜻.
     public static func end(_ sentence: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        if let counted = countedEnd(sentence, start: start, now: now, zone: zone, direction: direction) { return counted }
-        return DayReader(zone: zone, words: .shared).resolveEnd(DayReader.masked(sentence, words: .shared), start: start, now: now, future: direction == .future)
+        let read = endText(sentence, now: now, zone: zone, direction: direction)
+        return DayReader(zone: zone, words: .shared).resolveEnd(read.text, start: start, now: now, future: direction == .future, counted: read.counted)
     }
 
-    /// 끝이 앞 사건에서 센 때면 `day` 와 같은 셈(빈 맥락)의 날 — 바깥이 nil 이면 센 끝이 아니다.
-    static func countedEnd(_ sentence: String, start: Day?, now: Date, zone: TimeZone, direction: Direction) -> Day?? {
+    /// 끝 날 손이 읽는 글 — 「A부터 B까지」의 B 가 앞 사건에서 센 때면 센 토막을 자리표로 바꾼 글과 그 답을 든 손(`day` 와 같은 셈 · 빈 맥락) · 그 밖은 말한 글 그대로.
+    static func endText(_ sentence: String, now: Date, zone: TimeZone, direction: Direction) -> (text: String, counted: SpanReader?) {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
-        return reader.countedEnd(text).map { found in found.flatMap { x in start.map { x.text >= $0.text } ?? true ? x : nil } }
+        let marked = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
+        return reader.endsCounted(marked) ? (marked, reader) : (DayReader.masked(sentence, words: .shared), nil)
     }
 
     /// 문장에 기간 신호가 있는가 — 「N박」(낱말 경계 · 빈칸을 뺀 글에서) · 「동안」 · 「…부터 …까지」(빈칸이 있는 글에서 — 「운동 안 했다」는 아니다) ·
