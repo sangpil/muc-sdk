@@ -215,15 +215,15 @@ extension SpanReader {
     /// 앞 말의 끝에 선 사건 — 키(남의 사건이면 nil) · 다시 겪었나 · 끝에서 세는가 · 사건 낱말이 시작하는 글자 자리.
     private func countedEvent(_ segment: String) -> (key: String?, again: Bool, end: Bool, at: Int)? {
         let bare = Rx.replacing(segment, p.countedGap, with: ""), e = Rx.strip(bare)
-        for row in words.countedEvents {
+        for (owner, row) in words.afterForms {
             guard let x = Rx.first(e, row.pattern) else { continue }
             let event = SpanReader.unstripped(bare, x.range, in: e)
             let at = bare.distance(from: bare.startIndex, to: event.lowerBound)
             // 다시 겪은 것을 이르는 말은 이 사건에 걸친 것만이다(「둘째를 낳고 이사하고」의 둘째는 이사의 말이 아니다)
             let again = Rx.all(bare, p.countedAgain).contains { $0.lowerBound <= event.lowerBound && event.lowerBound < $0.upperBound }
             let who = String(e[..<x.range.lowerBound])
-            let others = belongsToOther(who, shared: row.shared == true)
-            return (others ? nil : row.key, again, row.end ?? false, at)
+            let others = belongsToOther(who, shared: owner.shared == true)
+            return (others ? nil : owner.key, again, row.end ?? false, at)
         }
         return nil
     }

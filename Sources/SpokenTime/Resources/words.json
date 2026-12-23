@@ -261,32 +261,85 @@
     { "pattern": "{gradePre}중학(?:교|생)?\\s*(\\d)\\s*학년|{gradePre}중(\\d){gradePost}|{gradePre}중{gradeSpaced}", "offset": 12, "last": 3 },
     { "pattern": "{gradePre}고등학(?:교|생)?\\s*(\\d)\\s*학년|{gradePre}고(\\d){gradePost}|{gradePre}고{gradeSpaced}", "offset": 15, "last": 3 }
   ],
-  "anchored": [
-    { "pattern": "(?:아이|아기|애기|애|딸|아들|첫째|둘째|첫아이)(?:가|를|을|이)?(?:태어|낳)|출산", "key": "childbirth", "shared": true },
-    { "pattern": "전역|제대", "key": "military-discharge" },
-    { "pattern": "(?:군대|군생활|군복무)(?:를|은|가)?(?=(?:직)?[뒤후](?![배임])|다녀[온와]|갔다[온와]|마치고|마친|끝나|끝난|끝내|끝낸)", "key": "military-discharge" },
-    { "pattern": "군대|군생활|군복무", "key": "military-enlist", "endKey": "military-discharge" },
-    { "pattern": "입대|입영", "key": "military-enlist" },
-    { "pattern": "신혼", "key": "wedding", "years": 2 },
-    { "pattern": "결혼(?!식)", "key": "wedding" },
-    { "pattern": "결혼식|식(?:을)?올(?:린|렸|리)", "key": "wedding" },
-    { "pattern": "첫직장|첫회사|첫출근|첫취업|처음(?:취직|입사|취업)|회사(?:에)?처음들어|입사|취업|취직", "key": "first-job" },
-    { "pattern": "퇴직|은퇴|정년", "key": "retirement" },
-    { "pattern": "이사(?!님|회|장|진|관)", "key": "move" }
-  ],
-  "countedEvents": [
-    { "pattern": "(?:아이|아기|애기|애|딸|아들|첫째|둘째|첫아이)(?:가|를|을|이)?(?:태어나|태어난|낳)(?:아서|서|은|고서|고|기|자마자)?{countedMark}$", "key": "childbirth", "shared": true },
-    { "pattern": "출산{countedMark}$", "key": "childbirth", "shared": true },
-    { "pattern": "(?:군대|군생활|군복무)(?:를|에)?(?:다녀와서|다녀온|다녀오(?:고|자(?:마자)?)|갔다와서|갔다온|갔다오(?:고|자(?:마자)?)|마치고|마친|끝내고|끝낸|끝나고|끝난){countedMark}$", "key": "military-discharge" },
-    { "pattern": "(?:전역|제대){countedMark}$", "key": "military-discharge" },
-    { "pattern": "군대(?:를|에)?(?:들어가(?:고서|고|기|서|자마자)?|들어간|가기|가고|가서|가자마자|간){countedMark}$", "key": "military-enlist" },
-    { "pattern": "(?:입대|입영){countedMark}$", "key": "military-enlist" },
-    { "pattern": "(?:결혼식|결혼|신혼|식(?:을)?올(?:린|렸(?:다가)?|리)){countedMark}$", "key": "wedding" },
-    { "pattern": "(?:첫(?:직장|회사)(?:에)?(?:입사|취업|취직|(?:처음)?들어가(?:고서|고|서|자마자)?|들어간)|회사(?:에)?처음들어(?:가|간|와|온)?(?:고|서)?|첫(?:출근|취업|직장|회사)|처음(?:취직|입사|취업)|입사|취업|취직){countedMark}$", "key": "first-job" },
-    { "pattern": "(?:정년퇴직|퇴직|은퇴|정년){countedMark}$", "key": "retirement" },
-    { "pattern": "이사(?:를)?(?:가기|가고|가서|가자마자|간|오기|오고|와서|오자마자|온)?{countedMark}$", "key": "move" },
-    { "pattern": "대학(?:교)?(?:를|을|에)?(?:입학|들어가(?:고서|고|서|자마자)?|들어간){countedMark}$", "key": "university" },
-    { "pattern": "대학(?:교)?(?:를|을)?졸업{countedMark}$", "key": "university", "end": true }
+  "events": [
+    {
+      "key": "childbirth", "shared": true,
+      "at": [
+        { "pattern": "(?:아이|아기|애기|애|딸|아들|첫째|둘째|첫아이)(?:가|를|을|이)?(?:태어|낳)|출산" }
+      ],
+      "after": [
+        { "pattern": "(?:아이|아기|애기|애|딸|아들|첫째|둘째|첫아이)(?:가|를|을|이)?(?:태어나|태어난|낳)(?:아서|서|은|고서|고|기|자마자)?{countedMark}$" },
+        { "pattern": "출산{countedMark}$" }
+      ]
+    },
+    {
+      "key": "military-discharge",
+      "at": [
+        { "pattern": "전역|제대" },
+        { "pattern": "(?:군대|군생활|군복무)(?:를|은|가)?(?=(?:직)?[뒤후](?![배임])|다녀[온와]|갔다[온와]|마치고|마친|끝나|끝난|끝내|끝낸)" }
+      ],
+      "after": [
+        { "pattern": "(?:군대|군생활|군복무)(?:를|에)?(?:다녀와서|다녀온|다녀오(?:고|자(?:마자)?)|갔다와서|갔다온|갔다오(?:고|자(?:마자)?)|마치고|마친|끝내고|끝낸|끝나고|끝난){countedMark}$" },
+        { "pattern": "(?:전역|제대){countedMark}$" }
+      ]
+    },
+    {
+      "key": "military-enlist",
+      "at": [
+        { "pattern": "군대|군생활|군복무", "endKey": "military-discharge" },
+        { "pattern": "입대|입영" }
+      ],
+      "after": [
+        { "pattern": "군대(?:를|에)?(?:들어가(?:고서|고|기|서|자마자)?|들어간|가기|가고|가서|가자마자|간){countedMark}$" },
+        { "pattern": "(?:입대|입영){countedMark}$" }
+      ]
+    },
+    {
+      "key": "wedding",
+      "at": [
+        { "pattern": "신혼", "years": 2 },
+        { "pattern": "결혼(?!식)" },
+        { "pattern": "결혼식|식(?:을)?올(?:린|렸|리)" }
+      ],
+      "after": [
+        { "pattern": "(?:결혼식|결혼|신혼|식(?:을)?올(?:린|렸(?:다가)?|리)){countedMark}$" }
+      ]
+    },
+    {
+      "key": "first-job",
+      "at": [
+        { "pattern": "첫직장|첫회사|첫출근|첫취업|처음(?:취직|입사|취업)|회사(?:에)?처음들어|입사|취업|취직" }
+      ],
+      "after": [
+        { "pattern": "(?:첫(?:직장|회사)(?:에)?(?:입사|취업|취직|(?:처음)?들어가(?:고서|고|서|자마자)?|들어간)|회사(?:에)?처음들어(?:가|간|와|온)?(?:고|서)?|첫(?:출근|취업|직장|회사)|처음(?:취직|입사|취업)|입사|취업|취직){countedMark}$" }
+      ]
+    },
+    {
+      "key": "retirement",
+      "at": [
+        { "pattern": "퇴직|은퇴|정년" }
+      ],
+      "after": [
+        { "pattern": "(?:정년퇴직|퇴직|은퇴|정년){countedMark}$" }
+      ]
+    },
+    {
+      "key": "move",
+      "at": [
+        { "pattern": "이사(?!님|회|장|진|관)" }
+      ],
+      "after": [
+        { "pattern": "이사(?:를)?(?:가기|가고|가서|가자마자|간|오기|오고|와서|오자마자|온)?{countedMark}$" }
+      ]
+    },
+    {
+      "key": "university", "university": true,
+      "at": [],
+      "after": [
+        { "pattern": "대학(?:교)?(?:를|을|에)?(?:입학|들어가(?:고서|고|서|자마자)?|들어간){countedMark}$" },
+        { "pattern": "대학(?:교)?(?:를|을)?졸업{countedMark}$", "end": true }
+      ]
+    }
   ],
   "approxCounts": { "한두": [1, 2], "두세": [2, 3], "두서너": [2, 4], "서너": [3, 4], "너댓": [4, 5], "너덧": [4, 5], "대여섯": [5, 6], "예닐곱": [6, 7], "일고여덟": [7, 8], "두어": [2, 3], "여남은": [10, 12] },
   "modifiers": [
@@ -313,8 +366,7 @@
     "entry": { "초": 7, "중": 13, "고": 16, "대": 19 },
     "graduation": { "초": 13, "중": 16, "고": 19, "대": 23 },
     "graduationWord": "졸업",
-    "universityLevel": "대",
-    "universityKey": "university"
+    "universityLevel": "대"
   },
   "weekday": { "일": 1, "월": 2, "화": 3, "수": 4, "목": 5, "금": 6, "토": 7 },
   "nativeCount": { "한": 1, "두": 2, "세": 3, "석": 3, "네": 4, "넉": 4, "다섯": 5, "여섯": 6, "일곱": 7, "여덟": 8, "아홉": 9, "열": 10 },

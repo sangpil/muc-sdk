@@ -33,19 +33,28 @@ struct Words: Decodable, Sendable {
         let joinsTimes, joinedOnly, joinMark, openEnd, afterEvent, bareTime, notDescribed, withParticle, toward, plainAdverb, vagueHead, markedTime, adnominal, doer, reported, eventTime, commaTime, correctionClause, notModifying, plainTime, modifiesObject: String
     }
     struct Grade: Decodable, Sendable { let pattern: String; let offset: Int; let last: Int }
-    struct Anchored: Decodable, Sendable {
-        let pattern: String
+    /// 앞 사건 하나 — 맥락의 키와 그 사건을 대는 두 가지 꼴. 사건은 이 등록부에만 더한다.
+    struct Event: Decodable, Sendable {
         let key: String
-        /// 있으면 기간 꼴 — 「그 시절」이면 시작 … 끝(끝이 없으면 이 키의 시작)
+        /// 있으면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
+        let shared: Bool?
+        /// 있으면 대학이다 — 입학 · 졸업 · 학년의 해를 이 사건의 기록에서 센다.
+        let university: Bool?
+        /// 사건 낱말로 때를 대는 꼴(「결혼할 때」 · 「전역 후」).
+        let at: [At]
+        /// 센 때의 앞 말 끝에 선 꼴(「결혼하고 세 달 뒤」).
+        let after: [After]
+    }
+    struct At: Decodable, Sendable {
+        let pattern: String
+        /// 있으면 기간 사건 — 「그때」는 시작부터 끝까지이고 기록에 끝이 없으면 이 키의 사건이 끝이다.
         let endKey: String?
         /// 있으면 시작부터 이 햇수의 구간
         let years: Int?
-        /// 있으면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
-        let shared: Bool?
     }
+    /// `end` 면 그 사건이 끝난 날에서 센다(대학 졸업).
+    struct After: Decodable, Sendable { let pattern: String; let end: Bool? }
     struct Modifier: Decodable, Sendable { let pattern: String; let kind: SpanReader.Mod }
-    /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업) · `shared` 면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
-    struct CountedEvent: Decodable, Sendable { let pattern: String; let key: String; let end: Bool?; let shared: Bool? }
     struct Stage: Decodable, Sendable { let heads: [String]; let band: String?; let from: Int; let to: Int }
     struct StageRest: Decodable, Sendable { let from: Int; let to: Int }
     struct School: Decodable, Sendable {
@@ -53,7 +62,6 @@ struct Words: Decodable, Sendable {
         let graduation: [String: Int]
         let graduationWord: String
         let universityLevel: String
-        let universityKey: String
     }
     struct Valued: Decodable, Sendable { let word: String; let value: Int }
     struct Shift: Decodable, Sendable { let past: [String]; let future: [String]; let twoBack: String }
@@ -62,9 +70,8 @@ struct Words: Decodable, Sendable {
 
     let patterns: Patterns
     let grades: [Grade]
-    let anchored: [Anchored]
+    let events: [Event]
     let modifiers: [Modifier]
-    let countedEvents: [CountedEvent]
     /// 어림수 낱말의 작은 수와 큰 수.
     let approxCounts: [String: [Int]]
     let stages: [Stage]
@@ -86,6 +93,12 @@ struct Words: Decodable, Sendable {
     let thisWords: [String: String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).
     let gates: [String: [String]]
+    /// 등록부를 차례대로 편 「때」 꼴 · 「뒤」 꼴 — 앞선 꼴이 이긴다.
+    var atForms: [(event: Event, form: At)] { events.flatMap { e in e.at.map { (e, $0) } } }
+    var afterForms: [(event: Event, form: After)] { events.flatMap { e in e.after.map { (e, $0) } } }
+    /// 대학을 이르는 사건의 키.
+    var universityKey: String? { events.first { $0.university == true }?.key }
+
     func may(_ name: String, _ s: String) -> Bool { gates[name].map { words in words.contains { Rx.holds(s, $0) } } ?? true }
 
     /// 수 낱말 → 수 — 숫자 · 한 낱말(「열」 · 「이」 · 「하나」) · 겹수(「열두」 · 「스물한」 · 「십이」 · 「삼십오」). 그 밖은 nil.
@@ -122,14 +135,21 @@ struct Words: Decodable, Sendable {
               let raw = object["patterns"] as? [String: String] else { throw WordsError.shape("patterns") }
         let expanded = try expand(raw)
         object["patterns"] = expanded
-        for key in ["grades", "anchored", "modifiers", "countedEvents"] {
-            guard let rows = object[key] as? [[String: Any]] else { throw WordsError.shape(key) }
-            object[key] = try rows.map { row in
+        let filled = { (value: Any?, key: String) throws -> [[String: Any]] in
+            guard let rows = value as? [[String: Any]] else { throw WordsError.shape(key) }
+            return try rows.map { row in
                 var row = row
                 guard let p = row["pattern"] as? String else { throw WordsError.shape(key) }
                 row["pattern"] = try fill(p, from: expanded, seen: [])
                 return row
             }
+        }
+        for key in ["grades", "modifiers"] { object[key] = try filled(object[key], key) }
+        guard let events = object["events"] as? [[String: Any]] else { throw WordsError.shape("events") }
+        object["events"] = try events.map { event in
+            var event = event
+            for side in ["at", "after"] { event[side] = try filled(event[side], "events") }
+            return event
         }
         return try JSONDecoder().decode(Words.self, from: JSONSerialization.data(withJSONObject: object))
     }

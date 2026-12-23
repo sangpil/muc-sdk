@@ -986,7 +986,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     @Test func everyPatternCompiles() throws {
         let w = Words.shared
         var all = Mirror(reflecting: w.patterns).children.compactMap { $0.value as? String }
-        all += w.grades.map(\.pattern) + w.anchored.map(\.pattern) + w.modifiers.map(\.pattern) + w.countedEvents.map(\.pattern)
+        all += w.grades.map(\.pattern) + w.atForms.map(\.form.pattern) + w.modifiers.map(\.pattern) + w.afterForms.map(\.form.pattern)
         all += w.monthOffset.map { $0.word + w.patterns.dayAfterWord }
         all += w.dayOffset.map { $0.word + w.patterns.dayWordGuard } + w.joinedDays.map { $0 + w.patterns.joinedWordGuard } + ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
         for p in all { #expect((try? NSRegularExpression(pattern: p)) != nil, "\(p)") }
@@ -1003,14 +1003,14 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     @Test func vocabularyIsWhole() {
         let w = Words.shared
         let patterns: Int = Mirror(reflecting: w.patterns).children.count
-        let lists: [Int] = [w.grades.count, w.anchored.count, w.modifiers.count, w.stages.count]
+        let lists: [Int] = [w.grades.count, w.atForms.count, w.modifiers.count, w.stages.count]
         let numbers: [Int] = [w.weekday.count, w.nativeCount.count, w.sinoCount.count, w.nativeTens.count, w.nativeOnes.count]
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
         #expect(patterns == 255)
         #expect(w.joinedDays.count == 1 && w.gates.count == 27 && w.thisWords.count == 3)
-        #expect(w.countedEvents.count == 12 && w.approxCounts.count == 11)
+        #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5)
         #expect(lists == [3, 11, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
@@ -1019,10 +1019,12 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         #expect(shifts == [3, 3, 4, 4])
     }
 
-    /// 같은 낱말을 드는 두 자리는 맞물린다 — 센 때의 사건 키 = 사건 표의 키 + 대학 · 어림수 꼴의 낱말 = 값 표의 낱말.
+    /// 사건 등록부 — 키는 한 번씩 · 행마다 「뒤」 꼴이 있고 「때」 꼴이 없는 행은 대학뿐(학교 꼴이 읽는다). 어림수 꼴의 낱말 = 값 표의 낱말.
     @Test func countedTablesAgree() {
         let w = Words.shared
-        #expect(Set(w.countedEvents.map(\.key)) == Set(w.anchored.map(\.key) + [w.school.universityKey]))
+        #expect(Set(w.events.map(\.key)).count == w.events.count)
+        #expect(w.events.allSatisfy { !$0.after.isEmpty && $0.at.isEmpty == ($0.university == true) })
+        #expect(w.events.filter { $0.university == true }.count == 1)
         let approx = w.patterns.approxCount.dropFirst(3).dropLast().split(separator: "|").map(String.init)
         #expect(Set(approx) == Set(w.approxCounts.keys))
     }
