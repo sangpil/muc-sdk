@@ -25,27 +25,35 @@ extension SpanReader {
     /// 첫 자리표 글자(사용자 정의 영역) — 입력에 있던 것은 걷고 읽는다.
     static let markBase: UInt32 = 0xE000
     static func mark(_ i: Int) -> String { String(UnicodeScalar(markBase + UInt32(i))!) }
+    static func isMark(_ c: Unicode.Scalar) -> Bool { (markBase..<0xF900).contains(c.value) }
+    /// 말한 글자인가 — 글자 · 수 · 센 토막의 자리표.
+    static func isSaid(_ c: Character) -> Bool { c.isLetter || c.isNumber || c.unicodeScalars.contains(where: isMark) }
 
     enum Way: Sendable { case after, before, within }
-    /// 이어 센 거리의 합(「전」은 음수) — 단위는 가장 굵은 토막의 것 · 흐림은 하나라도 흐리면 · 「안에」가 하나라도 있으면 구간.
+    /// 이어 센 거리(「전」은 음수) — 단위는 가장 굵은 토막의 것 · 흐림은 하나라도 흐리면 · 「안에」가 하나라도 있으면 구간.
+    ///   토막은 말한 차례로 달력에 더한다(1월 30일의 「하루 뒤 · 한 달 뒤」는 1월 31일에서 한 달이다).
     struct Total: Sendable {
-        var lo = (months: 0, days: 0), hi = (months: 0, days: 0)
+        typealias Step = (months: Int, days: Int)
+        private var steps: [(early: Step, late: Step)] = []
         var unit = DistanceUnit.day
         var soft = false, within = false
+        /// 「안에」 토막이 열두 달 이상의 달 거리인가 — 끝은 그 날의 전날이다.
+        private(set) var closesYear = false
 
         mutating func add(_ n: Distance, _ way: Way, soft said: Bool) {
-            let early: (months: Int, days: Int), late: (months: Int, days: Int)
             switch way {
-            case .after: (early, late) = (n.lo, n.hi)
-            case .before: (early, late) = ((-n.hi.months, -n.hi.days), (-n.lo.months, -n.lo.days))
-            case .within: (early, late) = ((0, 0), n.hi)
+            case .after: steps.append((n.lo, n.hi))
+            case .before: steps.append(((-n.hi.months, -n.hi.days), (-n.lo.months, -n.lo.days)))
+            case .within: steps.append(((0, 0), n.hi))
             }
-            lo = (lo.months + early.months, lo.days + early.days)
-            hi = (hi.months + late.months, hi.days + late.days)
             unit = max(unit, n.unit)
             within = within || way == .within
+            closesYear = closesYear || way == .within && n.hi.months >= 12 && n.hi.days == 0
             soft = soft || said || n.approximate || way == .within
         }
+        /// `a` 에서 이른 쪽 · 늦은 쪽으로 센 날.
+        func early(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.early.months).adding(.day, $1.early.days) } }
+        func late(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.late.months).adding(.day, $1.late.days) } }
     }
     /// 센 거리를 재는 곳 — 사건의 키 · 맥락의 날(말한 때가 있으면 그 안의 것) · 말한 때.
     private struct Base {
@@ -192,7 +200,7 @@ extension SpanReader {
             // 다시 겪은 것을 이르는 말은 이 사건에 걸친 것만이다(「둘째를 낳고 이사하고」의 둘째는 이사의 말이 아니다)
             let again = Rx.all(bare, p.countedAgain).contains { $0.lowerBound <= event.lowerBound && event.lowerBound < $0.upperBound }
             let who = String(e[..<x.range.lowerBound])
-            let others = othersBefore(who, shared: row.shared == true) || otherOwned(who, shared: row.shared == true)
+            let others = belongsToOther(who, shared: row.shared == true)
             return (others ? nil : row.key, again, row.end ?? false, at)
         }
         return nil
@@ -233,23 +241,21 @@ extension SpanReader {
 
     /// 날 `a` 에서 센 구간.
     private func count(from a: D, _ t: Total, phrase: String) -> S {
-        let shifted = { (x: (months: Int, days: Int)) in a.adding(.month, x.months).adding(.day, x.days) }
         if t.within {
-            var to = shifted(t.hi)
-            if t.hi.months >= 12, t.hi.days == 0 { to = to.adding(.day, -1) }
-            return S(from: shifted(t.lo), to: to, rule: "lifeEvent", soft: true, phrase: phrase)
+            var to = t.late(from: a)
+            if t.closesYear { to = to.adding(.day, -1) }
+            return S(from: t.early(from: a), to: to, rule: "lifeEvent", soft: true, phrase: phrase)
         }
-        let early = min(shifted(t.lo), shifted(t.hi)), late = max(shifted(t.lo), shifted(t.hi))
-        return S(from: SpanReader.whole(early, t.unit).0, to: SpanReader.whole(late, t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
+        let x = t.early(from: a), y = t.late(from: a)
+        return S(from: SpanReader.whole(min(x, y), t.unit).0, to: SpanReader.whole(max(x, y), t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
     }
 
     /// 말한 때의 구간을 센 거리만큼 민 것(늘 흐림).
     private func shift(_ said: S, _ t: Total, phrase: String) -> S {
-        let move = { (x: D, by: (months: Int, days: Int)) in x.adding(.month, by.months).adding(.day, by.days) }
         let past = said.to.adding(.day, 1)
-        let from = move(said.from, t.lo)
+        let from = t.early(from: said.from)
         // 옮겨 간 달에 그날이 없으면 끝이 처음에 선다
-        let end = max(from, move(past, t.hi).adding(.day, -1))
+        let end = max(from, t.late(from: past).adding(.day, -1))
         // 말한 때가 센 단위보다 좁으면(하루에서 달을 셈) 구간은 센 단위를 따른다
         let next = switch t.unit {
         case .day: said.from.adding(.day, 1)
@@ -267,21 +273,30 @@ extension SpanReader {
         // 해까지 밝힌 앞일(「내년 5월에」)을 말했으면 센 날이 앞인 것이 맞다. 해를 채운 때(「12월에」)는 지난 일이면 묻는다
         let past = direction == .past && !(from.said.map { !$0.bare && $0.from > today } ?? false)
         let conflict = { (candidates: [S]) in direct ? nil : Counted.Answer.ask(.conflict, from.key, candidates.map(finish)) }
+        // 지난 일인지는 넓힌 구간이 아니라 센 날로 가린다(9월 20일의 「한 달 뒤」는 10월 1일이 아니라 10월 20일이다)
         if !from.days.isEmpty {
-            var spans: [S] = []
-            for s in from.days.map({ count(from: $0, t, phrase: phrase) }) where !spans.contains(where: { $0.from == s.from && $0.to == s.to }) {
-                spans.append(s)
+            var spans: [(s: S, day: D)] = []
+            for a in from.days {
+                let s = count(from: a, t, phrase: phrase)
+                if !spans.contains(where: { $0.s.from == s.from && $0.s.to == s.to }) { spans.append((s, t.early(from: a))) }
             }
-            let possible = past ? spans.filter { $0.from <= today } : spans
-            if spans.count > 1 { return conflict(possible) }
+            let possible = (past ? spans.filter { $0.day <= today } : spans).map(\.s)
+            if possible.count > 1 { return conflict(possible) }
             return possible.first.map { .span($0) } ?? conflict([])
         }
         if let said = from.said {
-            let s = shift(said, t, phrase: phrase)
-            return past && s.from > today ? conflict([]) : .span(s)
+            return past && t.early(from: said.from) > today ? conflict([]) : .span(shift(said, t, phrase: phrase))
         }
         if direct { return nil }
         return from.key.map { .ask(.needsAnchor, $0, []) }
+    }
+
+    /// 「A부터 B까지」의 B 가 앞 사건에서 센 때인가 — 맞으면 그 때의 날(날을 못 정하면 안쪽이 nil) · 아니면 바깥이 nil(끝 날 손이 읽는다).
+    func countedEnd(_ text: String) -> SpokenReading.Day?? {
+        guard let m = Rx.first(text, p.range), m.g[1].unicodeScalars.contains(where: SpanReader.isMark) else { return nil }
+        guard case .span(let s, _)? = countedRead(m.g[1]) else { return .some(nil) }
+        let x = finish(s)
+        return day.make(x.anchor, x.precision)
     }
 
     /// 읽는 글에 선 자리표의 답.

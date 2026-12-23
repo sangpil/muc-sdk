@@ -41,14 +41,16 @@ extension SpanReader {
             guard !hidden.isEmpty else { return nil }
             return ungap(read(SpanReader.gapped(raw, hidden), now: now, context: context, rangeStart: rangeStart), loose: loose)
         }
-        // 되풀이 문장의 제 구간(「…부터」 · 최근 · 생년으로 읽는 때)은 지금 손 그대로
-        switch readOne(raw, now: now, context: context) {
-        case .span: return nil
-        case .ask(let a) where a.reason == .conflict: return nil
+        // 되풀이 문장의 제 구간(「…부터」 · 최근 · 생년으로 읽는 때)은 지금 손 그대로 — 가린 꾸미는 마디가 있으면 가린 글의 읽음이다
+        let current = readOne(hidden.isEmpty ? raw : SpanReader.gapped(raw, hidden), now: now, context: context)
+        let kept = hidden.isEmpty ? nil : current
+        switch current {
+        case .span: return kept
+        case .ask(let a) where a.reason == .conflict: return kept
         default: break
         }
         // 되풀이 문장을 뺀 다른 문장 — 구간이 설 때만(남은 글이 없으면 묻기라 nil)
-        return ungap(read(SpanReader.gapped(raw, spoken), now: now, context: context, rangeStart: rangeStart), loose: true)   // 남은 문장의 꾸미는 마디는 다시 읽는 손이 가른다
+        return ungap(read(SpanReader.gapped(raw, spoken), now: now, context: context, rangeStart: rangeStart), loose: true) ?? kept   // 남은 문장의 꾸미는 마디는 다시 읽는 손이 가른다
     }
 
     /// 가른 글의 읽음 — 구간이 아니면 `loose` 일 때 nil(지금 손으로).
@@ -75,8 +77,7 @@ extension SpanReader {
     }
     /// 「-는」 앞 줄기가 풀이말 꼴인가 — 받침 있는 줄기(이름씨 뒤 토씨는 「은」) · 풀이말 줄기 끝 · 이름씨 + 토씨 꼴 밖.
     func verbStem(_ stem: String) -> Bool {
-        guard let last = stem.unicodeScalars.last, !Rx.has(stem, p.topicStem) else { return false }
-        let v = Int(last.value) - 0xAC00
-        return (0..<11172).contains(v) && (v % 28 != 0 || Rx.has(stem, p.verbStemEnd))
+        guard !Rx.has(stem, p.topicStem), let coda = SpanReader.coda(stem[...]) else { return false }
+        return coda != 0 || Rx.has(stem, p.verbStemEnd)
     }
 }

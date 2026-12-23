@@ -43,9 +43,9 @@ extension SpanReader {
         for r in Rx.all(s, pattern).reversed() { out.replaceSubrange(r, with: String(repeating: gap, count: s[r].count)) }
         return out
     }
-    /// 끝 네 글자에 받침 ㅆ 이 있다 — 지난 일 · 있음을 말하는 풀이말이다(이름씨에는 서지 않는다).
+    /// 끝 네 글자에 받침 ㅆ 이 있다 — 지난 일을 말하는 풀이말이다(이름씨에는 서지 않는다). 「있 · 겠」(U+C788 · U+ACA0)은 세지 않는다 — 「재미있게」는 지난 꼴이 아니다.
     static func pastPredicate(_ word: String) -> Bool {
-        word.unicodeScalars.suffix(4).contains { (0xAC00...0xD7A3).contains($0.value) && ($0.value - 0xAC00) % 28 == 20 }
+        word.unicodeScalars.suffix(4).contains { (0xAC00...0xD7A3).contains($0.value) && ($0.value - 0xAC00) % 28 == 20 && $0.value != 0xC788 && $0.value != 0xACA0 }
     }
     /// 자리 범위들을 가른 글 — 범위마다 첫 자리는 가름 글자 · 나머지는 빈칸(자리 수는 그대로).
     static func gapped(_ raw: String, _ rs: [Range<Int>]) -> String {

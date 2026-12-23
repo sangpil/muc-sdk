@@ -92,7 +92,7 @@ struct Words: Decodable, Sendable {
     func number(_ s: String) -> Int? {
         let one = { (w: String) in self.nativeCount[w] ?? self.nativeOnes[w] ?? self.sinoCount[w] }
         if let n = Int(s) ?? one(s) { return n }
-        if let (word, tens) = nativeTens.first(where: { s.hasPrefix($0.key) }) {
+        if let (word, tens) = nativeTens.filter({ s.hasPrefix($0.key) }).max(by: { $0.key.count < $1.key.count }) {
             let rest = String(s.dropFirst(word.count))
             if rest.isEmpty { return tens }
             return (nativeCount[rest] ?? nativeOnes[rest]).map { tens + $0 }

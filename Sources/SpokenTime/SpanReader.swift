@@ -57,6 +57,13 @@ struct SpanReader: Sendable {
             case .span(_, let r), .ask(_, _, _, let r): r
             }
         }
+        /// 같은 읽음을 다른 자리로.
+        func moved(to r: Range<String.Index>) -> Life {
+            switch self {
+            case .span(let s, _): .span(s, r)
+            case .ask(let why, let key, let rule, _): .ask(why, key, rule, r)
+            }
+        }
     }
 
     func d(_ date: Date) -> D { let c = day.ymd(date); return D(c.0, c.1, c.2) }
@@ -128,11 +135,14 @@ struct SpanReader: Sendable {
             }
         }
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
-        if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context),
-           case .span(let b) = (inheritEnd(m.g[1], from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(m.g[1], now: now, context: context)),
-           a.from <= b.to {
-            if rangeStart { return .span(a) }
-            return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + b.phrase + words.until)))
+        if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
+            let end = inheritEnd(m.g[1], from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(m.g[1], now: now, context: context)
+            if case .span(let b) = end, a.from <= b.to {
+                if rangeStart { return .span(a) }
+                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + b.phrase + words.until)))
+            }
+            // 끝이 앞 사건에서 센 때인데 날을 못 정한다 — 시작만으로 정하지 않고 그 물음을 낸다
+            if !rangeStart, case .ask(let x) = end, x.reason == .needsAnchor || x.reason == .conflict, m.g[1].unicodeScalars.contains(where: SpanReader.isMark) { return end }
         }
         // 달력 물결(「3월 2일~9일」) = 「A부터 B까지」
         if let x = tilde(raw, now: now, context: context) {
@@ -245,8 +255,7 @@ struct SpanReader: Sendable {
 
     /// 생년 · 기준 사건으로 읽은 토막 + 바로 뒤 「때」의 자리(원문의 글자 자리).
     func lifeReach(_ x: Life, raw: String, t: String) -> Range<Int> {
-        let r: Range<String.Index>
-        switch x { case .span(_, let x): r = x; case .ask(_, _, _, let x): r = x }
+        let r = x.range
         var e = r.upperBound
         if t[e...].hasPrefix(words.when) { e = t.index(e, offsetBy: words.when.count) }
         return SpanReader.offsets(raw, SpanReader.unstripped(raw, r.lowerBound..<e, in: t))

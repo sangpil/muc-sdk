@@ -67,6 +67,8 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
         ("캐나다로 건너가 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
         ("허락을 받아내 결혼했을 때", "2094-05-20..2094-05-20 exact lifeEvent soft"),
         ("아내는 대학 때 만났다", "2089-03-01..2096-02-29 period schoolStage soft"),
+        ("아내는 대학 때 나를 만났다", "2089-03-01..2096-02-29 period schoolStage soft"),
+        ("남편은 대학 때 저를 처음 만났다", "2089-03-01..2096-02-29 period schoolStage soft"),
         ("그 친구는 초등학교 때 만났다", "2077-03-01..2083-02-28 period schoolStage soft"),
         ("우리 아내의 출산 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
         ("우리 애 낳았을 때","2095-01-31..2095-01-31 exact lifeEvent soft"),

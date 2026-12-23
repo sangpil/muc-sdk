@@ -141,7 +141,10 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
     /// 끝자리 없는 십 단위도 수다 — 「쉰」은 해 · 년 · 살 앞에서만.
     @Test func roundTensHaveAValue() {
         for (word, n) in [("스무", 20), ("스물", 20), ("서른", 30), ("마흔", 40), ("쉰", 50), ("예순", 60), ("일흔", 70), ("여든", 80), ("아흔", 90)] {
-            for unit in ["해 전", "년 뒤"] { #expect(reading("\(word) \(unit)") == reading("\(n)\(unit)"), "\(word) \(unit)") }
+            for unit in ["해 전", "년 뒤"] {
+                #expect(!reading("\(n)\(unit)").hasPrefix("ask:"), "\(n)\(unit)")
+                #expect(reading("\(word) \(unit)") == reading("\(n)\(unit)"), "\(word) \(unit)")
+            }
         }
     }
 

@@ -52,7 +52,8 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
                 }
                 let after = span("결혼하고 \(distance) 뒤에 이사했다", now: "2096-10-10", anchor: base)
                 for way in ["후에", "만에"] {
-                    #expect(span("결혼하고 \(distance) \(way) 이사했다", now: "2096-10-10", anchor: base)?.from == after?.from, "\(distance) \(way)")
+                    let same = span("결혼하고 \(distance) \(way) 이사했다", now: "2096-10-10", anchor: base)
+                    #expect(after != nil && same?.from == after?.from && same?.to == after?.to, "\(distance) \(way)")
                 }
             }
         }
@@ -140,6 +141,7 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         #expect(reading("4년 정도 전 3월") == reading("4년쯤 전 3월"))
         #expect(reading("4년 정도 전 3월").hasSuffix("circa relative soft"))
         #expect(reading("1년 두세 달 전 3월").hasSuffix("circa relative soft"))
+        #expect(reading("우리는 30년 전에 90년대 노래를 들었다").hasSuffix("year relative none"))
         #expect(reading("우리는 서른 해 전에 90년대 노래를 들었다") == reading("우리는 30년 전에 90년대 노래를 들었다"))
         let since = { (s: String) in SpokenReading.day(s, now: day("2096-10-10"), zone: zone)?.text }
         #expect(since("우리는 30년 전부터 매년 모인다") != nil)
@@ -175,7 +177,7 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         for (short, plain) in [("석", "세"), ("넉", "네")] {
             for tail in ["뒤", "전", "전쯤", "후에", "안에"] {
                 let direction: SpokenReading.Direction = tail == "안에" ? .future : .past
-                #expect(!reading("\(plain) \(unit) \(tail)", direction: direction).hasPrefix("ask:") || tail == "안에", "\(plain) \(unit) \(tail)")
+                #expect(!reading("\(plain) \(unit) \(tail)", direction: direction).hasPrefix("ask:"), "\(plain) \(unit) \(tail)")
                 #expect(reading("\(short) \(unit) \(tail)", direction: direction) == reading("\(plain) \(unit) \(tail)", direction: direction), "\(short) \(unit) \(tail)")
             }
             let event = { (n: String) in span("결혼하고 \(n) \(unit) 뒤에 이사했다", now: "2096-10-10", anchor: "1950-06-15")?.from }
