@@ -76,7 +76,9 @@ extension Words {
     ///   「안에」는 「석 · 넉」을 읽고 어림수 하나는 읽지 않는다. 전 · 뒤 · 후는 띄어 쓴 수 · 단위(`spacedUnit`)를 붙여 맞춘다(빈칸 뺀 글의 자리는 같다).
     private func eachReach(_ raw: String, _ name: String, _ pattern: String, within: Bool, _ take: (Reach) -> Bool) {
         guard may(name, raw) else { return }
-        let text = within ? raw : Rx.replacing(raw, patterns.spacedUnit, with: "$1$2$3")
+        // 다시 읽는 글은 지운 자리가 빈칸 여럿이다 — 하나로 모은다(빈칸 뺀 글의 자리는 같다)
+        let single = Rx.oneSpace(raw)
+        let text = within ? single : Rx.replacing(single, patterns.spacedUnit, with: "$1$2$3")
         var at = text.startIndex
         var solid = 0, seen = text.startIndex   // `seen` 앞의 빈칸 아닌 글자 수
         let offset = { (i: String.Index) -> Int in
@@ -194,38 +196,30 @@ extension Words {
 
 extension DayReader {
     /// 지금에서 `n`(달 · 날)만큼 간 날 — `back` 이면 거꾸로.
-    func moved(_ n: (months: Int, days: Int), back: Bool, from now: Date) -> Date? {
-        let k = back ? -1 : 1
-        return cal.date(byAdding: .month, value: k * n.months, to: now).flatMap { cal.date(byAdding: .day, value: k * n.days, to: $0) }
+    func moved(_ n: (months: Int, days: Int), back: Bool, from now: Date) -> SpanReader.D {
+        let k = back ? -1 : 1, (y, m, d) = ymd(now)
+        return SpanReader.D(y, m, d).adding(.month, k * n.months).adding(.day, k * n.days)
     }
 
-    /// `x` 에서 센 때의 첫 날 · 정밀도 — 해를 세었으면 그 해 1월 1일 · 달이면 그 달 1일 · 그 밖은 그 날.
-    func opening(_ x: Date, _ unit: DistanceUnit) -> (Date, SpokenReading.Precision) {
-        let (y, m, d) = ymd(x)
-        switch unit {
-        case .year: return (noon(y, 1, 1), .year)
-        case .month: return (noon(y, m, 1), .month)
-        case .week, .day: return (noon(y, m, d), .exact)
+    /// 지금에서 센 날 `x` 의 때 — 첫 날 · 끝 날 · 정밀도. 해를 세었으면 그 해 · 달이면 그 달 · 날 · 주까지 세었으면 그 날.
+    func bounds(_ x: SpanReader.D, _ unit: DistanceUnit) -> (first: Date, last: Date, precision: SpokenReading.Precision) {
+        let (a, b) = SpanReader.whole(x, unit == .week ? .day : unit)
+        let precision: SpokenReading.Precision = switch unit {
+        case .year: .year
+        case .month: .month
+        case .week, .day: .exact
         }
-    }
-
-    private func closing(_ x: Date, _ unit: DistanceUnit) -> Date {
-        let (y, m, d) = ymd(x)
-        switch unit {
-        case .year: return noon(y, 12, 31)
-        case .month: return noon(y, m + 1, 0)
-        case .week, .day: return noon(y, m, d)
-        }
+        return (noon(a.y, a.m, a.d), noon(b.y, b.m, b.d), precision)
     }
 
     /// 지금에서 센 때.
     func counted(_ r: Reach, now: Date) -> Hit? {
         let back = r.way == words.before, n = r.distance
-        guard let a = moved(n.lo, back: back, from: now), let b = moved(n.hi, back: back, from: now) else { return nil }
-        let (first, precision) = opening(min(a, b), n.unit)
-        var h = Hit(day: make(first, a == b ? precision : .circa), parts: [r.spot])
+        let a = moved(n.lo, back: back, from: now), b = moved(n.hi, back: back, from: now)
+        let early = bounds(min(a, b), n.unit), late = bounds(max(a, b), n.unit)
+        var h = Hit(day: make(early.first, a == b ? early.precision : .circa), parts: [r.spot])
         h.fuzzy = r.soft
-        if a != b { h.span = (first, closing(max(a, b), n.unit)) }
+        if a != b { h.span = (early.first, late.last) }
         return h
     }
 }

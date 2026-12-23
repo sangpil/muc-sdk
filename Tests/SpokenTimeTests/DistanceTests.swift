@@ -5,14 +5,6 @@ import Testing
 // 거리(「수 + 단위」의 합) — 지금에서 센 때 · 앞 사건에서 센 때 · 해 수 뒤의 달이 같은 길이를 낸다.
 // 기준 날 2096-10-10(수) · 시간대 UTC+9 고정 오프셋 · 기대 글은 `CountedFromEventTests` 와 같은 꼴.
 
-private func reading(_ sentence: String, now: String = "2096-10-10", hour: Int = 12, direction: SpokenReading.Direction = .past, in z: TimeZone = zone) -> String {
-    switch SpokenReading.read(sentence, now: day(now, hour: hour, in: z), zone: z, context: .empty, direction: direction) {
-    case .span(let s): return "\(text(s.from, in: z))..\(text(s.to, in: z)) \(s.precision.rawValue) \(s.rule) \(s.soft ? "soft" : "none")"
-    case .ask(let a): return "ask:\(a.reason.rawValue)"
-    case .recurring: return "recurring"
-    }
-}
-
 private func span(_ sentence: String, now: String, anchor: String? = nil, direction: SpokenReading.Direction = .past) -> SpokenReading.Span? {
     let context = anchor.map { SpokenReading.Context(birth: nil, anchors: [.init(key: "wedding", start: day($0))]) } ?? .empty
     guard case .span(let s) = SpokenReading.read(sentence, now: day(now), zone: zone, context: context, direction: direction) else { return nil }
@@ -25,11 +17,11 @@ private let digits = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔"
 private func native(_ n: Int) -> String { n == 20 ? "스무" : tens[n / 10] + ones[n % 10] }
 private func sino(_ n: Int) -> String { (n >= 20 ? digits[n / 10] : "") + (n >= 10 ? "십" : "") + digits[n % 10] }
 
-/// 수를 낱말로 말하는 꼴 — 우리말에서 서지 않는 짝은 내지 않는다(「이 일」 · 「세 일」은 때가 아니고 「쉰 날 · 주 · 달」은 쉬었다는 말이다).
+/// 수를 낱말로 말하는 꼴 — 때가 아닌 짝은 내지 않는다(「이 일」 · 「세 일」 · 「쉰 날 · 주 · 달」 · 「한 날 · 열 날」).
 private func inWords(_ n: Int, _ unit: String) -> [String] {
     var out: [String] = []
     let rested = n == 50 && !["년", "해"].contains(unit)
-    if !rested, !(unit == "일" && n < 5) { out.append(native(n)) }
+    if !rested, !(unit == "일" && n < 5), !(unit == "날" && n < 11) { out.append(native(n)) }
     if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(sino(n)) }
     return out
 }
@@ -90,6 +82,8 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         ("2년 뒤 3월", "2098-03-01..2098-03-31 month relative none"),
         ("3개월 전 5월", "2096-05-01..2096-05-31 month absolute none"),
         ("반년 전 3월", "2096-03-01..2096-03-31 month absolute none"),
+        ("우리는 서른 해 전 3월에 결혼했다", "2066-03-01..2066-03-31 month relative none"),
+        ("우리는 스무 년 전 3월에 이사 왔다", "2076-03-01..2076-03-31 month relative none"),
     ])
     func monthAfterYears(_ s: String, _ expect: String) { #expect(reading(s) == expect, "\(s)") }
 
@@ -129,7 +123,15 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         #expect(reading("3일 정도 전") == "2096-10-07..2096-10-07 exact relative soft")
     }
 
-    /// 합이 아닌 말 — 횟수 · 기간 · 다른 때에 붙은 수는 뒤의 거리만 읽는다.
+    /// 해 센 거리 뒤의 달도 흐림 낱말 · 어림수를 옮긴다 · 문장 가운데의 십 단위는 숫자와 같다.
+    @Test func blurAndRoundTensInsideASentence() {
+        #expect(reading("4년 정도 전 3월") == reading("4년쯤 전 3월"))
+        #expect(reading("4년 정도 전 3월").hasSuffix("circa relative soft"))
+        #expect(reading("1년 두세 달 전 3월").hasSuffix("circa relative soft"))
+        #expect(reading("우리는 서른 해 전에 90년대 노래를 들었다") == reading("우리는 30년 전에 90년대 노래를 들었다"))
+    }
+
+    /// 합이 아닌 말 — 횟수 · 기간 · 다른 때에 붙은 수는 더하지 않는다.
     @Test(arguments: [
         ("1년에 두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
         ("작년 두 달 뒤", "2095-01-01..2095-12-31 year relative none"),
@@ -148,6 +150,7 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
     @Test(arguments: [
         "3일 2시간 뒤에", "1년에 두 달", "두 달 동안 사흘씩", "쉰 날 뒤", "쉰 주 뒤", "쉰 달 뒤", "푹 쉰 해 뒤", "모여든 해 뒤",
         "이사 날 전에", "친구 날 뒤", "이 날 뒤", "그 날 전", "3일날 전", "생일 날 전", "서너 달 뒤", "여남은 날 뒤", "3년 만에", "석 달 뒤", "넉 달 전",
+        "약속한 날 전에 갚았다", "도착한 날 뒤에 비가 왔다", "도착한 날 뒤풀이를 했다", "문 열 날 전에", "계약한 날 후회했다", "열두 날 후기를 썼다",
     ])
     func givesNoDay(_ s: String) { #expect(reading(s).hasPrefix("ask:"), "\(s) → \(reading(s))") }
 

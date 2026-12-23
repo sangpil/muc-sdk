@@ -62,6 +62,15 @@ struct SpanReader: Sendable {
     func d(_ date: Date) -> D { let c = day.ymd(date); return D(c.0, c.1, c.2) }
     func date(_ x: D) -> Date { day.noon(x.y, x.m, x.d) }
 
+    /// `x` 가 든 단위 하나의 첫 날 · 끝 날(날 · 월요일부터의 주 · 달 · 해).
+    static func whole(_ x: D, _ unit: DistanceUnit) -> (D, D) {
+        switch unit {
+        case .day: (x, x)
+        case .week: (x.weekStart, x.weekStart.adding(.day, 6))
+        case .month: month(x.y, x.m)
+        case .year: year(x.y)
+        }
+    }
     static func year(_ y: Int) -> (D, D) { (D(y, 1, 1), D(y, 12, 31)) }
     static func month(_ y: Int, _ m: Int) -> (D, D) { (D(y, m, 1), D.last(y, m)) }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
@@ -268,7 +277,7 @@ struct SpanReader: Sendable {
         if Rx.has(t, p.anyYear) || Rx.has(raw, p.twoDigitYear) { return true }
         if words.yearOffset.contains(where: { t.contains($0.word) }) || words.monthOffset.contains(where: { t.contains($0.word) }) { return true }
         if let g = Rx.groups(t, p.shiftedMonth), g.count == 3, !g[0].isEmpty { return true }
-        return Rx.has(t, p.relativeSeason) || words.reach(t, "fromNow", p.fromNow) != nil
+        return Rx.has(t, p.relativeSeason) || words.reach(raw, "fromNow", p.fromNow) != nil
     }
 
     // ── 절대 · 상대(날 하나 읽기 위에 구간)

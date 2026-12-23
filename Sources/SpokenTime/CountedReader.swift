@@ -240,17 +240,7 @@ extension SpanReader {
             return S(from: shifted(t.lo), to: to, rule: "lifeEvent", soft: true, phrase: phrase)
         }
         let early = min(shifted(t.lo), shifted(t.hi)), late = max(shifted(t.lo), shifted(t.hi))
-        return S(from: whole(early, t.unit).0, to: whole(late, t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
-    }
-
-    /// `x` 가 든 단위 하나의 첫 날 · 끝 날(날 · 월요일부터의 주 · 달 · 해).
-    private func whole(_ x: D, _ unit: DistanceUnit) -> (D, D) {
-        switch unit {
-        case .day: (x, x)
-        case .week: (x.weekStart, x.weekStart.adding(.day, 6))
-        case .month: SpanReader.month(x.y, x.m)
-        case .year: SpanReader.year(x.y)
-        }
+        return S(from: SpanReader.whole(early, t.unit).0, to: SpanReader.whole(late, t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
     }
 
     /// 말한 때의 구간을 센 거리만큼 민 것(늘 흐림).
@@ -268,7 +258,7 @@ extension SpanReader {
         case .year: said.from.adding(.year, 1)
         }
         guard !t.within, past < next else { return S(from: from, to: end, rule: "relative", soft: true, phrase: phrase) }
-        return S(from: whole(from, t.unit).0, to: whole(end, t.unit).1, rule: "relative", soft: true, phrase: phrase)
+        return S(from: SpanReader.whole(from, t.unit).0, to: SpanReader.whole(end, t.unit).1, rule: "relative", soft: true, phrase: phrase)
     }
 
     /// 토막의 답 — nil 이면 날을 내지도 묻지도 않는다(키도 말한 때도 없다). `direct` = 구간만(묻기는 nil).

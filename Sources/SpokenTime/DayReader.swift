@@ -180,11 +180,12 @@ struct DayReader: Sendable {
         //   제 해를 가진 달이 서면 해 낱말의 계절 · 이맘때 · 말보다 먼저다(좁은 것) — 해 낱말의 작은 단위에 맞닿아 그 안에 드는 달은 잇는다(「작년 여름 지난 7월」)
         var months = t, tail: String?
         if let o = words.yearOffset.first(where: { word($0.word) }) {
-            let u = Rx.strip(Rx.replacing(text, p.olInside, with: SpanReader.gap))   // 낱말 안의 「올」(「돌아올 5월」)은 수식이 아니다
+            let spaced = Rx.replacing(text, p.olInside, with: SpanReader.gap)   // 낱말 안의 「올」(「돌아올 5월」)은 수식이 아니다
+            let u = Rx.strip(spaced)
             let end = u.range(of: o.word)?.upperBound ?? u.startIndex
             let close = u.index(end, offsetBy: 12, limitedBy: u.endIndex) ?? u.endIndex   // 작은 단위는 해 낱말 바로 뒤의 짧은 글이다
             let shifted = Rx.all(u, p.ownYearMonth).filter { $0.lowerBound > end && !($0.lowerBound <= close && linked(u[end..<$0.lowerBound], u[$0], year: ny + o.value, now: (ny, nm))) }
-            let linkedMonths = words.reaches(u, "agoMonth", p.agoMonth).filter(\.distance.yearly).map { u.index(u.startIndex, offsetBy: $0.spot.lowerBound)..<u.index(u.startIndex, offsetBy: $0.spot.upperBound) }
+            let linkedMonths = words.reaches(spaced, "agoMonth", p.agoMonth).filter(\.distance.yearly).map { u.index(u.startIndex, offsetBy: $0.spot.lowerBound)..<u.index(u.startIndex, offsetBy: $0.spot.upperBound) }
             let open = DayReader.covered(u, linkedMonths + shifted)
             let opened = { (pattern: String) -> [Int]? in
                 guard let m = Rx.first(open, pattern) else { return nil }
@@ -209,11 +210,13 @@ struct DayReader: Sendable {
         if let x = Rx.first(months, p.shiftedMonth), case let g = x.g, g.count == 3, let m = Int(g[1]), (1...12).contains(m) {
             let spot = DayReader.at(x.range, in: months)
             // 바로 앞에 맞닿은 해 센 거리(「N년 전 · 뒤 · 후」 · 「1년 2개월 전」)의 달은 그 거리가 닿는 해의 달
-            if g[0].isEmpty, let a = words.reach(months, "agoMonth", p.agoMonth, where: { $0.month == spot.lowerBound && $0.distance.yearly }),
-               let y = moved(a.distance.lo, back: a.way == words.before, from: now).map({ ymd($0).0 }) {
+            if g[0].isEmpty, let a = words.reach(text, "agoMonth", p.agoMonth, where: { $0.month == spot.lowerBound && $0.distance.yearly }) {
+                let y = moved(a.distance.lo, back: a.way == words.before, from: now).y
+                let blurred = a.soft || a.distance.approximate
                 parts = [a.spot.lowerBound..<spot.upperBound]
-                var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy ? .circa : .month)
+                var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy || blurred ? .circa : .month)
                 h.ago = true
+                h.fuzzy = blurred
                 return h
             }
             parts.append(spot)
@@ -266,10 +269,9 @@ struct DayReader: Sendable {
 
     /// 「N년 안에 · 이내에」(앞일만) — 「N년 뒤」와 같은 자리 · 흐림(상한을 점으로 놓는다). 달 · 주 · 일도 같은 셈. 지난 일의 「안에」는 햇수다(때가 아니다).
     func within(_ text: String, now: Date) -> Hit? {
-        guard let r = words.reach(text, "withinNow", p.withinNow, within: true),
-              let at = moved(r.distance.hi, back: false, from: now) else { return nil }
-        let (first, precision) = opening(at, r.distance.unit)
-        return Hit(day: make(first, precision), parts: [r.spot], soft: true)
+        guard let r = words.reach(text, "withinNow", p.withinNow, within: true) else { return nil }
+        let at = bounds(moved(r.distance.hi, back: false, from: now), r.distance.unit)
+        return Hit(day: make(at.first, at.precision), parts: [r.spot], soft: true)
     }
 
     /// 날 단위 상대 표현 — 있으면 이것이 때다(같은 문장의 다른 달 표현은 대상).
