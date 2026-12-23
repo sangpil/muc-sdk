@@ -6,7 +6,11 @@ struct Amount { let value: Double?; let range: Range<Int> }
 
 /// 글에서 금액이 선 자리를 찾는 손 — 원문의 띄어쓰기를 그대로 두고 읽는다(빈칸을 지우면 앞말의 끝 글자가 수로 붙는다: 「친구 만 원」).
 struct AmountScanner {
+    /// 한글로만 말한 수에서 돈이 움직인 말까지의 글자 수(「삼만오천 정도 냈다」).
+    private static let near = 8
+
     let text: MoneyText
+    let deeds: Deeds
     private let letters = NumeralLetters.shared
     /// 금액처럼 생겼으나 돈이 아닌 자리(「만원 버스」).
     private let masked: [Range<Int>]
@@ -14,23 +18,16 @@ struct AmountScanner {
     private var words: FactWords { text.words }
     private var p: FactWords.Patterns { text.p }
 
-    /// `sentence` 는 `text` 를 이루는 그 글이다.
-    init(_ text: MoneyText, of sentence: String) {
-        self.text = text
-        // 맞은 자리를 글자의 차례로 — 앞자리에서 이어 센다(처음부터 다시 세면 긴 글에서 느려진다)
-        var at = sentence.startIndex, n = 0
-        masked = Rx.all(sentence, text.p.notMoney).map { r in
-            let from = n + sentence.distance(from: at, to: r.lowerBound)
-            (at, n) = (r.upperBound, from + sentence.distance(from: r.lowerBound, to: r.upperBound))
-            return from..<n
-        }
+    init(_ text: MoneyText, deeds: Deeds) {
+        (self.text, self.deeds) = (text, deeds)
+        masked = text.places(text.p.notMoney)
     }
 
     /// 말한 차례대로 — 「원」을 단 금액과, 「원」 없이 만 · 억으로 말한 금액(「95만」).
     /// 「원」을 단 금액이 글에 있으면 「원」 없는 수는 돈인 것이 뚜렷할 때만 금액이다(「월세 95만 냈고 …」 — 「구독자 3만 넘어서 …」는 아니다).
     func amounts() -> [Amount] {
         let won = scan(won: true), bare = scan(won: false)
-        guard !won.isEmpty else { return bare }
+        guard !won.isEmpty else { return shortened(bare) }
         var out: [Amount] = [], k = 0
         for (j, b) in bare.enumerated() {
             while k < won.count, won[k].range.upperBound <= b.range.lowerBound { out.append(won[k]); k += 1 }
@@ -38,16 +35,37 @@ struct AmountScanner {
             let next = [k < won.count ? won[k] : nil, j + 1 < bare.count ? bare[j + 1] : nil].compactMap { $0.map { text.lead($0.range.lowerBound, from: b.range.upperBound) } }.min() ?? c.count
             if isMoney(b, before: next, after: out.last) { out.append(b) }
         }
-        return out + won[k...]
+        return shortened(out + won[k...])
+    }
+
+    /// 만으로 말한 금액 뒤에 만을 빼고 말한 값까지(「45만에 올라온 거 40으로 네고해서 샀다」) — 흥정하거나 사고판 말이 바로 뒤에 서고 앞 금액과 크기가 비슷할 때만이다.
+    private func shortened(_ told: [Amount]) -> [Amount] {
+        told.enumerated().flatMap { k, a -> [Amount] in
+            let from = a.range.upperBound, end = min(k + 1 < told.count ? told[k + 1].range.lowerBound : c.count, from + MoneyText.reach)
+            guard let v = a.value, v.truncatingRemainder(dividingBy: 10_000) == 0, from < end else { return [a] }
+            let gap = text[from..<((from..<end).first { Sentence.ends(c, $0) } ?? end)]
+            guard let r = Rx.first(gap, p.short), let n = Double(r.g[0]).map({ $0 * 10_000 }), (v / 4...v * 2).contains(n) else { return [a] }
+            let at = from + gap.distance(from: gap.startIndex, to: r.range.lowerBound)
+            return [a, Amount(value: n, range: at..<at + r.g[0].count)]
+        }
     }
 
     /// 「원」 없는 수가 돈인 것이 뚜렷한가 — 앞이 돈 이름이거나(「월세 95만」) 뒤에서 돈이 움직이거나(「3만 썼다」) 값표에 치른 값이다(「3만 원짜리를 2만에」).
     private func isMoney(_ b: Amount, before next: Int, after last: Amount?) -> Bool {
         let from = b.range.lowerBound, end = b.range.upperBound
-        if Rx.has(text.before(from), p.moneyLead) { return true }
-        if let last, text.isTag(last.range.upperBound), Rx.has(text.after(end), p.paid) { return true }
-        let near = from..<min(next, end + 40)
-        return text.way(text[from..<(near.first { Sentence.ends(c, $0) } ?? near.upperBound)]) != nil
+        if [p.moneyLead, p.shareLead].contains(where: { Rx.has(text.before(from), $0) }) { return true }
+        let after = text.after(end)
+        if last != nil, Rx.has(after, p.paid) { return true }
+        if [p.tag, p.asked, p.stated, p.each].contains(where: { Rx.has(after, $0) }) || isListed(b, before: next) { return true }
+        let near = from..<min(next, end + MoneyText.reach), stop = near.first { Sentence.ends(c, $0) } ?? near.upperBound
+        return deeds.moves(in: from..<stop)
+    }
+
+    /// 다음 금액과 벌여 말한 금액인가(「3만5천, 간식 6만 원」 · 「할머니 5만 아빠 3만 원」) — 사이에 이름씨만 서고, 쉼표로 끊지 않았으면 만 아래까지 말한 수이거나 사람의 몫이다.
+    private func isListed(_ b: Amount, before next: Int) -> Bool {
+        guard next < c.count, let v = b.value else { return false }
+        let gap = text[b.range.upperBound..<next]
+        return Rx.has(gap, p.listed) && !Rx.has(gap, p.verbal) && (v.truncatingRemainder(dividingBy: 10_000) != 0 || Rx.has(gap, p.listMark) || PeopleReader(text.before(b.range.lowerBound), words: words).read().names.isEmpty == false)
     }
 
     /// 앞에서부터 — `won` 이면 「원」을 단 것, 아니면 「원」 없이 만 · 억으로 말한 아라비아 수.
@@ -77,6 +95,8 @@ struct AmountScanner {
             guard c[j] == "," || c[j] == ".", j > i, NumeralLetters.isArabic(c[j - 1]), j + 1 < c.count, NumeralLetters.isArabic(c[j + 1]) else { break }
             j += 1
         }
+        // 「15만이라더니」 — 자리 글자 뒤의 「이」는 풀이말의 첫 글자다
+        if j - i > 1, isThis(j - 1), letters.groups[c[j - 2]] != nil || letters.places[c[j - 2]] != nil, Rx.has(text.after(j - 1), p.isWord) { j -= 1 }
         return j
     }
 
@@ -184,9 +204,15 @@ struct AmountScanner {
 
     private func bareAmount(_ s: Int, _ n: (stack: NumeralStack, end: Int)) -> Amount? {
         // 「조」로 끝난 수는 돈이 아닌 것이 더 흔하다(「피자 3조각 · 2조로 나눴다」)
-        guard NumeralLetters.isArabic(c[s]), n.stack.hasGroup, n.stack.group < 1_000_000_000_000, n.stack.last?.isUnit == true || n.stack.endsInFourDigits,
+        guard NumeralLetters.isArabic(c[s]) || isSpelled(s, n.end), n.stack.hasGroup, n.stack.group < 1_000_000_000_000, n.stack.last?.isUnit == true || n.stack.endsInFourDigits,
               !Rx.has(text.after(n.end), p.otherUnit), !Rx.has(text.before(s), p.countLead) else { return nil }
         return Amount(value: isUnclear(before: s, after: n.end) ? nil : n.stack.money, range: s..<n.end)
+    }
+
+    /// 한글로만 말한 수가 돈인 것이 뚜렷한가(「저녁값 삼만오천 냄」) — 앞이 돈 이름이거나 바로 뒤에서 돈이 움직인다. 「이만 가자 · 천만 다행」은 수가 아니다.
+    private func isSpelled(_ s: Int, _ end: Int) -> Bool {
+        guard s == 0 || !c[s - 1].isLetter, letters.digits[c[s]] != nil, end - s > 2 || !isThis(s) else { return false }
+        return Rx.has(text.before(s), p.moneyLead) || deeds.moves(in: end..<min(end + Self.near, c.count))
     }
 
     private func isThis(_ s: Int) -> Bool { String(c[s]) == words.this }

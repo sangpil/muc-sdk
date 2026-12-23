@@ -12,8 +12,11 @@ struct PieceReader {
 
     let said: [String]
     let words: FactWords
+    /// 값을 매긴 단위(「한 잔에 5천 원」의 잔) — 다른 단위로 센 것(「빵 두 개」)은 그 값의 개수가 아니다.
+    var unit: String?
 
-    init(_ rest: String, words: FactWords) {
+    init(_ rest: String, words: FactWords, unit: String? = nil) {
+        self.unit = unit
         said = Array(Self.clause(Array(rest)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach + 2))
         self.words = words
     }
@@ -25,6 +28,8 @@ struct PieceReader {
     }
 
     func read() -> Pieces {
+        // 「한 봉지 9천 원 1+1」 — 덤은 값에 세지 않는다
+        if Rx.has(said.joined(separator: " "), words.patterns.bundle) { return .none }
         for (k, word) in said.enumerated() {
             if let head = pieceHead(word) {
                 let found = !head.isEmpty ? pieces(head, k) : k > 0 && !Rx.has(said[k - 1] + " " + word, words.patterns.notPiece) ? pieces(said[k - 1], k - 1) : .none
@@ -37,7 +42,7 @@ struct PieceReader {
 
     /// 낱말이 세는 단위로 끝나면 단위 앞의 글(「3장」 → 「3」 · 「개를」 → 빈 글).
     private func pieceHead(_ word: String) -> String? {
-        if Rx.has(word, words.patterns.notPiece) { return nil }
+        if Rx.has(word, words.patterns.notPiece) || unit.map({ !word.contains($0) }) ?? false { return nil }
         if Rx.has(word, words.patterns.pieceApartWord) { return "" }
         return Rx.groups(word, words.patterns.pieceWord)?.first
     }

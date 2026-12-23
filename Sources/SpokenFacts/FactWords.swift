@@ -9,16 +9,39 @@ import SpokenBase
 final class FactWords: Decodable, Sendable {
     /// 이름 붙은 꼴 — 칸 이름이 곧 JSON 의 키다(빠진 키는 읽기 실패 · 남는 키는 시험이 잡는다).
     final class Patterns: Decodable, Sendable {
-        let end, particle, unitEnd, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
-        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, countLead, costNoun, costLead, moneyLead, tagged, jointly, listed, besides: String
-        let tag, paid, settled, used, resold, adjusted, half, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, vagueCount, clauseStop: String
-        let countedEvery, each, wonAhead: String
-        let paidOut, outgoing, moneyNoun, gained, incoming, me, near, giver, giverToOther, givenBy, given, toOther, linked: String
-        let hangulName, notWord, notGiven, comeVerb, doingNext, alike, social, loneLead, kinTail, role, roleIs, titleIs, ownEvent, home: String
+        let end, particle, unitEnd, rough, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
+        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, isWord, countLead, costNoun, costLead, moneyLead, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thing: String
+        let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfPaid, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, bundle, vagueCount, clauseStop: String
+        /// 금액 뒤의 말이 이르는 뜻.
+        let asked, stated, told, heard, called, from, swapped, portion, around, ofThing, billed, among, cut, extra, landed, bound, short, doubt, leftover, balance, worth, spent, paying, balked, each: String
+        /// 금액 앞의 말이 이르는 뜻.
+        let tagLead, paidLead, toldLead, shareLead, meLead, meAlone, meAfter, burden, totalLead, budgetLead, splitLead, drawLead, placeLead, pulled, heardLead, quoteLead, quoteTail, eachLead: String
+        let attached, versus, differs, gifted, outcome, eachOnly, heads, head, struck, wondered, atLeast, countNext: String
+        /// 깎은 몫.
+        let cutLead, saleLead, dropped, withheld, waived, rebate, plea, cutNoun, cutName: String
+        /// 저마다의 값을 곱할 수 — 받은 사람 · 물건 · 번.
+        let handed, handedAfter, piecesLead, setLead, turns: String
+        let ownNoun, split, group, percent, arrow, either, corrected, unsure, forgot, neutral, because, topic: String
+        let countedEvery, times, wonAhead: String
+        /// 돈이 움직인 일의 꼴이 끼워 쓰는 토막.
+        let paidOut, gained, moneyNoun, incomeNoun, toYou, sum, sumThen, did, ahead, org, moved: String
+        /// 일을 한 사람 · 받은 사람.
+        let me, meDoer, counted, toWhom, someone, kid, payer, stranger, ofThings, intransitive, notGiver, seller, inHand, ownHand: String
+        /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
+        let asks, carries, causes, closes, keepsDoer, came, relative, states, linked: String
+        let selling, away, lentOut, arrives, honored, honoredNext, humble, onlyTook, partly, hearsay, unreal, onTheWay, andThen: String
+        let hangulName, notWord, notGiven, comeVerb, doingNext, alike, social, mingle, loneLead, kinTail, role, roleIs, titleIs, ownEvent, home, couple, shop, pays: String
     }
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
+    struct Acting: Decodable, Sendable { let act: Act; let pattern: String }
     final class People: Decodable, Sendable {
         let kin: Set<String>
+        /// 직함 — 다른 뜻도 흔해, 사람들과 벌여 말했을 때만 사람이다(「팀장 과장 대리 다 휴가」).
+        let ranks: Set<String>
+        /// 이름 뒤에서만 사람을 부르는 직함(「영숙 권사님」) — 홀로 서면 다른 뜻이 흔하다(「이사」).
+        let posts: Set<String>
+        /// 손아래 사람 낱말 — 놀러 온 이가 손아래면 용돈은 내가 준다.
+        let younger: Set<String>
         /// 사람 낱말 앞에 붙어 한 낱말이 되는 말(「큰이모 · 막내딸 · 친언니」).
         let kinHeads: [String]
         /// 풀이말의 임자로 서면 다른 뜻이 흔한 사람 낱말(「동기」) — 상대 토씨나 맨몸일 때만 사람이다.
@@ -31,7 +54,15 @@ final class FactWords: Decodable, Sendable {
         let titles: Set<String>
         /// 이름에 붙여 쓰는 호칭(「민수씨 · 수빈언니 · 지훈이형」).
         let attached: [String]
-        let honorific, mister, plural, calling, household, doing: String
+        /// 높여 부르는 말의 끝 글자(「팀장님 · 담임쌤」).
+        let honorific: String
+        /// 이름인 것이 뚜렷할 때만 떼는 호칭(「현우형」 — 「김지형」은 성과 이름이다).
+        let elder: String
+        /// 이름을 부르는 토씨 — 받침 뒤 · 받침 없는 글자 뒤.
+        let vocative: String
+        let mister, plural, calling, household, doing: String
+        /// 벌여 놓은 이름 사이에 서는 이음말(「아영 그리고 지우」).
+        let links: Set<String>
         /// 벌여 놓는 말 사이의 부호.
         let list: String
         /// 말을 감싸는 부호 — 낱말을 가르지 않는다.
@@ -40,8 +71,12 @@ final class FactWords: Decodable, Sendable {
         let joining: Set<String>
         /// 상대 토씨 — 긴 것이 먼저다.
         let with: [String]
+        /// 말에서 쓰는 상대 토씨의 끝 글자(「지훈이랑 · 세라랑」).
+        let beside: String
         /// 토씨 뒤에 덧붙는 토씨(「지훈이랑은」).
         let after: [String]
+        /// 임자 토씨 — 긴 것이 먼저다.
+        let subject: [String]
         /// 사람 낱말 뒤의 토씨(「할머니가」).
         let `case`: [String]
         /// 받침 없는 말 뒤의 토씨(「지훈이가」 — 이름의 「이」 뒤).
@@ -50,14 +85,22 @@ final class FactWords: Decodable, Sendable {
         let oneOrName: String
         let notName, notPerson, modifiers, actions: Set<String>
         /// 이름의 끝 글자로 흔한 음절.
-        let nameEnds: String
+        let nameEnds, wordEnds: String
+        /// 낱말이기도 한 이름(「지혜 · 지수」) — 뚜렷한 사람들과 벌여 말했거나 성까지 불렀을 때만 이름이다.
+        let namesToo: Set<String>
+        /// 흔한 두 글자 이름 — 첫 글자마다 뒤에 서는 글자. 낱말이나 곳 이름으로 더 흔한 것은 들지 않는다.
+        let givenNames: [String: String]
         /// 성씨 — 세 글자 이름은 한 글자 성으로, 네 글자 이름은 두 글자 성으로 연다.
         let surnames: String
         let longSurnames: Set<String>
     }
 
     let won, over, this, dayMark: String
+    /// 소리 나는 대로 적은 돈(「마넌」) — 글자 수가 같은 본말로 바꿔 읽는다.
+    let slang: [String: String]
     let patterns: Patterns
+    /// 돈이 움직인 일의 꼴 — 겹쳐 맞으면 앞선 갈래가 이긴다.
+    let acts: [Acting]
     let cadence: [Every]
     let people: People
 
@@ -76,14 +119,15 @@ final class FactWords: Decodable, Sendable {
     static func decode(_ data: Data) throws -> FactWords {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let raw = object["patterns"] as? [String: String] else { throw Failure.shape("patterns") }
-        guard let rows = object["cadence"] as? [[String: String]] else { throw Failure.shape("cadence") }
-        guard let kin = (object["people"] as? [String: Any])?["kin"] as? [String] else { throw Failure.shape("people") }
-        let given = NumberWords.shared.slots.merging(["kin": NumberWords.any(kin)]) { own, _ in own }
+        let given = NumberWords.shared.slots
         let expanded = try WordPatterns.expand(raw, with: given)
         object["patterns"] = expanded
-        object["cadence"] = try rows.map { row in
-            guard let p = row["pattern"] else { throw Failure.shape("cadence") }
-            return row.merging(["pattern": try WordPatterns.fill(p, from: given.merging(expanded) { _, own in own })]) { _, new in new }
+        for list in ["acts", "cadence"] {
+            guard let rows = object[list] as? [[String: String]] else { throw Failure.shape(list) }
+            object[list] = try rows.map { row in
+                guard let p = row["pattern"] else { throw Failure.shape(list) }
+                return row.merging(["pattern": try WordPatterns.fill(p, from: given.merging(expanded) { _, own in own })]) { _, new in new }
+            }
         }
         return try JSONDecoder().decode(FactWords.self, from: JSONSerialization.data(withJSONObject: object))
     }
