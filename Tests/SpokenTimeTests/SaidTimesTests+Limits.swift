@@ -87,13 +87,19 @@ extension SaidTimesTests {
                     for n in [8, 16, 32, 64] {
                         let body = String(repeating: unit, count: n) + "갔다"
                         let limit = max(last, floor) * 10
-                        let start = spent()
-                        var over = false
-                        rx.enumerateMatches(in: body, options: [.reportProgress], range: NSRange(body.startIndex..., in: body)) { _, _, stop in
-                            if spent() - start > limit * 4 { over = true; stop.pointee = true }
+                        // 맞추는 데 든 시간 — 문턱의 네 배를 넘으면 그 자리에서 멈춘다(끝없는 값)
+                        let run = { () -> Double in
+                            let start = spent()
+                            var over = false
+                            rx.enumerateMatches(in: body, options: [.reportProgress], range: NSRange(body.startIndex..., in: body)) { _, _, stop in
+                                if spent() - start > limit * 4 { over = true; stop.pointee = true }
+                            }
+                            return over ? .infinity : spent() - start
                         }
-                        let took = spent() - start
-                        if over || took > limit { stuck.append("\(name) · \(w) × \(n)"); break next }
+                        // 한 번 튄 값은 폭주가 아니다 — 넘은 짝만 세 번 다시 재어 가장 짧은 값으로 본다
+                        var took = run()
+                        if took > limit { took = (0..<3).map { _ in run() }.min()! }
+                        if took > limit { stuck.append("\(name) · \(w) × \(n)"); break next }
                         last = took
                     }
                 }

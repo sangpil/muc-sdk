@@ -137,8 +137,13 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
     /// 답을 내지 않는 센 토막이 되풀이돼도 읽는 시간은 글 길이의 제곱이 아니다 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배).
     @Test(.timeLimit(.minutes(1)), arguments: ["결혼했고 두 달 뒤에 이사하기로 했다 ", "씻었고 두 달 뒤에 이사했다 "])
     func longTextsAreReadInTime(_ unit: String) {
-        let took = { (n: Int) in ContinuousClock().measure { _ = told(String(repeating: unit, count: n), context: .empty) } }
-        let short = (0..<3).map { _ in took(240) }.min()!, long = took(1920)
-        #expect(long < short * 32, "240 마디 \(short) · 1920 마디 \(long)")
+        let took = { (n: Int) -> Double in
+            let start = spent()
+            _ = told(String(repeating: unit, count: n), context: .empty)
+            return spent() - start
+        }
+        let limit = (0..<3).map { _ in took(240) }.min()! * 32
+        // 한 번 튄 값은 제곱이 아니다 — 세 번 가운데 하나가 문턱 안이면 된다
+        #expect((0..<3).lazy.map { _ in took(1920) }.contains { $0 < limit }, "240 마디의 32배(\(limit)초)를 넘는다")
     }
 }
