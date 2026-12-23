@@ -354,7 +354,7 @@ extension SpanReader {
         case nil: break
         }
         if step.calendar { from = from.opened(total.unit) }
-        guard let found = answer(from, total, phrase: phrase, now: now) else { return nil }
+        guard let found = outruns(from, s[end...], now: now) ? .ask(.conflict, nil, []) : answer(from, total, phrase: phrase, now: now) else { return nil }
         if step.again, case .ask = found { return nil }
         let (answer, more) = narrowed(found, total, s[end...], now: now)
         return (answer, from, phrase + Rx.strip(String(s[end...].prefix(more))), s.index(end, offsetBy: more))

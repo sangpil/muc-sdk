@@ -200,7 +200,7 @@ extension SaidBaseTests {
         #expect(told(sentence, context: .empty) == "ask:needsBirth", "\(sentence)")
     }
 
-    /// 나이 · 학년으로 말한 때에서도 센다 — 그 때에 일어난 사건은 제 날을 몰라도 셀 자리를 바꾸지 않는다.
+    /// 나이 · 학년으로 말한 때에서도 센다 — 그 때에 일어난 사건은 제 날을 몰라도 셀 자리를 바꾸지 않는다. 지난 일인데 그 나이가 아직 앞이면 묻는다.
     @Test(arguments: [
         ("서른 살에 결혼했고 2년 뒤에 아이를 낳았다", "2081-01-01..2082-12-31 period relative soft"),
         ("서른 살에 결혼했다. 2년 뒤에 아이를 낳았다.", "2081-01-01..2082-12-31 period relative soft"),
@@ -208,6 +208,9 @@ extension SaidBaseTests {
         ("고3 때 이사했다. 이듬해에 대학에 갔다.", "2069-03-01..2070-02-28 circa relative soft"),
         ("고3 때 만난 친구와 결혼했고 2년 뒤에 아이를 낳았다", "ask:needsAnchor:wedding"),
         ("서른 살에 이사했는데 두 달 뒤에 갈 걸 그랬어", "2079-01-01..2080-12-31 period age soft"),
+        ("쉰 살에 결혼했고 2년 뒤에 아이를 낳았다", "ask:conflict:wedding"),
+        ("쉰 살에 가게를 열었다. 2년 뒤에 문을 닫았다", "ask:conflict"),
+        ("쉰 살에 가게를 열고 2년 뒤에 문을 닫을 거야", "2101-01-01..2102-12-31 period relative soft"),
     ])
     func agesAndGradesAreTimesToCountFrom(_ sentence: String, _ expect: String) {
         #expect(told(sentence, context: born) == expect, "\(sentence)")

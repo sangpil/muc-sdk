@@ -155,7 +155,7 @@ extension SpanReader {
                 continue
             }
             let (from, total, end) = carried(s, found, first, links, front, now: now, context)
-            guard let reached = answer(from, total, phrase: Rx.strip(String(s[front.start..<end])), now: now) else {
+            guard let reached = outruns(from, s[end...], now: now) ? .ask(.conflict, from.key, []) : answer(from, total, phrase: Rx.strip(String(s[front.start..<end])), now: now) else {
                 // 남의 사건 · 다시 겪은 사건에 말한 때가 없다 — 날을 내지 않는다
                 swap(front.start..<end, SpanReader.unknownMark)
                 continue

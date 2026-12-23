@@ -88,6 +88,12 @@ extension SpanReader {
         return S(from: SpanReader.whole(from, t.unit).0, to: SpanReader.whole(end, t.unit).1, rule: rule, soft: true, phrase: phrase)
     }
 
+    /// 지난 일을 생년에서 센 앞날에서 센 것인가(열여섯 살의 「마흔 살에 결혼하고 2년 뒤에 이사했다」) — 생년과 말이 어긋나므로 묻는다.
+    func outruns(_ from: Base, _ rest: Substring, now: Date) -> Bool {
+        guard direction == .past, let said = from.said, said.from > d(now) else { return false }
+        return !["absolute", "relative"].contains { said.rule.hasPrefix($0) } && saysPast(after: rest)
+    }
+
     /// 토막의 답 — nil 이면 날을 내지도 묻지도 않는다(키도 말한 때도 없다). `direct` = 구간만(묻기는 nil).
     func answer(_ from: Base, _ t: Total, phrase: String, now: Date, direct: Bool = false) -> Counted.Answer? {
         let today = d(now)
