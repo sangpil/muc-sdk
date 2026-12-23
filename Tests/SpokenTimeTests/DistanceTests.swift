@@ -3,7 +3,7 @@ import Testing
 @testable import SpokenTime
 
 // 거리(「수 + 단위」의 합) — 지금에서 센 때 · 앞 사건에서 센 때 · 해 수 뒤의 달이 같은 길이를 낸다.
-// 기준 날 2096-10-10(수) · 시간대 UTC+9 고정 오프셋 · 기대 글은 `CountedFromEventTests` 와 같은 꼴.
+// 기준 날 2096-10-10(수) · 시간대 UTC+9 고정 오프셋 · 기대 글의 꼴은 `Support.swift` 의 `answer`.
 
 private func span(_ sentence: String, now: String, anchor: String? = nil, direction: SpokenReading.Direction = .past) -> SpokenReading.Span? {
     let context = anchor.map { SpokenReading.Context(birth: nil, anchors: [.init(key: "wedding", start: day($0))]) } ?? .empty
@@ -11,18 +11,12 @@ private func span(_ sentence: String, now: String, anchor: String? = nil, direct
     return s
 }
 
-private let ones = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"]
-private let tens = ["", "열", "스물", "서른", "마흔", "쉰", "예순", "일흔", "여든", "아흔"]
-private let digits = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"]
-private func native(_ n: Int) -> String { n == 20 ? "스무" : tens[n / 10] + ones[n % 10] }
-private func sino(_ n: Int) -> String { (n >= 20 ? digits[n / 10] : "") + (n >= 10 ? "십" : "") + digits[n % 10] }
-
 /// 수를 낱말로 말하는 꼴 — 때가 아닌 짝은 내지 않는다(「이 일」 · 「세 일」 · 「쉰 날 · 주 · 달」 · 「한 날 · 열 날」).
 private func inWords(_ n: Int, _ unit: String) -> [String] {
     var out: [String] = []
     let rested = n == 50 && !["년", "해"].contains(unit)
-    if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(native(n)) }
-    if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(sino(n)) }
+    if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(NumberWords.native(n)) }
+    if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(NumberWords.sino(n)) }
     return out
 }
 

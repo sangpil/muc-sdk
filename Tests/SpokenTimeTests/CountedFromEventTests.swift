@@ -27,20 +27,6 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
     told(sentence, context: context(name), direction: direction)
 }
 
-/// 읽음 하나의 기대 글 — 앵커 · 자리표 글자도 함께 본다.
-func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenReading.Direction = .past) -> String {
-    switch SpokenReading.read(sentence, now: day("2096-10-10"), zone: zone, context: context, direction: direction) {
-    case .span(let s):
-        #expect(s.anchor == s.from, "앵커는 늘 구간 첫 날 — \(sentence)")
-        #expect(!s.phrase.unicodeScalars.contains { (0xE000...0xF8FF).contains($0.value) }, "자리표 글자가 새지 않는다 — \(sentence)")
-        return "\(text(s.from))..\(text(s.to)) \(s.precision.rawValue) \(s.rule) \(s.soft ? "soft" : "none")"
-    case .ask(let a):
-        let candidates = a.candidates.isEmpty ? "" : "{" + a.candidates.map { "\(text($0.from))..\(text($0.to))" }.joined(separator: ",") + "}"
-        return "ask:\(a.reason.rawValue)" + (a.anchorKey.map { ":" + $0 } ?? "") + candidates
-    case .recurring: return "recurring"
-    }
-}
-
 @Suite struct CountedFromEventTests {
     /// 앞 사건의 날을 안다 — 정밀도는 센 단위(사흘 = 날 · 세 주 = 그 주 · 세 달 = 그 달 · 3년 = 그 해) · 「쯤 · 두세」는 흐림 · 「전」은 거꾸로 · 「안에」는 구간.
     @Test(arguments: [
@@ -338,7 +324,7 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
         // 끝 글자가 토씨와 같아도 받침이 안 맞으면 이름씨다
         "대만 일주 후에 푹 잤다", "하와이 일주 후에 푹 잤다", "해안가 일주 후에 푹 잤다", "대전 이주 후에 취직했다", "런던 일주 후에 푹 잤다",
     ])
-    func tourAndMigrationAreNotWeeks(_ s: String) { #expect(told(s) == "ask:noExpression", "\(s)") }
+    func tourAndMigrationAreNotWeeks(_ s: String) { #expect(reading(s) == "ask:noExpression", "\(s)") }
 
     /// 그대로 때인 「일주 · 이주」.
     @Test(arguments: [
@@ -372,7 +358,7 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
         ("늦었지만 이주 전에 냈다", "2096-09-26..2096-09-26 exact relative none"),
         ("나만 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
     ])
-    func weeksStayWeeks(_ s: String, _ expect: String) { #expect(told(s) == expect, "\(s)") }
+    func weeksStayWeeks(_ s: String, _ expect: String) { #expect(reading(s) == expect, "\(s)") }
 
     /// 읽음이 없는 「앞으로 이주 안에」도 여행 · 이사로 가르지 않는다.
     @Test(arguments: ["앞으로 이주 안에 끝낸다", "지난 일주 전에 갔다", "딱 일주 뒤에 만나자", "시험 일주 전에 아팠다"])
