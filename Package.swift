@@ -20,6 +20,7 @@ import PackageDescription
 //                     `hello` 에 실리고 엔진이 안 파일을 재는 잣대). Foundation · SDK `ProjectFormat`(JSON 값) · `DesignTokens`(스케일 종류).
 //   SpokenTime      : 말한 때 읽기(`SpokenReading.read` — 문장 + 기준 시각 + 시간대(+ 생년 · 기준 사건) → 구간 · 앵커 날 · 정밀도 ⟂ 묻기 ⟂ 되풀이). Foundation 만.
 //                     낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(이 패키지의 첫 자원 번들 — 무는 쪽은 번들을 함께 싣는다).
+//   SpokenBase      : 말을 읽는 모듈들이 함께 쓰는 밑(제품 아님 · 공개 이름 0) — 수 낱말 표(자원 `Resources/numbers.json`) · 꼴의 끼움 · 정규식 손. Foundation 만.
 //   SDKPrivacyManifest : 이 SDK 가 쓰는 Apple 필수 사유 API 의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`) 한 장을 싣는 자원 모듈 — 코드는 번들 접근자 한 줄뿐이다.
 //                     필수 사유 API 를 쓰는 모듈(`DesignTokens` · `PreviewProtocol`)이 iOS · tvOS 일 때만 문다 — 그 모듈을 문 앱이 사유를 따로 적지 않아도 자원 번들이 앱에 실린다(macOS 는 싣지 않는다).
 //
@@ -75,6 +76,8 @@ let package = Package(
         .target(name: "PreviewProtocol", dependencies: ["ProjectFormat", "DesignTokens", privacyManifest]),
         // 낱말 · 꼴의 정본 `Resources/words.json` 은 자원으로 싣는다(번들 `muc-sdk_SpokenTime` — 소스의 글자 리터럴에는 낱말이 없다)
         .target(name: "SpokenTime", resources: [.process("Resources")]),
+        // 수 낱말 표 `Resources/numbers.json` 은 자원으로 싣는다(번들 `muc-sdk_SpokenBase`) — 이 모듈을 문 제품에 함께 실린다
+        .target(name: "SpokenBase", resources: [.process("Resources")]),
         // 개인정보 매니페스트 한 장(`PrivacyInfo.xcprivacy`)을 자원 번들(`muc-sdk_SDKPrivacyManifest`)로 싣는다 — 복사 그대로(`.copy`)라 번들의 바이트가 소스의 것이다
         .target(name: "SDKPrivacyManifest", resources: [.copy("PrivacyInfo.xcprivacy")]),
         .target(name: "CShm"),

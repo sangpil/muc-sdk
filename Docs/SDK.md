@@ -18,7 +18,7 @@
 
   | 갈래 | 모듈 | 무엇을 무나 | 누가 무나 |
   |---|---|---|---|
-  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
+  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenBase`(제품 아님) · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
   | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · Observation · ImageIO · UniformTypeIdentifiers · PDFKit) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
   | **시험** — 시험 타깃만 | `TestScratch` | Foundation | 엔진 · 프로젝트의 **시험 타깃** — 제품 타깃(앱 제품 · 실행물 · 도구 라이브러리)이 물면 무는 쪽의 경계 게이트가 빨강 |
 
@@ -56,6 +56,7 @@
 | **LaunchTrace** | 계약 | 프로젝트의 화면 코드 · 엔진의 도구 · `PreviewHostKit` | `OpenTrace` | `MUC_OPEN_TRACE=1` ∧ DEBUG 일 때만 잰다 — 그 밖엔 몸이 빈 함수 | [OpenTrace.swift](../Sources/LaunchTrace/OpenTrace.swift) | [LaunchTraceTests](../Tests/LaunchTraceTests) |
 | **PreviewProtocol** | 계약 | 엔진의 미리보기 클라이언트 · 미리보기 호스트 · `PreviewWire` · `PreviewHostKit` | `Message` · `Hello` · `ProtocolJudge` · `Framing` · `StyleSchema` | 메시지 꼴이 바뀌면 프로토콜 판을 올린다 · 엔진이 판정자 | [Messages.swift](../Sources/PreviewProtocol/Messages.swift) | [PreviewProtocolTests](../Tests/PreviewProtocolTests) |
 | **SpokenTime** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 때 칸) | `SpokenReading` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 앵커는 구간 첫 날 · 못 읽으면 지어내지 않고 묻는다 | [SpokenReading.swift](../Sources/SpokenTime/SpokenReading.swift) | [SpokenTimeTests](../Tests/SpokenTimeTests) |
+| **SpokenBase** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | 말을 읽는 모듈(앱이 따로 무는 제품이 아니다) | — | 수 낱말은 자원 `numbers.json` 한 표에만 산다 | [NumberWords.swift](../Sources/SpokenBase/NumberWords.swift) | — (말을 읽는 모듈의 시험이 잰다) |
 | **SDKPrivacyManifest** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | `DesignTokens` · `PreviewProtocol` 이 iOS · tvOS 일 때만 문다(앱이 따로 무는 제품이 아니다) | — | 이 SDK 가 쓰는 필수 사유 API 의 범주 = 매니페스트가 적은 범주(양쪽) · 추적 0 · 수집 0 | [SDKPrivacyManifest.swift](../Sources/SDKPrivacyManifest/SDKPrivacyManifest.swift) | [SDKPrivacyManifestTests](../Tests/SDKPrivacyManifestTests) |
 | **CShm** | 런타임 · 제품 아님(C 심) | `PreviewWire` 만 | `cshm_open` | 고정 인자로 감싼 한 줄 밖의 일을 하지 않는다 | [CShm.h](../Sources/CShm/include/CShm.h) | — (`PreviewWireTests` 가 공유 메모리로 잰다) |
 | **PreviewWire** | 런타임 | 엔진(미리보기 클라이언트 · 원격 화면 창) · `PreviewHostKit` — 앱은 물지 않는다 | `Connection` · `UnixSocket` · `SharedRegion` | 쓰기는 락 하나로 줄 세운다 · 상대가 죽으면 `onClose` 한 번 | [Connection.swift](../Sources/PreviewWire/Connection.swift) | [PreviewWireTests](../Tests/PreviewWireTests) |
