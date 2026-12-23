@@ -7,6 +7,8 @@ struct PeopleReader {
     private static let chain = 12
     /// 쉼표로 벌인 이름을 거슬러 보는 걸음.
     private static let list = 100
+    /// 받침 ㄴ 의 차례.
+    private static let nieun = 4
 
     struct Word {
         let text: String
@@ -61,12 +63,15 @@ struct PeopleReader {
         return Self.person(String(said[i - 1].text.dropLast()), w) != nil
     }
 
+    /// 뒤의 사람을 꾸미는 말인가(「막내 이모랑」).
+    private func isYoungest(_ i: Int) -> Bool { Rx.has(said[i].text, p.youngest) && goesOn(i) && kin(at: i + 1) != nil }
+
     /// 사람이 선 낱말의 자리마다 그 이름.
     func people() -> [Int: String] { places().found }
 
     private func places() -> (found: [Int: String], passed: Set<String>) {
         var found: [Int: String] = [:], passed: Set<String> = []
-        for i in said.indices where !Rx.has(said[i].text, p.notWord) && !isWon(i) && !isHome(i) {
+        for i in said.indices where !Rx.has(said[i].text, p.notWord) && !isWon(i) && !isHome(i) && !isYoungest(i) {
             let kin = kin(at: i)
             if let n = named(by: i) {
                 found[i - 1] = n
@@ -80,6 +85,8 @@ struct PeopleReader {
         }
         found.merge(rows(found)) { own, _ in own }
         found.merge(counted()) { own, _ in own }
+        // 「준호, 준영 형제랑」 — 앞에서 부른 사람들을 아울러 이르는 말이다
+        for i in found.keys where i > 0 && found[i - 1] != nil && goesOn(i - 1) && Rx.has(said[i].text, p.siblings) { found[i] = nil }
         return (found, passed)
     }
 
@@ -141,7 +148,14 @@ struct PeopleReader {
     private func isFullName(_ x: String) -> Bool { isName(x) && x.count == 3 && x.first.map(w.surnames.contains) ?? false }
 
     /// 성씨 · 끝 글자까지 이름다운 것 — 토씨가 사람을 가리키지 않는 자리에서만 본다.
-    func isLikelyName(_ x: String) -> Bool { !w.actions.contains(x) && looksLikeName(x) }
+    func isLikelyName(_ x: String) -> Bool { !w.actions.contains(x) && looksLikeName(x) && !isTopic(x) }
+
+    /// 토씨 「은」을 붙이거나(「반은 형이 냈다」) 「는」을 줄여 붙인(「나머진 · 커핀」) 낱말인가 — 줄인 말은 벗긴 것이 이름이 아닌 낱말일 때만이다. 흔한 이름(「정은 · 영환」)은 아니다.
+    private func isTopic(_ x: String) -> Bool {
+        guard let last = x.unicodeScalars.last, Hangul.final(Character(last)) == Self.nieun, !Self.isGivenName(x, w) else { return false }
+        if x.count == 2, let topic = w.after.first, x.hasSuffix(topic), x.first.map(Hangul.hasFinal) ?? false { return true }
+        return Unicode.Scalar(last.value - UInt32(Self.nieun)).map { w.notName.contains(x.dropLast() + String($0)) } ?? false
+    }
 
     /// 호칭이 붙었으면 이름인 것 — 낱말이기도 한 이름(「철수 오빠 · 지원 언니」)까지 든다.
     func isTitledName(_ x: String) -> Bool { isLikelyName(x) || w.namesToo.contains(x) }

@@ -15,28 +15,29 @@ final class FactWords: Decodable, Sendable {
         let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfPaid, piece: String
         let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, vagueCount, clauseStop: String
         /// 금액 뒤의 말이 이르는 뜻.
-        let asked, stated, told, heard, called, from, swapped, portion, around, spanned, ofThing, talked, billed, among, cut: String
+        let asked, stated, costIs, yet, chippedIn, told, heard, called, from, swapped, portion, around, spanned, ofThing, talked, billed, among, cut: String
         let extra, landed, bound, short, shortUnsure, sized, doubt, leftover, balance, freed, remains, worth, spent, paying, balked, each: String
         /// 금액 앞의 말이 이르는 뜻.
-        let tagLead, paidLead, toldLead, cameBack, shareLead, ownShare, meLead, meAlone, meAfter, burden, totalLead, budgetLead, splitLead: String
-        let drawLead, placeLead, pulled, heardLead, priceLead, priceIs, accepted, remainder, quoteLead, onSale, quoteTail, eachLead: String
-        let attached, versus, differs, shifted, gifted, outcome, eachOnly, heads, head, struck, wondered, atLeast, countNext: String
+        let tagLead, paidLead, toldLead, cameBack, shareLead, ownShare, meLead, meAlone, meAfter, burden, totalLead, budgetLead, debtLead, paidOff, splitLead: String
+        let drawLead, placeLead, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead: String
+        let attached, versus, differs, shifted, gifted, outcome, onlyPaid, eachOnly, eachTimes, heads, head, struck, wondered, atLeast, countNext: String
         /// 깎은 몫.
         let change, changeLead, owed, unused, more, couponTail, cutLead, redeemed, saleLead, dropped, withheld, waived, uncut, missed, granted: String
-        let percentRange, elsewhere, rebate, plea, cutNoun, cutBy, cutName: String
+        let percentRange, elsewhere, rebate, plea, cutNoun, cutBy, cutThenPaid, cutName: String
         /// 저마다의 값을 곱할 수 — 받은 사람 · 물건 · 번.
-        let handed, handedAfter, headsAfter, piecesLead, setLead, turns, bothHomes, giftNoun, onceLead, rounds, bareCount, perHead, headCount, andMore, countedLead, roundsLead: String
-        let ownNoun, split, group, percent, arrow, either, corrected, unsure, forgot, neutral, because, endsInGo, topic: String
+        let handed, handedAfter, headsAfter, piecesLead, piecesThenOne, bothWays, setLead, turns, bothHomes, giftNoun, onceLead, rounds, roundsNext, bareCount, perHead, headCount, andMore, countedLead, roundsLead: String
+        let dayRate, dayCount, monthRate, monthCount, periodUnit, periodCount: String
+        let ownNoun, split, group, percent, arrow, either, maybe, corrected, unsure, countUnsure, forgot, neutral, because, endsInGo, topic: String
         let countedEvery, times, wonAhead: String
         /// 돈이 움직인 일의 꼴이 끼워 쓰는 토막.
         let paidOut, gained, moneyNoun, incomeNoun, toYou, sum, sumThen, did, ahead, org, moved: String
         /// 일을 한 사람 · 받은 사람.
-        let me, meDoer, us, usDoer, usAs, counted, toWhom, fromWhom, someone, kid, payer, funder, place, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
+        let me, meDoer, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, place, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
-        let asks, carries, causes, linking, linkingEnd, notLinking, closes, keepsDoer, came, relative, states, occasion, earned, linked: String
-        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, honoredNext, humble, refunds, onlyTook, partly, hearsay, unreal, onTheWay, undone, ownObject, andThen: String
+        let asks, carries, causes, linking, linkingEnd, notLinking, closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
+        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, refunds, onlyTook, partly, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, myMoney, andThen: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, loneLead, kinTail, role: String
-        let roleIs, titleIs, ownEvent, home, couple, shop, shopKind, pays, adorns, together, numberLast, objectTail: String
+        let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, adorns, together, numberLast, objectTail: String
     }
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct Acting: Decodable, Sendable { let act: Act; let pattern: String }
@@ -112,6 +113,8 @@ final class FactWords: Decodable, Sendable {
     let won, over, this, dayMark: String
     /// 소리 나는 대로 적은 돈(「마넌」) — 글자 수가 같은 본말로 바꿔 읽는다.
     let slang: [String: String]
+    /// 날을 세는 말의 수(「이틀」 = 2).
+    let days: [String: Int]
     let patterns: Patterns
     /// 돈이 움직인 일의 꼴 — 겹쳐 맞으면 앞선 갈래가 이긴다.
     let acts: [Acting]

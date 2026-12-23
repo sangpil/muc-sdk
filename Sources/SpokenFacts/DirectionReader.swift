@@ -74,7 +74,10 @@ struct DirectionReader {
     /// 그 금액을 말하는 자리의 말이 먼저이고, 없으면 같은 거래의 다른 금액 → 그 문장의 나머지 → 벌여 말한 다음 금액의 풀이말 → 다음 문장 → 앞 문장이다.
     private func verdict(_ k: Int, _ deal: Deal) -> Verdict? {
         if deal.isRemainder { return .mine(.outgoing) }
+        // 「내가 2만 원 보태고 나머지는 형이 냈다」
+        if deal.isShare, roles.isMe(k), roles.isRestOthers(k) { return .mine(.outgoing) }
         if let v = introduced(k) { return v }
+        if let way = roles.paidOff(k) { return .mine(way) }
         // 「통장에 5만 원 있어서 치킨 시켰다」 — 남은 돈은 움직인 돈이 아니다
         if roles.isBalance(k) { return .notMine }
         // 「형이 2만 원 내고 동생이 3만 원 내서 합계 5만 원」 — 남의 돈만 더했다

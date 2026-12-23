@@ -8,6 +8,8 @@ extension RoleReader {
         let gap = between(k)
         if Rx.has(gap, p.either) { return true }
         if gap.allSatisfy(\.isWhitespace), Rx.has(after(k), p.around) { return true }
+        // 「3만 원 쓴 것 같은데 5만 원일 수도」
+        if Rx.has(after(k), p.maybe) { return true }
         // 「5만 원에서 7만 원 예상된다」
         if isFrom(k - 1), Rx.has(after(k), p.spanned) { return true }
         return Rx.has(after(k - 1), p.doubt) && Rx.has(after(k), p.doubt)
@@ -28,6 +30,12 @@ extension RoleReader {
         return role(k - 1) == .extra ? now > before : now < before
     }
 
+    /// 밀린 돈을 마저 주고받았으면 그 쪽(「받을 돈 7만 원 있었는데 오늘 받았다 · 외상값 3만 원 있었는데 갚았다」) — 남은 돈이 아니라 움직인 돈이다.
+    func paidOff(_ k: Int) -> SpokenMoney.Direction? {
+        guard Rx.has(lead(k), p.debtLead), let got = Rx.groups(after(k), p.paidOff)?.first else { return nil }
+        return got.isEmpty ? .outgoing : .incoming
+    }
+
     /// 앞 금액을 줄인 값인가 — 빼거나 깎았다고 말했거나(「보조금 빼고 71만 원」) 더 적은 값이다(「2만 8천 원 떨이라고 2만 원에」).
     func isReduced(_ k: Int) -> Bool {
         if Rx.has(lead(k), p.paidLead) { return true }
@@ -37,9 +45,9 @@ extension RoleReader {
 
     /// 끝을 알 수 없는 금액인가(「10만 원 넘게」 · 「3만 원 안 되게」 · 「얼만지 모르겠다」).
     func isLoose(_ k: Int) -> Bool {
-        if Rx.has(after(k), p.bound) || Rx.has(tail(k), p.unsure) || Rx.has(lead(k), p.atLeast) { return true }
+        if Rx.has(after(k), p.bound) || Rx.has(tail(k), p.unsure) || Rx.has(lead(k), p.unsure) || Rx.has(lead(k), p.atLeast) { return true }
         // 「얼마 받았더라 5만 원인가 · 3만 원이었나 기억이 안 난다」
-        return Rx.has(after(k), p.doubt) && (Rx.has(lead(k), p.wondered) || Rx.has(after(k), p.forgot))
+        return Rx.has(after(k), p.doubt) && (Rx.has(lead(k), p.wondered) || Rx.has(lead(k), p.forgot) || Rx.has(after(k), p.forgot))
     }
 
     /// 함께 치를 다른 물건의 값표인가(「3만 원짜리 책과 5만 원짜리 가방을」).

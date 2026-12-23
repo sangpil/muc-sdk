@@ -102,7 +102,9 @@ struct RoleReader {
     private func isDrawn(_ k: Int, _ after: String, _ lead: String) -> Bool { Rx.has(lead, p.drawLead) || Rx.has(lead, p.placeLead) && Rx.has(after, p.pulled) && !(k > 0 && isPriced(k - 1)) }
 
     /// 치르고 거슬러 받은 돈인가(「5만 원 내고 만 원 거슬러 받았다 · 거스름돈 2만 원」) — 치른 값에서 빠진다.
-    func isChange(_ k: Int) -> Bool { k > 0 && (Rx.has(after(k), p.change) || Rx.has(lead(k), p.changeLead)) }
+    func isChange(_ k: Int) -> Bool { k > 0 && saysChange(k) }
+
+    func saysChange(_ k: Int) -> Bool { Rx.has(after(k), p.change) || Rx.has(lead(k), p.changeLead) }
 
     /// 앞 금액의 몫을 비율로 다시 말했나(「3만 원인데 3천 원, 10% 할인」).
     private func isRestated(_ k: Int) -> Bool {
@@ -189,8 +191,7 @@ struct RoleReader {
     func isSum(_ k: Int) -> Bool {
         guard k > 0, let all = said[k].amount.value, let one = said[k - 1].amount.value, one > 0 else { return false }
         if said[k - 1].goesOn, Rx.has(text[said[k - 1].rest], p.eachOnly) { return all > one && (all / one).rounded() * one == all }
-        // 「아메리카노 4500원 두 잔 9천 원 냈다」
-        if said[k - 1].goesOn, let n = bareCount(k - 1), one * Double(n) == all { return true }
+        if isMultiplied(k) { return true }
         // 「빵 2천 원 샌드위치 5천 원」 — 제 물건을 말한 금액은 합한 값이 아니다
         let isTold = Rx.has(lead(k), p.totalLead)
         guard isTold || words(text[said[k - 1].rest.lowerBound..<said[k].amount.range.lowerBound]).allSatisfy(isNeutral) else { return false }
@@ -202,6 +203,13 @@ struct RoleReader {
             if sum >= all { return sum == all }
         }
         return false
+    }
+
+    /// 바로 앞의 값에 수를 곱해 다시 말한 금액인가(「아메리카노 4500원 두 잔 9천 원 · 25만 원씩 두 과목이라 50만 원」).
+    func isMultiplied(_ k: Int) -> Bool {
+        guard k > 0, said[k - 1].goesOn, let all = said[k].amount.value, let one = said[k - 1].amount.value else { return false }
+        let n = bareCount(k - 1) ?? days(k - 1) ?? Rx.groups(text[said[k - 1].rest], p.eachTimes)?.first.flatMap { NumberWords.shared.native(Rx.strip($0)) ?? Int($0) }
+        return n.map { $0 > 1 && one * Double($0) == all } ?? false
     }
 
     /// 앞의 금액들과 다른 일을 새로 꺼낸 합인가(「점심 8천 원 냈다. 이번 달 식비 총 30만 원이다」) — 「오늘은 총 5만 원」은 앞의 것까지 더한 말이다.
@@ -218,6 +226,15 @@ struct RoleReader {
 
     /// 남이 낸 몫 뒤에 나머지를 내가 냈다고 말했나(「친구가 2만 원 내고 나머지는 내가 냈다」).
     func isRemainder(_ k: Int) -> Bool { Rx.has(tail(k), p.remainder) }
+
+    /// 그것만 치렀다고 말했나(「2만 원만 받으셨다」).
+    func isOnlyPaid(_ k: Int) -> Bool { Rx.has(after(k), p.onlyPaid) }
+
+    /// 깎은 뒤에 치렀다고 말했나(「6만 원 넣고 5천 원 깎아서 결제했다」) — 앞의 값은 치른 값이 아니다(「6만 원에 샀다」는 치른 값이다).
+    func isCutThenPaid(_ k: Int) -> Bool { k > 0 && said[k - 1].goesOn && Rx.has(after(k), p.cutThenPaid) && !Rx.has(after(k - 1), p.paid) && !isBlurred(k) }
+
+    /// 나머지를 남이 냈나(「내가 5만 원 보태고 나머지는 선배가」).
+    func isRestOthers(_ k: Int) -> Bool { Rx.has(tail(k), p.othersRest) }
 
     /// 여럿을 묶은 값인가(「한 장 만 원 세 장 2만 5천 원 · 1박 8만 원 2박 15만 원」) — 하나의 값을 앞에서 말했다.
     private func isSetPrice(_ k: Int) -> Bool {
@@ -294,62 +311,6 @@ struct RoleReader {
 
     /// 받아 본 견적인가(「견적 40만 원 받았는데」) — 돈을 받은 것이 아니다.
     func isQuote(_ k: Int) -> Bool { Rx.has(lead(k), p.quoteLead) || Rx.has(after(k), p.quoteTail) }
-
-    /// 값을 매긴 단위(「한 잔에 5천 원 · 권당 만 원」) — 말하지 않았으면 nil.
-    func unit(_ k: Int) -> String? { Rx.groups(lead(k), p.eachLead)?.first { !$0.isEmpty } }
-
-    /// 단위로 센 물건의 이름(「커피 한 잔에 5천 원」의 커피) — 말하지 않았으면 nil.
-    func thing(_ k: Int) -> String? { Rx.first(lead(k), p.eachLead).flatMap { words(String(lead(k)[..<$0.range.lowerBound])).last } }
-
-    /// 값을 말한 뒤에 더 산 것이 있나(「세 망 만 원 두 망 더 샀다」).
-    func isAddedTo(_ k: Int) -> Bool { Rx.has(lead(k), p.countedLead) && Rx.has(after(k), p.andMore) }
-
-    /// 물건 하나의 값인가(「…짜리 · 3천 원씩 · 개당 만 원」).
-    func isEach(_ k: Int) -> Bool { Rx.has(after(k), p.tag) || Rx.has(after(k), p.each) || Rx.has(lead(k), p.eachLead) }
-
-    /// 샀다고 말했어도 깎을 수 있는 값인가 — 물건의 값이다(「3만 원짜리 · 5만 원어치 샀는데 3천 원 깎아 줬다」).
-    func isGoods(_ k: Int) -> Bool { isEach(k) || Rx.has(after(k), p.worth) }
-
-    /// 저마다의 값을 곱할 수 — 받은 사람(「셋한테 만 원씩」 · 「민수랑 지현이한테 만 원씩」) · 물건(「세 장 만 원씩」) · 번(「만 원씩 두 번」).
-    func times(_ k: Int) -> Int? {
-        let after = after(k), lead = lead(k)
-        guard Rx.has(after, p.each) || Rx.has(lead, p.eachLead) else { return nil }
-        // 「양가 부모님께 30만 원씩」 — 두 집이다
-        if Rx.has(lead, p.bothHomes) { return 2 }
-        let said = Rx.groups(after, p.handedAfter) ?? Rx.groups(after, p.turns) ?? Rx.groups(lead, p.handed) ?? Rx.groups(lead, p.piecesLead)
-        // 「조카들 세뱃돈 2만 원씩 세 명」 — 받은 사람의 수다(「만 원씩 세 명이 냈다」는 낸 사람이다)
-        let heads = words(lead).last.map { Rx.has($0, p.giftNoun) } ?? false ? Rx.groups(after, p.headsAfter) : nil
-        guard let n = (said ?? heads)?.first(where: { !$0.isEmpty }).flatMap({ NumberWords.shared.native(Rx.strip($0)) ?? Int($0) }) else {
-            let row = PeopleReader(lead, words: text.words)
-            return row.handed() ?? row.owners().flatMap { $0.isJoined ? nil : $0.n }
-        }
-        // 「친구 3명에게 만 원씩 세 번 보냈다」 — 사람의 수에 번을 거듭한다
-        guard let heads = Rx.groups(lead, p.handed)?.first(where: { !$0.isEmpty }), let turns = Rx.groups(after, p.turns)?.first else { return n }
-        return (NumberWords.shared.native(Rx.strip(heads)) ?? Int(heads) ?? 1) * (NumberWords.shared.native(Rx.strip(turns)) ?? Int(turns) ?? 1)
-    }
-
-    /// 저마다의 값을 받는 이들인지 함께 준 이가 낀 것인지 갈리나(「엄마랑 아빠 용돈 10만 원씩 드렸다 · 언니랑 엄마 용돈 10만 원씩 드렸다」).
-    func isEitherWay(_ k: Int) -> Bool { Rx.has(after(k), p.each) && PeopleReader(lead(k), words: text.words).owners()?.isJoined ?? false }
-
-    /// 저마다의 값을 준 사람의 수(「할머니 할아버지가 5만 원씩 줬다」) — 혼자 줬으면 nil.
-    func givers(_ k: Int) -> Int? { Rx.has(after(k), p.each) ? PeopleReader(lead(k), words: text.words).givers() : nil }
-
-    /// 하나의 값을 말하고 바로 뒤에서 같은 단위로 센 수(「양파 한 망 5천 원 두 망 · 1인분 4천 원 3인분 · 1회 만 5천 원 여덟 번」).
-    func rounds(_ k: Int) -> Int? { again(k, after(k), p.rounds) }
-
-    /// 값 바로 뒤에 맨몸으로 센 수(「아메리카노 4500원 두 잔 · 1인 만 2천 원 4명」) — 하나의 값인지 모두의 값인지 말하지 않았다. 하나이거나 세지 않았으면 nil.
-    func bareCount(_ k: Int) -> Int? {
-        guard !isEach(k), text[said[k].amount.range].hasSuffix(text.words.won) else { return nil }
-        let heads = Rx.has(lead(k), p.perHead) ? Rx.groups(after(k), p.headCount) : nil
-        guard let n = (heads ?? (rounds(k) == nil ? Rx.groups(after(k), p.bareCount) : nil))?.first else { return nil }
-        return (NumberWords.shared.native(Rx.strip(n)) ?? Int(n)).flatMap { $0 > 1 ? $0 : nil }
-    }
-
-    /// `rest` 가 `k` 번째 금액의 단위를 다시 센 수 — 다른 단위이면 nil.
-    private func again(_ k: Int, _ rest: String, _ pattern: String) -> Int? {
-        guard let one = Rx.groups(lead(k), p.onceLead)?.first, let g = Rx.groups(rest, pattern), g.count > 1, g[1] == one || Rx.has(one + " " + g[1], p.sameUnit) else { return nil }
-        return NumberWords.shared.native(Rx.strip(g[0])) ?? Int(g[0])
-    }
 
     /// 내가 임자인 금액인가(「나는 5만 원 · 택시비 만 원은 내가」).
     func isMe(_ k: Int) -> Bool { Rx.has(lead(k), p.meLead) || Rx.has(after(k), p.meAfter) }
