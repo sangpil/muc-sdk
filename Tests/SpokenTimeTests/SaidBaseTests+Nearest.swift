@@ -108,8 +108,34 @@ extension SaidBaseTests {
         ("2085년 3월에 이사했고 두 달 뒤에 취직했어. 아니, 석 달 뒤에 취직했어", "2085-06-01..2085-06-30 circa relative soft"),
         ("작년 3월에 결혼하고 두 달 뒤가 아니라 석 달 뒤에 이사했다", "2095-06-01..2095-06-30 circa relative soft"),
         ("2085년 3월에 이사했고 두 달 뒤, 아니 석 달 뒤에 취직하고 1년 뒤에 그만뒀다", "2086-01-01..2086-12-31 circa relative soft"),
+        ("2085년 3월 5일에 이사했다. 사흘 뒤가 아니라 한 열흘 뒤에 만났다", "2085-03-15..2085-03-15 exact relative soft"),
+        ("2085년 3월에 이사했고 두 달 뒤에 취직했어. 아니 한 석 달 뒤에 했어", "2085-06-01..2085-06-30 circa relative soft"),
     ])
     func aCorrectedDistanceStartsWhereTheFirstDid(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
+    /// 아니라고 한 거리는 이 글의 때가 아니다.
+    @Test(arguments: [
+        ("작년 3월에 이사했다. 두 달 뒤가 아니었다", "2095-03-01..2095-03-31 month relative none"),
+        ("2085년 3월 5일에 이사했다. 사흘 뒤가 아니라 그날 만났다", "2085-03-05..2085-03-05 exact absolute none"),
+        ("2085년 3월 5일에 이사했다. 사흘 뒤가 아니라 한참 뒤에 만났다", "2085-03-05..2085-03-05 exact absolute none"),
+    ])
+    func aDeniedDistanceIsNoTime(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
+    /// 맞세운 때(「3월이 아니라 · 3월 말고」) 뒤의 지난 일은 그 때에서 센다 — 앞일은 아니다.
+    @Test(arguments: [
+        ("작년 3월이 아니라 두 달 뒤에 이사했다", "2095-05-01..2095-05-31 circa relative soft"),
+        ("작년 3월 말고 두 달 뒤 출국", "2095-05-01..2095-05-31 circa relative soft"),
+        ("2085년 3월 5일 말고 그 전날 만났다", "2085-03-04..2085-03-04 exact relative soft"),
+        ("2085년 3월이 아니라 다음 달에 이사했다", "2085-04-01..2085-04-30 circa relative soft"),
+        ("작년 3월에 이사한 게 아니라 다음 달에 결혼했다", "2095-04-01..2095-04-30 circa relative soft"),
+        ("2085년 3월 말고 두 달 뒤에 갈래", "2085-03-01..2085-03-31 month absolute none"),
+        ("내일 말고 사흘 뒤에 만난다", "2096-10-13..2096-10-13 exact relative none"),
+    ])
+    func aContrastedTimeIsStillTheBase(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
@@ -134,6 +160,7 @@ extension SaidBaseTests {
         }
         #expect(told("2085년 3월에 이사했고 이듬해에 결혼했다. 두 달 뒤에 여행을 갔다", context: wed) == "2086-03-01..2087-02-28 circa relative soft")
         #expect(told("결혼하고 두 달 뒤가 아니라 석 달 뒤에 이사했다", context: wed) == "2084-08-01..2084-08-31 month lifeEvent none")
+        #expect(told("결혼하고 두 달 뒤가 아니라 한 석 달 뒤에 이사했다", context: wed) == "2084-08-01..2084-08-31 month lifeEvent none")
         #expect(told("결혼하고 두 달 뒤가 아니라 석 달 뒤에 이사했다", context: .empty) == "ask:needsAnchor:wedding")
     }
 

@@ -103,5 +103,6 @@ extension SaidBaseTests {
         #expect(told("2085년 3월에 모임에 갔다. 스무 살에 헤어진 친구를 거기서 만났다. 두 달 뒤에 또 만났다", context: born) == "2085-05-01..2085-05-31 circa relative soft")
         #expect(told("고3 때 기타를 배웠다. 두 달 뒤에 연주했다", context: born) == "2068-05-01..2069-04-30 circa relative soft")
         #expect(told("40살에 결혼한 지 2년 만에 이사했다", context: .init(birth: day("2080-01-01"))) == "ask:conflict:wedding")
+        #expect(told("서른 살에 이사했다. 다음 달에 병원에 갔다", context: .init(birth: day("2078-07-08"))) == "ask:conflict")
     }
 }

@@ -70,6 +70,16 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
+    /// 센 때에서 시작한 거리(「두 달 뒤부터 사흘 뒤에」)는 그 때에서 이어 센다.
+    @Test(arguments: [
+        ("2085년 3월에 이사했다. 두 달 뒤부터 사흘 뒤에 취직했다", "2085-05-04..2085-06-03 circa relative soft"),
+        ("2085년 3월에 이사했고 두 달 뒤부터 일했다. 사흘 뒤에 그만뒀다", "2085-05-04..2085-06-03 circa relative soft"),
+        ("결혼하고부터 두 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
+    ])
+    func aCountedStartIsTheNextBase(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
     /// 이름씨를 꾸미는 때에서 간 걸음의 일(「3월에 만난 친구와 두 달 뒤에 결혼하고」)에서 이어 센다.
     @Test(arguments: [
         ("2085년 3월에 만난 친구와 두 달 뒤에 결혼하고 사흘 뒤에 헤어졌다", "2085-05-04..2085-06-03 circa relative soft"),
