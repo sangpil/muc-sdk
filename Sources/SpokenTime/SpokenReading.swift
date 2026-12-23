@@ -41,6 +41,7 @@ public enum SpokenReading: Sendable, Hashable {
     ///   - direction: 문장이 지난 일인가 앞일인가(기본 지난 일 — `Direction`).
     public static func read(_ sentence: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
+        let sentence = composed(sentence)
         reader.renamed = DayReader.renamed(sentence, words: .shared)
         let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: context) }
         return reader.read(text, now: now, context: context)
@@ -52,7 +53,7 @@ public enum SpokenReading: Sendable, Hashable {
     /// - Parameter direction: 방향(`Direction` — `read` 와 같은 뜻).
     public static func day(_ sentence: String, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
+        let text = DayReader.masked(composed(sentence), words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
         return reader.storedDay(text, now: now)
     }
 
@@ -71,6 +72,7 @@ public enum SpokenReading: Sendable, Hashable {
     /// 끝 날 손이 읽는 글 — 「A부터 B까지」의 B 가 앞 사건에서 센 때면 센 토막을 자리표로 바꾼 글과 그 답을 든 손(`day` 와 같은 셈 · 빈 맥락) · 그 밖은 말한 글 그대로.
     static func endText(_ sentence: String, now: Date, zone: TimeZone, direction: Direction) -> (text: String, counted: SpanReader?) {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
+        let sentence = composed(sentence)
         let marked = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
         return reader.endsCounted(marked) ? (marked, reader) : (DayReader.masked(sentence, words: .shared), nil)
     }
@@ -78,8 +80,11 @@ public enum SpokenReading: Sendable, Hashable {
     /// 문장에 기간 신호가 있는가 — 「N박」(낱말 경계 · 빈칸을 뺀 글에서) · 「동안」 · 「…부터 …까지」(빈칸이 있는 글에서 — 「운동 안 했다」는 아니다) ·
     /// 문장의 때를 구간으로 여는 달력 물결(「5월 3일~8일」).
     public static func hasSpanSignal(_ sentence: String) -> Bool {
-        DayReader.spanSignal(DayReader.masked(sentence, words: .shared), words: .shared)
+        DayReader.spanSignal(DayReader.masked(composed(sentence), words: .shared), words: .shared)
     }
+
+    /// 자모로 풀린 글(NFD)도 음절 꼴로 읽는다 — 낱말과 꼴은 음절 꼴이다.
+    static func composed(_ s: String) -> String { s.precomposedStringWithCanonicalMapping }
 
     /// Whether the sentence speaks of something past or something ahead. The caller passes it from its own classification of the sentence;
     /// the reader does not guess it. A modifier the sentence states (last · next · this year …) always wins over the hint.

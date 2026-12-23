@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 규칙 낱말 한 벌 — 모듈 자원 `Resources/words.json`(이 모듈의 낱말 · 꼴의 **정본**)을 한 번 읽어 든다.
 //   소스에는 낱말을 두지 않는다 — 꼴(정규식)도 낱말 목록도 이 파일에서 온다(게이트 `qa/qa-sdk-build.mjs` ⑩ 이 소스의 글자 리터럴에 ASCII 밖 글자 0 을 잰다).
@@ -7,7 +8,8 @@ import Foundation
 
 struct Words: Decodable, Sendable {
     /// 이름 붙은 꼴 — 칸 이름이 곧 JSON 의 키다(빠진 키는 읽기 실패 · 남는 키는 시험 `wordsUseEveryPattern` 이 잡는다).
-    struct Patterns: Codable, Sendable {
+    ///   참조다 — 값이면 꼴을 짚을 때마다 표 전체가 스택에 복사돼 뒤 스레드의 작은 스택을 넘긴다.
+    final class Patterns: Codable, Sendable {
         let attachedTail, fuzzyAttached, fuzzyWhen, monthMid, monthLate, recurring, vagueCount: String
         let seasonWord, season, relativeSeason, repeatDay, yearEnd: String
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
@@ -17,7 +19,8 @@ struct Words: Decodable, Sendable {
         let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others, othersPerson, possessive, familyShared, personOwned, selfSaid: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
-        let range, endMonthDay, endDay, endMonth: String
+        let range, endMonthDay, endDay, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext, endYearCounted, endSince, endAgo, endNthDay: String
+        let pastLink, pastLinkTail, unsureTail, futureTail, futureAfterRieul, presentTail, adnominalPast: String
         let decade, decadeAsTime, twoDigitYear, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
         let monthEarlySpaced, monthMidSpaced, monthLateSpaced, yearEarlySpaced: String
         let gradePre, gradePost, gradeSpaced, universityGrade, seasonAfter: String
@@ -27,25 +30,34 @@ struct Words: Decodable, Sendable {
         let countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedMark, countedTight, countedMarker, countedAgain, chainVerb, chainNext, chainPredicate, chainAdnominal, chainMarker, weekTouching, weekKeeps: String
         let comparedWith, comparedTail, comparedVague, decadeNoun, ownYearMonth: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
-        let ageRange, quotedWhole, quoted, timeWord, namedTime, agoTail, yearsCount: String
+        let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
         let correctionFiller, correctionWord, correction, correctionBound, correctionNoun, correctionAfter, afterTime, inheritMonth, inheritDay: String
         let dayPart, choiceBetween, choiceAhead, rangeTilde, rangeBetween, rangeAfter, comparing, timeEnd, ageTime, nounLink: String
         let joinsTimes, joinedOnly, joinMark, openEnd, afterEvent, bareTime, notDescribed, withParticle, toward, plainAdverb, vagueHead, markedTime, adnominal, doer, reported, eventTime, commaTime, correctionClause, notModifying, plainTime, modifiesObject: String
     }
     struct Grade: Decodable, Sendable { let pattern: String; let offset: Int; let last: Int }
-    struct Anchored: Decodable, Sendable {
-        let pattern: String
+    /// 앞 사건 하나 — 맥락의 키와 그 사건을 대는 두 가지 꼴. 사건은 이 등록부에만 더한다.
+    struct PriorEvent: Decodable, Sendable {
         let key: String
-        /// 있으면 기간 꼴 — 「그 시절」이면 시작 … 끝(끝이 없으면 이 키의 시작)
+        /// 있으면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
+        let shared: Bool?
+        /// 있으면 대학이다 — 들어간 해 · 졸업한 해 · 학년의 해를 이 사건의 기록에서 센다.
+        let university: Bool?
+        /// 사건 낱말로 때를 대는 꼴(「결혼할 때」 · 「전역 후」).
+        let at: [At]
+        /// 센 때의 앞 말 끝에 선 꼴(「결혼하고 세 달 뒤」).
+        let after: [After]
+    }
+    struct At: Decodable, Sendable {
+        let pattern: String
+        /// 있으면 기간 사건 — 「그때」는 시작부터 끝까지이고 기록에 끝이 없으면 이 키의 사건이 끝이다.
         let endKey: String?
         /// 있으면 시작부터 이 햇수의 구간
         let years: Int?
-        /// 있으면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
-        let shared: Bool?
     }
+    /// `end` 면 그 사건이 끝난 날에서 센다(대학을 졸업한 날).
+    struct After: Decodable, Sendable { let pattern: String; let end: Bool? }
     struct Modifier: Decodable, Sendable { let pattern: String; let kind: SpanReader.Mod }
-    /// 센 때의 앞 말 끝에 선 사건 — `end` 면 그 사건이 끝난 날에서 센다(대학 졸업) · `shared` 면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
-    struct CountedEvent: Decodable, Sendable { let pattern: String; let key: String; let end: Bool?; let shared: Bool? }
     struct Stage: Decodable, Sendable { let heads: [String]; let band: String?; let from: Int; let to: Int }
     struct StageRest: Decodable, Sendable { let from: Int; let to: Int }
     struct School: Decodable, Sendable {
@@ -53,7 +65,6 @@ struct Words: Decodable, Sendable {
         let graduation: [String: Int]
         let graduationWord: String
         let universityLevel: String
-        let universityKey: String
     }
     struct Valued: Decodable, Sendable { let word: String; let value: Int }
     struct Shift: Decodable, Sendable { let past: [String]; let future: [String]; let twoBack: String }
@@ -62,15 +73,12 @@ struct Words: Decodable, Sendable {
 
     let patterns: Patterns
     let grades: [Grade]
-    let anchored: [Anchored]
+    let events: [PriorEvent]
     let modifiers: [Modifier]
-    let countedEvents: [CountedEvent]
-    /// 어림수 낱말의 작은 수와 큰 수.
-    let approxCounts: [String: [Int]]
     let stages: [Stage]
     let stageRest: StageRest
     let school: School
-    let weekday, nativeCount, sinoCount, nativeTens, nativeOnes, weekOffset, seasonShift: [String: Int]
+    let weekday, weekOffset, seasonShift: [String: Int]
     let nativeDays, yearOffset, monthOffset, dayOffset: [Valued]
     let monthShift: Shift
     let seasons: [Season]
@@ -86,17 +94,23 @@ struct Words: Decodable, Sendable {
     let thisWords: [String: String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).
     let gates: [String: [String]]
+    /// 수 낱말 표는 `SpokenBase` 의 한 벌이다.
+    var nativeCount: [String: Int] { NumberWords.shared.nativeCount }
+    var nativeOnes: [String: Int] { NumberWords.shared.nativeOnes }
+    var nativeTens: [String: Int] { NumberWords.shared.nativeTens }
+    var sinoCount: [String: Int] { NumberWords.shared.sinoCount }
+    var approxCounts: [String: [Int]] { NumberWords.shared.approxCounts }
+    /// 등록부를 차례대로 편 「때」 꼴 · 「뒤」 꼴 — 앞선 꼴이 이긴다.
+    var atForms: [(event: PriorEvent, form: At)] { events.flatMap { e in e.at.map { (e, $0) } } }
+    var afterForms: [(event: PriorEvent, form: After)] { events.flatMap { e in e.after.map { (e, $0) } } }
+    /// 대학을 이르는 사건의 키.
+    var universityKey: String? { events.first { $0.university == true }?.key }
+
     func may(_ name: String, _ s: String) -> Bool { gates[name].map { words in words.contains { Rx.holds(s, $0) } } ?? true }
 
     /// 수 낱말 → 수 — 숫자 · 한 낱말(「열」 · 「이」 · 「하나」) · 겹수(「열두」 · 「스물한」 · 「십이」 · 「삼십오」). 그 밖은 nil.
     func number(_ s: String) -> Int? {
-        let one = { (w: String) in self.nativeCount[w] ?? self.nativeOnes[w] ?? self.sinoCount[w] }
-        if let n = Int(s) ?? one(s) { return n }
-        if let (word, tens) = nativeTens.filter({ s.hasPrefix($0.key) }).max(by: { $0.key.count < $1.key.count }) {
-            let rest = String(s.dropFirst(word.count))
-            if rest.isEmpty { return tens }
-            return (nativeCount[rest] ?? nativeOnes[rest]).map { tens + $0 }
-        }
+        if let n = Int(s) ?? NumberWords.shared.native(s) ?? sinoCount[s] { return n }
         guard let ten = sinoCount.first(where: { $0.value == 10 })?.key, let r = s.range(of: ten) else { return nil }
         let head = String(s[..<r.lowerBound]), tail = String(s[r.upperBound...])
         guard let tens = head.isEmpty ? 1 : sinoCount[head], let units = tail.isEmpty ? 0 : sinoCount[tail] else { return nil }
@@ -120,16 +134,23 @@ struct Words: Decodable, Sendable {
     static func decode(_ data: Data) throws -> Words {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let raw = object["patterns"] as? [String: String] else { throw WordsError.shape("patterns") }
-        let expanded = try expand(raw)
+        let expanded = try WordPatterns.expand(raw)
         object["patterns"] = expanded
-        for key in ["grades", "anchored", "modifiers", "countedEvents"] {
-            guard let rows = object[key] as? [[String: Any]] else { throw WordsError.shape(key) }
-            object[key] = try rows.map { row in
+        let filled = { (value: Any?, key: String) throws -> [[String: Any]] in
+            guard let rows = value as? [[String: Any]] else { throw WordsError.shape(key) }
+            return try rows.map { row in
                 var row = row
                 guard let p = row["pattern"] as? String else { throw WordsError.shape(key) }
-                row["pattern"] = try fill(p, from: expanded, seen: [])
+                row["pattern"] = try WordPatterns.fill(p, from: expanded)
                 return row
             }
+        }
+        for key in ["grades", "modifiers"] { object[key] = try filled(object[key], key) }
+        guard let events = object["events"] as? [[String: Any]] else { throw WordsError.shape("events") }
+        object["events"] = try events.map { event in
+            var event = event
+            for side in ["at", "after"] { event[side] = try filled(event[side], "events") }
+            return event
         }
         return try JSONDecoder().decode(Words.self, from: JSONSerialization.data(withJSONObject: object))
     }
@@ -140,28 +161,8 @@ struct Words: Decodable, Sendable {
               let raw = object["patterns"] as? [String: String] else { throw WordsError.shape("patterns") }
         return Set(raw.keys)
     }
-
-    static func expand(_ raw: [String: String]) throws -> [String: String] {
-        try raw.mapValues { try fill($0, from: raw, seen: []) }
-    }
-
-    private static let slot = try! NSRegularExpression(pattern: #"\{([A-Za-z]+)\}"#)
-
-    static func fill(_ pattern: String, from raw: [String: String], seen: Set<String>) throws -> String {
-        var out = pattern
-        while let m = slot.firstMatch(in: out, range: NSRange(out.startIndex..., in: out)),
-              let whole = Range(m.range, in: out), let name = Range(m.range(at: 1), in: out) {
-            let key = String(out[name])
-            guard !seen.contains(key) else { throw WordsError.cycle(key) }
-            guard let inner = raw[key] else { throw WordsError.unknownSlot(key) }
-            out.replaceSubrange(whole, with: try fill(inner, from: raw, seen: seen.union([key])))
-        }
-        return out
-    }
 }
 
 enum WordsError: Error, Equatable {
     case shape(String)
-    case unknownSlot(String)
-    case cycle(String)
 }

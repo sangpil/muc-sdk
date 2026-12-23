@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 extension SpanReader {
     /// 고름 · 사이 — 이어진 둘 사이가 고름 말뿐이면 합친다(맞닿지 않으면 묻기) · 나잇대의 「A에서 B 사이 · A~B」면 A 의 처음 … B 의 끝.

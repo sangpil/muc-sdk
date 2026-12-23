@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 구간 읽기 — 절대 · 상대(날 하나 읽기 `DayReader` 위에 구간을 세운다) · 생년 · 기준 사건으로 읽는 때(나이 · 학년 · 학교급 · 시대 · 인생 사건).
 //   생년에서: 학년도 = 3월 1일 ~ 이듬해 2월 말일 · 「N살」 = 두 해(세는나이 해 … 만 나이 해) · 「만 N세」 = 생일부터 한 해 ·
@@ -80,13 +81,21 @@ struct SpanReader: Sendable {
     }
     static func year(_ y: Int) -> (D, D) { (D(y, 1, 1), D(y, 12, 31)) }
     static func month(_ y: Int, _ m: Int) -> (D, D) { (D(y, m, 1), D.last(y, m)) }
-    /// 달의 초 · 중순 · 말(붙은 자리만) — 없으면 그 달 전체.
+    /// 「M월 초 · 중순 · 말」을 말했으면 몇째 토막(0 초 · 1 중순 · 2 말)과 그 낱말의 끝 자리 — 붙은 자리만 · 없으면 nil.
+    static func monthPartSaid(_ near: String, _ p: Words.Patterns) -> (part: Int, end: String.Index)? {
+        [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].enumerated().lazy.compactMap { i, pattern in
+            Rx.first(near, pattern).map { (i, $0.range.upperBound) }
+        }.first
+    }
+    /// 달의 초 · 중순 · 말 — 없으면 그 달 전체.
     static func monthPart(_ y: Int, _ m: Int, in near: String, _ p: Words.Patterns) -> (D, D) {
         let (f, e) = month(y, m)
-        if Rx.has(near, p.monthEarlySpaced) { return (f, D(y, m, 10)) }
-        if Rx.has(near, p.monthMidSpaced) { return (D(y, m, 11), D(y, m, 20)) }
-        if Rx.has(near, p.monthLateSpaced) { return (D(y, m, 21), e) }
-        return (f, e)
+        switch monthPartSaid(near, p)?.part {
+        case 0: return (f, D(y, m, 10))
+        case 1: return (D(y, m, 11), D(y, m, 20))
+        case 2: return (D(y, m, 21), e)
+        default: return (f, e)
+        }
     }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
     /// 계절 구간 — 해(또는 학년도) y 안에서 · 겨울은 이듬해 2월까지.
@@ -144,10 +153,13 @@ struct SpanReader: Sendable {
         }
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
-            let end = inheritEnd(m.g[1], from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(m.g[1], now: now, context: context)
+            let named = fromStartYear(m.g[1], d(a.from).y), said = named?.text ?? m.g[1]
+            let end = distanceEnd(said, from: d(a.from), exact: a.precision == .exact, now: now, context: context)
+                ?? inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
-                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + b.phrase + words.until)))
+                let tail = named.map { b.phrase.replacingOccurrences(of: $0.read, with: $0.said) } ?? b.phrase
+                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + tail + words.until)))
             }
             // 끝이 앞 사건에서 센 때인데 날을 못 정한다 — 시작만으로 정하지 않고 그 물음을 낸다
             if !rangeStart, case .ask(let x) = end, x.reason == .needsAnchor || x.reason == .conflict, m.g[1].unicodeScalars.contains(where: SpanReader.isMark) { return end }
@@ -172,24 +184,6 @@ struct SpanReader: Sendable {
         return day.make(s.anchor, s.precision)
     }
 
-    /// 끝 「M월 D일」 · 「D일」 · 「M월」(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다.
-    func inheritEnd(_ bRaw: String, from a: D) -> S? {
-        let b = Rx.strip(bRaw).replacingOccurrences(of: SpanReader.gap, with: "")
-        let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
-        if let v = Rx.ints(b, p.endMonthDay), v.count == 2 {
-            var e = D(a.y, v[0], v[1]); if e < a { e = D(a.y + 1, v[0], v[1]) }
-            return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endMonthDay))
-        }
-        if let v = Rx.ints(b, p.endDay), v.count == 1 {
-            var e = D(a.y, a.m, v[0]); if e < a { e = D(a.y, a.m, 1).adding(.month, 1); e = D(e.y, e.m, v[0]) }
-            return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endDay))
-        }
-        if let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]) {
-            let y = v[0] < a.m ? a.y + 1 : a.y
-            return S(from: D(y, v[0], 1), to: D.last(y, v[0]), rule: "absolute", soft: day.isFuzzy(bRaw), phrase: matched(p.endMonth))
-        }
-        return nil
-    }
     /// 빈칸 뺀 글(t)의 범위 → 원문(raw)의 범위.
     static func unstripped(_ raw: String, _ r: Range<String.Index>, in t: String) -> Range<String.Index> {
         let lo = t.distance(from: t.startIndex, to: r.lowerBound), n = t.distance(from: r.lowerBound, to: r.upperBound)

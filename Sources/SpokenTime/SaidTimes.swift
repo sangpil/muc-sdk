@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 때가 둘 — 한 글에 선 때 표현을 하나씩 뽑아(맞은 자리를 가리며 같은 읽기 손을 다시 부른다) 무엇이 사건의 때인지 가른다.
 //   말 고침   : 두 때 사이에 정정 표지(아니 · 아니다 · 아니라 · 정정할게 …)가 서면 앞 것을 가린다(`corrected` — 문장을 읽기 전에).
@@ -45,7 +46,7 @@ extension SpanReader {
     }
     /// 끝 네 글자에 받침 ㅆ 이 있다 — 지난 일을 말하는 풀이말이다(이름씨에는 서지 않는다). 「있 · 겠」(U+C788 · U+ACA0)은 세지 않는다 — 「재미있게」는 지난 꼴이 아니다.
     static func pastPredicate(_ word: String) -> Bool {
-        word.unicodeScalars.suffix(4).contains { (0xAC00...0xD7A3).contains($0.value) && ($0.value - 0xAC00) % 28 == 20 && $0.value != 0xC788 && $0.value != 0xACA0 }
+        word.unicodeScalars.suffix(4).contains { Hangul.final(Character($0)) == 20 && $0.value != 0xC788 && $0.value != 0xACA0 }
     }
     /// 자리 범위들을 가른 글 — 범위마다 첫 자리는 가름 글자 · 나머지는 빈칸(자리 수는 그대로).
     static func gapped(_ raw: String, _ rs: [Range<Int>]) -> String {
@@ -267,10 +268,7 @@ extension SpanReader {
     /// 목적어 덩이 안의 때인가 — 「때(의) + 이름씨 + 을/를」.
     func inObject(_ m: Mention, among all: [Mention], _ raw: String) -> Bool { Rx.has(room(m, among: all, raw), p.modifiesObject) }
     /// 낱말 끝 글자의 받침 자리(ㄴ = 4 · ㄹ = 8 · 없음 = 0) — 한글 음절이 아니면 nil.
-    static func coda(_ w: Substring) -> Int? {
-        guard let last = w.unicodeScalars.last, (0xAC00..<0xD7A4).contains(Int(last.value)) else { return nil }
-        return (Int(last.value) - 0xAC00) % 28
-    }
+    static func coda(_ w: Substring) -> Int? { w.unicodeScalars.last.flatMap { Hangul.final(Character($0)) } }
     /// 때 `m` 이 관형 풀이말로 이름씨를 꾸미고 그 이름씨 덩이 바로 뒤에 `other` 가 서는가 — 「그저께 (임자말) 산 (이름씨) 책을 어제 …」.
     ///   관형 풀이말은 꼴이 또렷한 것만(`adnominal` — 「-은 · -는」은 토씨와 · 「-한 · -운」과 그 밖의 받침 ㄴ 은 그림씨 · 이름씨와 겹쳐 보지 않는다) ·
     ///   이름씨 덩이 = 낱말 둘까지 · 끝에 토씨가 붙은 것 · 첫 낱말이 매인 이름씨 · 「뒤 · 다음」 · 하루 중 낱말이면 아니다.

@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 말한 끝 읽기 — `resolveEnd`(말한 끝 날 · 「N박」)에 끝 날 없이 말한 기간 둘을 더한다.
 //   「…부터 지금까지」 = 끝은 기준 시각의 날(낱말 표 `nowWords`) · 「반년 동안 · 한 달 동안 · 3일 동안」 = 시작에서 그 길이가 지난 마지막 날 = 시작 + 길이 − 1일

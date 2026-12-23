@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 extension SpanReader {
     // ── 말 고침
@@ -104,10 +105,13 @@ extension SpanReader {
         let (number, unit) = !m.g[0].isEmpty ? (m.g[0], m.g[1]) : !m.g[2].isEmpty ? (m.g[2], m.g[3])
             : !m.g[4].isEmpty ? (m.g[4], words.yearSuffix) : !m.g[5].isEmpty ? (m.g[5], words.dayUnit) : (m.g[6], words.monthUnit)
         guard let n = Int(number) else { return nil }
+        // 끝의 「M월 초 · 중순 · 말」은 끝 날에 싣는다
+        let parted = m.g[7] + m.g[8]
+        let end = SpanReader.monthPartSaid(parted, p) != nil ? parted : m.g[7]
         // 시작 — 물결부터 끝까지를 가른 글의 읽음이 그 시작 그대로일 때
         let whole = String(raw[..<m.range.lowerBound]) + (bare ? " " : "") + number + unit + " " + SpanReader.gap + " " + String(raw[m.range.upperBound...])
         guard case .span(let a) = readOne(whole, now: now, context: context) else { return nil }
-        let f = d(a.from), e = d(a.to), end = m.g[7]
+        let f = d(a.from), e = d(a.to)
         switch unit {
         case words.dayUnit: guard f == e, f.d == n else { return nil }
         case words.monthUnit: guard f.m == n, (f, e) == SpanReader.month(f.y, f.m), !Rx.has(end, p.endDay) else { return nil }
