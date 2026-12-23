@@ -101,16 +101,41 @@ private func span(_ sentence: String) -> String {
         #expect(span(sentence).hasSuffix(".." + last), "\(span(sentence))")
     }
 
-    /// 끝이 거리뿐이면 달의 날이 아니다 — 「뒤」 · 「일째」는 날까지 선 시작에서, 「전」과 날 없는 시작의 「뒤」는 지금에서 센다.
+    /// 끝이 거리뿐이면 달의 날이 아니다 — 「뒤」 · 「일째」는 시작에서(날까지 말하지 않은 시작은 그 폭으로), 「전」은 지금에서 센다.
     @Test(arguments: [
         ("2080년 3월 20일부터 3일 뒤까지", "2080-03-23"), ("2080년 3월 20일부터 3일 후까지", "2080-03-23"),
         ("2080년 3월 20일부터 일주일 뒤까지", "2080-03-27"), ("2080년 3월 20일부터 열흘 뒤까지", "2080-03-30"),
         ("2080년 3월 20일부터 3일쯤 뒤까지", "2080-03-23"), ("2080년 3월 20일부터 3일째까지", "2080-03-22"),
         ("2080년 3월 20일부터 두 달 뒤까지", "2080-05-31"), ("2080년 3월 20일부터 3일 전까지", "2096-10-07"),
-        ("2080년부터 두 달 뒤까지", "2096-12-31"), ("2080년 3월 20일부터 3일까지", "2080-04-03"),
+        ("2080년부터 두 달 뒤까지", "2080-12-31"), ("2080년 3월부터 두 달 뒤까지", "2080-05-31"),
+        ("2080년 3월부터 40일 뒤까지", "2080-04-30"), ("2080년 3월부터 사흘 뒤까지", "2080-03-31"), ("2080년부터 3년 뒤까지", "2083-12-31"), ("2080년 3월 20일부터 3일까지", "2080-04-03"),
+        ("2080년 3월 말부터 사흘 뒤까지", "2080-04-03"), ("2080년 여름부터 한 달 뒤까지", "2080-09-30"),
     ])
     func aDistanceEndIsNotADayOfTheMonth(_ sentence: String, _ last: String) {
         #expect(span(sentence).hasSuffix(".." + last), "\(span(sentence))")
+    }
+
+    /// 끝 날(`end`)도 시작이 말한 폭을 따른다 — 구간 끝의 첫 날이다.
+    @Test(arguments: [
+        ("2080년 3월부터 두 달 뒤까지", "2080-05-01 month"), ("2080년부터 3년 뒤까지", "2083-01-01 year"),
+        ("2080년 3월부터 40일 뒤까지", "2080-04-01 month"), ("2080년 3월 말부터 사흘 뒤까지", "2080-03-24 circa"),
+    ])
+    func aDistanceEndFollowsTheStartPrecision(_ sentence: String, _ expect: String) {
+        let start = SpokenReading.day(sentence, now: now, zone: zone)
+        #expect(SpokenReading.end(sentence, start: start, now: now, zone: zone).map(shown) == expect, "\(sentence)")
+    }
+
+    /// 부른 쪽이 넘긴 시작이 글의 읽음과 달라도 글의 폭만 입힌다 — 글의 날과 섞지 않는다.
+    @Test func anotherStartKeepsItsOwnDay() {
+        let start = SpokenReading.day("2070년 3월", now: now, zone: zone)
+        #expect(SpokenReading.end("2080년 3월부터 사흘 뒤까지", start: start, now: now, zone: zone).map(shown) == "2070-03-01 month")
+    }
+
+    /// 달의 토막 · 계절에서 센 끝은 두 끝의 답이 같아도 흐림이다(「뒤에」와 같다).
+    @Test func aDistanceFromAPartOfAMonthIsSoft() {
+        let sentence = "2080년 3월 말부터 두 달 뒤까지"
+        let start = SpokenReading.day(sentence, now: now, zone: zone)
+        #expect(SpokenReading.end(sentence, start: start, now: now, zone: zone).map(shown) == "2080-05-01 circa")
     }
 
     @Test func aDistanceEndIsTheSameDayForBothReadings() {
