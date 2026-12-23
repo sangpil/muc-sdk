@@ -1,9 +1,8 @@
 import Foundation
 import Testing
-import SpokenBase
 @testable import SpokenFacts
 
-// 낱말 자원 두 벌 — 이 모듈의 규칙 낱말(`words.json`)과 함께 쓰는 수 낱말(`numbers.json`).
+// 이 모듈의 규칙 낱말 자원(`words.json`).
 
 @Suite struct FactWordsTests {
     static var resource: Data { get throws { try Data(contentsOf: #require(FactWords.resourceURL)) } }
@@ -73,20 +72,5 @@ import SpokenBase
         // 땅 이름은 이름이 아닌 낱말에 풀어 든다
         #expect(w.places.allSatisfy { $0.key.count == 1 && Set($0.value).count == $0.value.count })
         #expect(w.places.allSatisfy { first, rest in rest.allSatisfy { w.notName.contains(first + String($0)) } })
-    }
-
-    /// 앱의 공개 검사가 예시 글에서 막는 갈래(의료 · 술과 약 · 계절과 명절 · 곳)의 낱말은 문서의 표가 까닭을 적은 것뿐이다 — 늘면 `Docs/SDK.md` 의 표에 줄을 더하고, 앱도 허용 목록을 고쳐야 한다.
-    @Test func screenedWords() throws {
-        let screened = ["카페", "병원", "약국", "의사", "간호", "진료", "진단", "증상", "치료", "수술", "입원", "검진", "처방", "복용", "알약",
-                        "술", "맥주", "소주", "와인", "막걸리", "위스키", "칵테일", "담배", "흡연", "봄", "여름", "가을", "겨울", "명절", "설날", "추석", "연휴", "연말", "새해", "크리스마스", "방학", "학기",
-                        "서울", "제주", "DC", "일곱"]
-        let doc = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../Docs/SDK.md").standardizedFileURL, encoding: .utf8)
-        let table = doc.components(separatedBy: "| 낱말 | 자리 | 까닭 |").dropFirst().first?.components(separatedBy: "\n\n").first ?? ""
-        for (file, url) in [("words.json", FactWords.resourceURL), ("numbers.json", NumberWords.resourceURL)] {
-            let words = try String(contentsOf: #require(url), encoding: .utf8)
-            let rows = table.split(separator: "\n").filter { $0.contains("`\(file)`") }.map { $0.split(separator: "|").first.map(String.init) ?? "" }
-            let listed = Set(rows.flatMap { $0.matches(of: /「([^」]+)」/).map { String($0.1) } })
-            #expect(!listed.isEmpty && listed == Set(screened.filter(words.contains)), "\(file)")
-        }
     }
 }

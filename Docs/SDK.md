@@ -248,12 +248,17 @@
 | 사람 | 자원이 모르는 이름들을 「명」으로 셌다 | 「루카스, 에밀리, 제임스 세 명이서 만났다」(「셋이서」면 읽는다) |
 
 **낱말의 자리** — 낱말 · 꼴은 자원 [`Sources/SpokenFacts/Resources/words.json`](../Sources/SpokenFacts/Resources/words.json) 이, 수 낱말은 [`Sources/SpokenBase/Resources/numbers.json`](../Sources/SpokenBase/Resources/numbers.json) 이 정본이다 — 소스의 주석 밖 코드에는 ASCII 밖 글자가 없다(게이트 `qa-sdk-build` ⑩). 자원의 꼴은 모듈 안의 약속이다(칸 이름은 [README](../README.md) 의 한 단락).
-**무는 쪽은 자원 번들 둘(`muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase`)을 함께 싣는다** — 빠지면 첫 읽기에서 멈춘다. 배포물의 글을 낱말로 검사하는 앱은 아래 넷을 허용한다 — 읽는 데 쓰는 낱말이지 화면에 보이는 글이 아니다(시험 `FactWordsTests` 가 이 표와 자원을 맞댄다).
+**무는 쪽은 자원 번들 둘(`muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase`)을 함께 싣는다** — 빠지면 첫 읽기에서 멈춘다. 배포물의 글을 낱말로 검사하는 앱은 말을 읽는 모듈 셋의 자원에서 아래 표의 낱말을 허용한다 — 읽는 데 쓰는 낱말이지 화면에 보이는 글이 아니다(시험 `ScreenedWordsTests` 가 이 표와 세 자원을 맞댄다).
 
 | 낱말 | 자리 | 까닭 |
 |---|---|---|
 | 「일곱」 | `muc-sdk_SpokenBase` 의 `numbers.json` | 우리말 수 7 — 없으면 「일곱 개」를 세지 못한다 |
 | 「카페」 · 「병원」 · 「약국」 | `muc-sdk_SpokenFacts` 의 `words.json`(`people.notName`) | 사람이 아닌 곳 — 없으면 「약국이랑」을 사람으로 읽는다 |
+| 「봄」 · 「여름」 · 「가을」 · 「겨울」 | `muc-sdk_SpokenTime` 의 `words.json` | 계절로 말한 때 — 없으면 「작년 가을에」를 읽지 못한다 |
+| 「크리스마스」 · 「명절」 · 「방학」 · 「학기」 | `muc-sdk_SpokenTime` 의 `words.json` | 해마다 오는 때 — 없으면 「작년 크리스마스에」 · 「여름방학 때」를 읽지 못한다 |
+| 「군대」 · 「재수」 | `muc-sdk_SpokenTime` 의 `words.json` | 기준 사건과 학년 뒤의 해 — 없으면 「군대 다녀와서 두 달 뒤」를 세지 못한다 |
+| 「수술」 · 「입원」 · 「진료」 · 「술」 | `muc-sdk_SpokenTime` 의 `words.json` | 거리의 앞 사건 — 없으면 「수술하고 사흘 뒤」를 오늘에서 센다(「술」은 「수술」의 글자다) |
+| 「카페」 · 「일곱」 | `muc-sdk_SpokenTime` 의 `words.json` | 「카페를 열 한 달 전」의 열다와 수 열을 가른다 · 우리말 수 7 |
 
 **개인정보 매니페스트**(`SDKPrivacyManifest` — 자원 모듈 · 공개 이름 0 · 제품 아님). Apple 의 필수 사유 API 를 쓰는 모듈이 앱 바이너리에 실리면 앱의 매니페스트에 그 사유가 있어야 하고(없으면 App Store Connect 가 올림을 돌려보낸다),
 남의 코드의 사유를 앱마다 손으로 적으면 빠진다 — 그래서 이 SDK 가 쓰는 사유를 이 모듈의 자원 `Sources/SDKPrivacyManifest/PrivacyInfo.xcprivacy` 한 장에 적어 싣는다.
@@ -336,7 +341,7 @@ macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로
 
 ## 5. 판
 
-**SDK 판: 8.2.1** — 계약 동결(아래 「주 판의 약속」 — 공개 표면을 깨는 변경은 주 판에서만). 코드의 한 자리는 `ProjectFormat.SDKVersion.current` 이고 이 칸과 같은 글자다
+**SDK 판: 8.3.0** — 계약 동결(아래 「주 판의 약속」 — 공개 표면을 깨는 변경은 주 판에서만). 코드의 한 자리는 `ProjectFormat.SDKVersion.current` 이고 이 칸과 같은 글자다
 (SDK 시험 `SDKDocumentTests` 가 이 문서를 패키지 안 자리로 읽어 맞댄다 — 한쪽만 고치면 빨강). **저장소의 판 꼬리표가 이 값이다** — 게이트 `qa-sdk-build` 가 HEAD 의 꼬리표(있으면)와 맞댄다 ·
 한 번 찍은 꼬리표는 다시 찍지 않는다(소비자의 `Package.resolved` 가 그 revision 을 쥔다) — 고치면 판을 올린다.
 
