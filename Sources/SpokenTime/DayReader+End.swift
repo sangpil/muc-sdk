@@ -30,7 +30,7 @@ extension DayReader {
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
             var b = end.replacingOccurrences(of: SpanReader.gap, with: "")
             if let s = start, let named = reader.fromStartYear(end, s.year) { b = named.text.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: " ", with: "") }
-            if let s = start, let r = reader.distanceEnd(b, from: SpanReader.D(s.year, s.month, s.day), unit: reader.startUnit(spaced, exact: s.precision == .exact, now: now), now: now, context: .empty) {
+            if let s = start, let r = reader.distanceEnd(b, from: SpanReader.D(s.year, s.month, s.day), through: reader.startLast(spaced, from: SpanReader.D(s.year, s.month, s.day), exact: s.precision == .exact, now: now), now: now, context: .empty) {
                 guard case .span(let x) = r else { return nil }
                 return (make(x.anchor, x.precision), false)
             }
@@ -100,28 +100,37 @@ extension SpanReader {
         }
         return nil
     }
-    /// 끝이 거리뿐인 말이면 그 읽음(달의 날이 아니다) — 「N 뒤」는 시작에서 세고 시작이 말한 폭(`unit`)보다 곱게 내지 않는다 ·
+    /// 끝이 거리뿐인 말이면 그 읽음(달의 날이 아니다) — 「N 뒤」는 시작(`a` … `last`)에서 세고 시작이 말한 폭보다 곱게 내지 않는다 ·
     /// 「N일째」는 날까지 선 시작에서 · 「N 전」은 지금에서 센다. 거리뿐인 말이 아니면 nil.
-    func distanceEnd(_ said: String, from a: D, unit: DistanceUnit?, now: Date, context: SpokenReading.Context) -> SpokenReading? {
+    func distanceEnd(_ said: String, from a: D, through last: D?, now: Date, context: SpokenReading.Context) -> SpokenReading? {
         let b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
+        let unit = last.flatMap { SpanReader.unit(a, $0) }
         if unit == .day, let g = Rx.groups(b, p.endNthDay), let n = words.distance(g[0]), n.unit == .day {
             let nth = a.adding(.day, n.hi.days - 1)
             return .span(finish(S(from: nth, to: nth, rule: "absolute", soft: false, phrase: b)))
         }
         let since = Rx.has(b, p.endSince)
         guard since || Rx.has(b, p.endAgo) else { return nil }
-        let read = readOne(said, now: since ? day.noon(a.y, a.m, a.d) : now, context: context)
-        guard since, let unit, case .span(let s) = read else { return read }
-        let (from, to) = SpanReader.coarsened(d(s.from), d(s.to), to: unit)
+        let counted = { (at: D) in self.readOne(said, now: self.day.noon(at.y, at.m, at.d), context: context) }
+        guard since else { return readOne(said, now: now, context: context) }
+        let read = counted(a)
+        guard let last, case .span(let s) = read else { return read }
+        var (from, to) = (d(s.from), d(s.to))
+        if let unit {
+            (from, to) = SpanReader.coarsened(from, to, to: unit)
+        } else if case .span(let late) = counted(last) {
+            // 달의 토막 · 계절처럼 한 단위가 아닌 시작은 두 끝에서 센다
+            to = max(to, d(late.to))
+        }
         guard (from, to) != (d(s.from), d(s.to)) else { return read }
-        return .span(finish(S(from: from, to: to, rule: s.rule, soft: s.soft, phrase: s.phrase)))
+        return .span(finish(S(from: from, to: to, rule: s.rule, soft: s.soft || unit == nil, phrase: s.phrase)))
     }
 
-    /// 끝 손이 보는 시작의 폭 — 날까지 선 시작이면 하루 · 아니면 「부터」 앞 글의 읽음에서.
-    func startUnit(_ text: String, exact: Bool, now: Date) -> DistanceUnit? {
-        if exact { return .day }
-        guard let head = Rx.groups(text, p.range)?.first, case .span(let a) = readOne(head, now: now, context: .empty) else { return nil }
-        return SpanReader.unit(d(a.from), d(a.to))
+    /// 끝 손이 보는 시작의 마지막 날 — 날까지 선 시작이면 그 날 · 아니면 「부터」 앞 글의 읽음에서(못 읽으면 nil).
+    func startLast(_ text: String, from a: D, exact: Bool, now: Date) -> D? {
+        if exact { return a }
+        guard let head = Rx.groups(text, p.range)?.first, case .span(let s) = readOne(head, now: now, context: .empty) else { return nil }
+        return d(s.to)
     }
     /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」와 달 · 계절 앞의 「N년 뒤(인)」는 오늘이 아니라 시작의 해에서 센다 — 그 말을 네 자리 해로 바꾼 글(`text`) ·
     /// 바꾼 해(`read`)와 말한 낱말(`said` · 빈칸 없이 — `phrase` 에 되돌린다). 그 말로 열지 않으면 nil.

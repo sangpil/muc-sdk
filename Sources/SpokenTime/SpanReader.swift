@@ -154,7 +154,7 @@ struct SpanReader: Sendable {
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
             let named = fromStartYear(m.g[1], d(a.from).y), said = named?.text ?? m.g[1]
-            let end = distanceEnd(said, from: d(a.from), unit: SpanReader.unit(d(a.from), d(a.to)), now: now, context: context)
+            let end = distanceEnd(said, from: d(a.from), through: d(a.to), now: now, context: context)
                 ?? inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }

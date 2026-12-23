@@ -2,7 +2,7 @@ import Foundation
 import SpokenBase
 
 extension SpanReader {
-    /// 「A부터 N 뒤」 = A 를 기준 시각으로 삼아 읽은 거리 — 거리가 「부터」(「로부터」) 바로 뒤에 서고 때 A 가 「부터」에 맞닿을 때만이다.
+    /// 「A부터 N 뒤」 = A 를 기준 시각으로 삼아 읽은 거리 — 거리가 「부터」 바로 뒤에 서고 때 A 가 「부터」에 맞닿을 때만이다.
     ///   A 가 오늘이면 오늘에서 센 것과 같고 「…뒤까지」는 구간의 끝(`distanceEnd`)이라 그대로 둔다. 이 거리보다 먼저 읽는 다른 날 낱말이 선 글도 그대로다.
     func sinceStart(_ raw: String, now: Date) -> S? {
         guard Rx.holds(raw, words.from), let said = sinceDistance(raw) else { return nil }
@@ -46,8 +46,12 @@ extension SpanReader {
             return lead != nil
         }
         guard let reach = found, let lead, !Rx.has(SpanReader.slice(t, reach.spot.upperBound..<t.count), p.startRange) else { return nil }
-        // 「N년 뒤 M월」은 거리와 달이 한 토막이다
-        let month = words.reaches(raw, "agoMonth", p.agoMonth).first { $0.spot.lowerBound == reach.spot.lowerBound }
+        let chars = Array(raw), solid = chars.indices.filter { chars[$0] != " " }
+        // 「3년 후임」처럼 「뒤 · 후」로 시작하는 다른 낱말은 거리가 아니다
+        let next = solid[reach.spot.upperBound - 1] + 1
+        guard next == chars.count || Rx.has(String(chars[next...]), p.startBound) else { return nil }
+        // 「N년 뒤 M월」은 거리와 달이 한 토막이다(해로 센 거리만 — 「두 달 뒤 1월」의 달은 따로다)
+        let month = words.reaches(raw, "agoMonth", p.agoMonth).first { $0.spot.lowerBound == reach.spot.lowerBound && $0.distance.yearly }
         var upper = (month ?? reach).spot.upperBound, choice = false
         for other in words.reaches(raw, "fromNow", p.fromNow) where other.spot.lowerBound >= upper {
             guard let g = Rx.groups(SpanReader.slice(t, upper..<other.spot.lowerBound), p.choiceBetween), g.contains(where: { !$0.isEmpty }) else { break }
@@ -56,7 +60,6 @@ extension SpanReader {
         // 바로 뒤의 흐림 낱말(「쯤 · 무렵」)도 거리 토막의 것이다
         let after = SpanReader.slice(t, upper..<t.count)
         if let m = Rx.first(after, p.startSoft) { upper += SpanReader.offsets(after, m.range).upperBound }
-        let solid = Array(raw).enumerated().filter { $0.element != " " }.map(\.offset)
         return (solid[lead.lowerBound], solid[reach.spot.lowerBound]..<(solid[upper - 1] + 1), reach.distance.unit, month != nil, choice)
     }
 

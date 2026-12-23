@@ -19,14 +19,16 @@ struct SinceStartTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 「부터」와 거리 사이의 꾸밈 · 거리 뒤의 흐림 · 토씨 「로부터」 · 고름 · 물결 — 같은 셈이다.
+    /// 「부터」 앞뒤의 토씨 · 시각 · 꾸밈 · 거리 뒤의 흐림 · 고름 · 물결 — 같은 셈이다.
     @Test(arguments: [
         ("2080년 3월 5일부터 약 두 달 뒤에 끝났다", "2080-05-01..2080-05-31 month relative none"),
         ("2080년 3월 5일부터 한 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
         ("2080년 3월 5일부터 사흘 뒤쯤 끝났다", "2080-03-08..2080-03-08 exact relative soft"),
-        ("2080년 3월 5일로부터 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
-        ("2080년으로부터 3년 뒤에 끝났다", "2083-01-01..2083-12-31 year relative none"),
-        ("어제로부터 사흘 뒤에 끝났다", "2096-10-12..2096-10-12 exact relative none"),
+        ("2080년 3월 5일부터 사흘 뒤더라", "2080-03-08..2080-03-08 exact relative none"),
+        ("2080년 3월 5일에서부터 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
+        ("2080년 3월 5일부터 다시 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
+        ("2080년 3월 20일 아침 아홉 시부터 사흘 뒤에 끝났다", "2080-03-23..2080-03-23 exact relative none"),
+        ("2080년 3월 20일 오전 9시 반부터 사흘 뒤에 끝났다", "2080-03-23..2080-03-23 exact relative none"),
         ("2080년 3월 5일부터 3~4일 뒤에 끝났다", "2080-03-09..2080-03-09 exact relative none"),
         ("2080년 3월 5일부터 사흘 뒤인가 나흘 뒤에 끝났다", "2080-03-08..2080-03-09 circa relative soft"),
     ])
@@ -39,6 +41,8 @@ struct SinceStartTests {
         ("2080년 3월부터 사흘 뒤에 끝났다", "2080-03-01..2080-03-31 month relative none"),
         ("2080년 3월 말부터 사흘 뒤에 끝났다", "2080-03-24..2080-04-03 circa relative soft"),
         ("2080년에 3월 5일부터 사흘 뒤에 끝났다", "2080-03-08..2080-03-08 exact relative none"),
+        ("2080년 11월 20일부터 두 달 뒤 1월에 그만뒀다", "2081-01-01..2081-01-31 month relative none"),
+        ("2080년부터 사흘 뒤 5월 행사를 준비했다", "2080-01-01..2080-12-31 year relative none"),
     ])
     func theAnswerIsNoFinerThanTheStart(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
@@ -53,9 +57,14 @@ struct SinceStartTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 날을 세는 말이 「부터」 바로 뒤가 아니면 이 셈이 아니다 — 「3월 20일부터 사흘 동안」은 시작의 날이다.
-    @Test func aLengthAfterTheStartIsNotADistance() {
-        #expect(reading("2080년 3월 20일부터 사흘 동안") == "2080-03-20..2080-03-20 exact absolute none")
+    /// 길이(「동안」)는 거리가 아니고, 「부터」에서 떨어진 거리 · 「뒤 · 후」로 시작하는 다른 낱말은 이 셈이 아니다.
+    @Test(arguments: [
+        ("2080년 3월 20일부터 사흘 동안", "2080-03-20..2080-03-20 exact absolute none"),
+        ("2080년 3월 20일부터 아팠고 사흘 뒤에 나았다", "2096-10-13..2096-10-13 exact relative none"),
+        ("2080년부터 3년 후임을 맡았다", "2080-01-01..2080-12-31 year absolute none"),
+    ])
+    func onlyADistanceRightAfterTheStartCounts(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
     }
 
     /// 낸 글은 시작 · 「부터」 · 거리다.
@@ -64,6 +73,6 @@ struct SinceStartTests {
             Issue.record("구간이 아니다")
             return
         }
-        #expect(s.phrase.hasPrefix("2080년3월20일") && s.phrase.hasSuffix("사흘뒤"), "\(s.phrase)")
+        #expect(s.phrase == "2080년3월20일부터사흘뒤", "\(s.phrase)")
     }
 }
