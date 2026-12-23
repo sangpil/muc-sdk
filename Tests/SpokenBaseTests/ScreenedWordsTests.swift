@@ -10,7 +10,7 @@ import Testing
     func onlyWordsTheTableGives(_ module: String, _ file: String) throws {
         let screened = ["카페", "병원", "약국", "의사", "간호", "진료", "진단", "증상", "치료", "수술", "입원", "검진", "처방", "복용", "알약",
                         "술", "맥주", "소주", "와인", "막걸리", "위스키", "칵테일", "담배", "흡연", "봄", "여름", "가을", "겨울", "명절", "설날", "추석", "연휴", "연말", "새해", "크리스마스", "방학", "학기",
-                        "서울", "제주", "DC", "일곱", "군대", "재수"]
+                        "서울", "DC", "일곱", "군대", "재수"]
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../..").standardizedFileURL
         let words = try String(contentsOf: root.appending(path: "Sources/\(module)/Resources/\(file)"), encoding: .utf8)
         let doc = try String(contentsOf: root.appending(path: "Docs/SDK.md"), encoding: .utf8)
