@@ -40,4 +40,13 @@ private func answers(_ sentence: String) -> [String] {
     func wordsThatSetTheYearStay(_ words: String) {
         #expect(answers("2080년부터 \(words) 5월 6일까지")[2] != "2080-05-06", "\(words)")
     }
+
+    /// 「그해 · 이듬해」의 끝은 시작의 해에서 센다.
+    @Test(arguments: [
+        ("2080년부터 그해 5월까지", "2080-05-01"), ("2080년부터 같은 해 5월까지", "2080-05-01"), ("2080년 3월 2일부터 그해 6월 6일까지", "2080-06-06"),
+        ("2080년 3월부터 이듬해 2월까지", "2081-02-01"), ("2080년부터 다음 해 5월까지", "2081-05-01"), ("2080년부터 이듬해까지", "2081-01-01"), ("2080년 9월부터 이듬해 봄까지", "2081-03-01"),
+    ])
+    func aNamedYearCountsFromTheStart(_ sentence: String, _ end: String) {
+        #expect(answers(sentence)[2] == end, "\(sentence)")
+    }
 }

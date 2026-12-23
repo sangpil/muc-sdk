@@ -144,10 +144,11 @@ struct SpanReader: Sendable {
         }
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
-            let end = inheritEnd(m.g[1], from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(m.g[1], now: now, context: context)
+            let named = fromStartYear(m.g[1], d(a.from).y), said = named ?? m.g[1]
+            let end = inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
-                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + b.phrase + words.until)))
+                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + (named == nil ? b.phrase : Rx.strip(m.g[1])) + words.until)))
             }
             // 끝이 앞 사건에서 센 때인데 날을 못 정한다 — 시작만으로 정하지 않고 그 물음을 낸다
             if !rangeStart, case .ask(let x) = end, x.reason == .needsAnchor || x.reason == .conflict, m.g[1].unicodeScalars.contains(where: SpanReader.isMark) { return end }
