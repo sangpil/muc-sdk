@@ -82,11 +82,23 @@ public enum PreviewHost {
     private static func watchParent() {
         let parent = getppid()
         guard parent > 1 else { exit(0) }
-        let source = DispatchSource.makeProcessSource(identifier: parent, eventMask: .exit, queue: .global())
-        source.setEventHandler { exit(0) }
+        let source = exitSource(watching: parent)
         source.resume()
         parentWatch = source
         if getppid() != parent { exit(0) }   // 거는 사이에 끝났다
+    }
+
+    // 끝내기 손 둘은 메인 밖에서 불린다 — 메인 액터 함수 안에서 만들면 그 액터에 묶여 실행기 검사에 걸린다.
+    /// `pid` 가 끝나면 이 프로세스도 끝나는 손(켜기는 부르는 쪽).
+    package static func exitSource(watching pid: pid_t) -> DispatchSourceProcess {
+        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .global())
+        source.setEventHandler { exit(0) }
+        return source
+    }
+
+    /// 끝날 때 소켓 파일을 지운다 — 끝내기를 부른 스레드에서 돈다.
+    private static func removeSocketAtExit() {
+        atexit { if let p = PreviewHost.socketPath { unlink(p) } }
     }
 
     @MainActor
@@ -100,7 +112,7 @@ public enum PreviewHost {
         HostTrace.mark("등록부 셈 끝(화면 \(screens.count))")
         let fd = try UnixSocket.listen(path: path)
         socketPath = path
-        atexit { if let p = PreviewHost.socketPath { unlink(p) } }
+        removeSocketAtExit()
         HostTrace.mark("소켓 들음")
         let l = HostListener(listener: fd, hello: hello, screens: screens, onTokensChanged: onTokensChanged, onEmpty: {
             // 정상 경로는 메인(끝내기 손이 소켓 파일을 지운다) · 메인이 막혔을 때의 대비 길은 소켓 파일을 지우고 곧장
