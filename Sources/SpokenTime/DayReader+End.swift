@@ -19,7 +19,10 @@ extension DayReader {
         let reader = counted ?? SpanReader(zone: zone, words: words, direction: future ? .future : .past)
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
         let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
-        let until = Rx.groups(t, p.fromUntil)?.first.map { joined($0, Rx.groups(spaced, p.fromUntil)?.first ?? $0) }
+        let until = Rx.groups(t, p.fromUntil)?.first.map { g -> String in
+            let said = Rx.groups(spaced, p.fromUntil)?.first ?? g, bare = reader.bareEnd(said)
+            return bare == said ? joined(g, said) : Rx.strip(bare)
+        }
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
             let b = end.replacingOccurrences(of: SpanReader.gap, with: "")
             if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1 {
@@ -61,5 +64,17 @@ extension DayReader {
             let now = reader.day.noon(y, m, 1)
             return reader.tilde(reader.compared(reader.settled(plain, now: now), now: now), now: now) != nil
         }
+    }
+}
+
+extension SpanReader {
+    /// 끝 「… M월 D일」 · 「… D일」 · 「… M월」의 앞말이 날을 꾸미기만 하면 날부터의 글, 아니면 그대로 — 앞말에 때 낱말 · 수 · 센 토막이 없고
+    /// 마지막 낱말이 ㄴ · ㄹ 받침(「내 생일인 · 처음 만난 · 결혼기념일」)일 때다. 그래야 빠진 해 · 달을 꾸밈말이 없는 끝처럼 시작에서 잇는다.
+    func bareEnd(_ b: String) -> String {
+        guard let date = Rx.first(b, p.endDateTail) else { return b }
+        let lead = Rx.replacing(String(b[..<date.range.lowerBound]), p.endDateFiller, with: "")
+        guard let last = lead.split(separator: " ").last, [4, 8].contains(SpanReader.coda(last) ?? 0),
+              !lead.unicodeScalars.contains(where: SpanReader.isMark), !Rx.has(lead, p.timeWord), !Rx.has(lead, p.endDateKeeps) else { return b }
+        return String(b[date.range.lowerBound...])
     }
 }

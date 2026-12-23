@@ -174,7 +174,7 @@ struct SpanReader: Sendable {
 
     /// 끝 「M월 D일」 · 「D일」 · 「M월」(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다.
     func inheritEnd(_ bRaw: String, from a: D) -> S? {
-        let b = Rx.strip(bRaw).replacingOccurrences(of: SpanReader.gap, with: "")
+        let said = bareEnd(bRaw), b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
         let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
         if let v = Rx.ints(b, p.endMonthDay), v.count == 2 {
             var e = D(a.y, v[0], v[1]); if e < a { e = D(a.y + 1, v[0], v[1]) }
@@ -186,7 +186,7 @@ struct SpanReader: Sendable {
         }
         if let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]) {
             let y = v[0] < a.m ? a.y + 1 : a.y
-            return S(from: D(y, v[0], 1), to: D.last(y, v[0]), rule: "absolute", soft: day.isFuzzy(bRaw), phrase: matched(p.endMonth))
+            return S(from: D(y, v[0], 1), to: D.last(y, v[0]), rule: "absolute", soft: day.isFuzzy(said), phrase: matched(p.endMonth))
         }
         return nil
     }
