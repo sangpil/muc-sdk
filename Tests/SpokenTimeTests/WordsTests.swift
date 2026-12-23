@@ -50,7 +50,7 @@ import Testing
         #expect(shifts == [3, 3, 4, 4])
     }
 
-    /// 사건 등록부 — 키는 한 번씩 · 행마다 「뒤」 꼴이 있고 「때」 꼴이 없는 행은 대학뿐(학교 꼴이 읽는다). 어림수 꼴의 낱말 = 값 표의 낱말.
+    /// 사건 등록부 — 키는 한 번씩 · 행마다 「뒤」 꼴이 있고 「때」 꼴이 없는 행은 대학뿐(학교의 때를 읽는 꼴이 맡는다). 어림수 꼴의 낱말 = 값 표의 낱말.
     @Test func countedTablesAgree() {
         let w = Words.shared
         #expect(Set(w.events.map(\.key)).count == w.events.count)

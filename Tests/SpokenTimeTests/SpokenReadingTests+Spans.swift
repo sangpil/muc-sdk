@@ -106,7 +106,7 @@ extension SpokenReadingTests {
     }
 
     /// 그 밖의 말 뒤의 「이 주 안에」는 이번 주다 — 끝 글자가 여는 말과 같은 낱말도.
-    @Test(arguments: ["", "보고서는", "나는", "가능한", "회사에서", "그리고", "아버지", "오후", "내일까지"])
+    @Test(arguments: ["", "보고서는", "나는", "가능한", "회사에서", "그리고", "할아버지", "오후", "내일까지"])
     func thisWeekAfterAnyOtherWordIsThisWeek(_ lead: String) {
         #expect(said("\(lead) 이 주 안에 끝낸다", direction: .future) == said("\(lead) 이번 주 안에 끝낸다", direction: .future), "\(lead)")
     }

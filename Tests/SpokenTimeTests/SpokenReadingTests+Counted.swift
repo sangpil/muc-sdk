@@ -59,7 +59,7 @@ extension SpokenReadingTests {
         ("결혼하고 3년 뒤에 이사했다", "ask:needsAnchor:wedding"),
         ("아이를 낳고 3년 뒤에 이사했다", "ask:needsAnchor:childbirth"),
         ("결혼 3년 뒤에 옮겼다", "ask:needsAnchor:wedding"),
-        ("졸업 이후 두 달 뒤에 취직했다", "ask:noExpression"),
+        ("졸업식 이후 두 달 뒤에 취직했다", "ask:noExpression"),
         ("그 이후 세 달 뒤에 이사했다", "ask:noExpression"),
         ("입영 세 달 뒤에 면회를 갔다", "ask:needsAnchor:military-enlist"),
         ("결혼하고 세 달 안에 이사했다", "ask:needsAnchor:wedding"),

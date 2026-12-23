@@ -35,11 +35,11 @@ struct Words: Decodable, Sendable {
     }
     struct Grade: Decodable, Sendable { let pattern: String; let offset: Int; let last: Int }
     /// 앞 사건 하나 — 맥락의 키와 그 사건을 대는 두 가지 꼴. 사건은 이 등록부에만 더한다.
-    struct Event: Decodable, Sendable {
+    struct PriorEvent: Decodable, Sendable {
         let key: String
         /// 있으면 배우자 · 낳은 아이를 대는 말이 앞에 서도 내 사건이다(출산).
         let shared: Bool?
-        /// 있으면 대학이다 — 입학 · 졸업 · 학년의 해를 이 사건의 기록에서 센다.
+        /// 있으면 대학이다 — 들어간 해 · 졸업한 해 · 학년의 해를 이 사건의 기록에서 센다.
         let university: Bool?
         /// 사건 낱말로 때를 대는 꼴(「결혼할 때」 · 「전역 후」).
         let at: [At]
@@ -53,7 +53,7 @@ struct Words: Decodable, Sendable {
         /// 있으면 시작부터 이 햇수의 구간
         let years: Int?
     }
-    /// `end` 면 그 사건이 끝난 날에서 센다(대학 졸업).
+    /// `end` 면 그 사건이 끝난 날에서 센다(대학을 졸업한 날).
     struct After: Decodable, Sendable { let pattern: String; let end: Bool? }
     struct Modifier: Decodable, Sendable { let pattern: String; let kind: SpanReader.Mod }
     struct Stage: Decodable, Sendable { let heads: [String]; let band: String?; let from: Int; let to: Int }
@@ -71,7 +71,7 @@ struct Words: Decodable, Sendable {
 
     let patterns: Patterns
     let grades: [Grade]
-    let events: [Event]
+    let events: [PriorEvent]
     let modifiers: [Modifier]
     /// 어림수 낱말의 작은 수와 큰 수.
     let approxCounts: [String: [Int]]
@@ -95,8 +95,8 @@ struct Words: Decodable, Sendable {
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).
     let gates: [String: [String]]
     /// 등록부를 차례대로 편 「때」 꼴 · 「뒤」 꼴 — 앞선 꼴이 이긴다.
-    var atForms: [(event: Event, form: At)] { events.flatMap { e in e.at.map { (e, $0) } } }
-    var afterForms: [(event: Event, form: After)] { events.flatMap { e in e.after.map { (e, $0) } } }
+    var atForms: [(event: PriorEvent, form: At)] { events.flatMap { e in e.at.map { (e, $0) } } }
+    var afterForms: [(event: PriorEvent, form: After)] { events.flatMap { e in e.after.map { (e, $0) } } }
     /// 대학을 이르는 사건의 키.
     var universityKey: String? { events.first { $0.university == true }?.key }
 
