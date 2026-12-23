@@ -69,6 +69,10 @@ import SpokenBase
         let names = Set(w.givenNames.flatMap { first, rest in rest.map { first + String($0) } })
         for others in [w.namesToo, w.notName, w.kin, w.ranks, w.posts, w.modifiers, w.actions] { #expect(names.intersection(others) == []) }
         for others in [w.notName, w.kin, w.ranks, w.posts] { #expect(w.namesToo.intersection(others) == []) }
+        #expect(w.thingsToo.subtracting(w.namesToo) == [])
+        // 땅 이름은 이름이 아닌 낱말에 풀어 든다
+        #expect(w.places.allSatisfy { $0.key.count == 1 && Set($0.value).count == $0.value.count })
+        #expect(w.places.allSatisfy { first, rest in rest.allSatisfy { w.notName.contains(first + String($0)) } })
     }
 
     /// 앱의 공개 검사가 예시 글에서 막는 갈래(의료 · 술과 약 · 계절과 명절 · 곳)의 낱말은 문서의 표가 까닭을 적은 것뿐이다 — 늘면 `Docs/SDK.md` 의 표에 줄을 더하고, 앱도 허용 목록을 고쳐야 한다.

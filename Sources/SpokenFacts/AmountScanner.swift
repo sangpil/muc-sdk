@@ -44,9 +44,12 @@ struct AmountScanner {
             let from = a.range.upperBound, end = min(k + 1 < told.count ? told[k + 1].range.lowerBound : c.count, from + MoneyText.reach)
             guard let v = a.value, v.truncatingRemainder(dividingBy: 10_000) == 0, from < end else { return [a] }
             let gap = text[from..<((from..<end).first { Sentence.ends(c, $0) } ?? end)]
-            guard let r = Rx.first(gap, p.short), let n = Double(r.g[0]).map({ $0 * 10_000 }), (v / 4...v * 2).contains(n) else { return [a] }
+            let clear = Rx.first(gap, p.short)
+            guard let r = clear ?? Rx.first(gap, p.shortUnsure), let n = Double(r.g[0]).map({ $0 * 10_000 }), (v / 4...v * 2).contains(n) else { return [a] }
             let at = from + gap.distance(from: gap.startIndex, to: r.range.lowerBound)
-            return [a, Amount(value: n, range: at..<at + r.g[0].count)]
+            // 「코트 80만 원인데 55로 샀다」 — 값으로도 치수로도 읽힌다. 「패딩 60만 원인데 95로 샀다」의 95는 치수다
+            if clear == nil, n >= v || Rx.has(gap, p.sized) { return [a] }
+            return [a, Amount(value: clear == nil ? nil : n, range: at..<at + r.g[0].count)]
         }
     }
 
@@ -101,10 +104,10 @@ struct AmountScanner {
         return j
     }
 
-    /// 띄어 쓴 만 · 억을 세는 낱자의 끝인가(「이십이 만 원」의 이).
+    /// 띄어 쓴 만 · 억이나 「원」을 세는 낱자의 끝인가(「이십이 만 원 · 이십이 원」의 이).
     private func isCounting(_ end: Int) -> Bool {
         let j = skipSpaces(end)
-        return j > end && j < c.count && letters.groups[c[j]] != nil && Rx.has(text.after(j + 1), p.unitAlone)
+        return j > end && j < c.count && (letters.groups[c[j]] != nil || String(c[j]) == words.won) && Rx.has(text.after(j + 1), p.unitAlone)
     }
 
     /// 한 덩이에서 수가 시작할 수 있는 자리 — 온 덩이 · 날 뒤(「5일3만」) · 앞 낱말의 끝 글자 뒤(「회사12만 · 친구만」).
@@ -165,9 +168,9 @@ struct AmountScanner {
         guard let first = next.first else { return false }
         switch stack.last {
         case .group(let g):
-            // 「십일조 3만 원」의 십일조는 자리가 아니다 — 조 바로 뒤에는 억을 말하고, 한글로 말한 수는 한글로 잇는다
+            // 「십일조 3만 원」의 십일조는 자리가 아니다 — 조 바로 뒤에는 억을 말하고(「일조 3억」), 한글로 말한 수는 한글로 잇는다
             if g >= 1e12 {
-                if case .digits = first, !stack.hasArabic { return false }
+                if case .digits = first, !stack.hasArabic, !next.contains(.group(1e8)) { return false }
                 if next.contains(.group(1e4)), !next.contains(.group(1e8)) { return false }
             }
             guard next.count == 1 else { return true }
@@ -223,7 +226,7 @@ struct AmountScanner {
 
     /// 한글로만 말한 수가 돈인 것이 뚜렷한가(「저녁값 삼만오천 냄」) — 앞이 돈 이름이거나 바로 뒤에서 돈이 움직인다. 「이만 가자 · 천만 다행」은 수가 아니다.
     private func isSpelled(_ s: Int, _ end: Int) -> Bool {
-        guard s == 0 || !c[s - 1].isLetter, letters.digits[c[s]] != nil, end - s > 2 || !isThis(s) else { return false }
+        guard s == 0 || !c[s - 1].isLetter, letters.digits[c[s]] != nil ? end - s > 2 || !isThis(s) : end - s > 1 else { return false }
         // 「오만 거 다 샀다」 — 수와 풀이말 사이에 이름씨가 서면 돈이 아니다
         return Rx.has(text.before(s), p.moneyLead) || deeds.said(in: end..<min(end + Self.near, c.count)).contains { $0.act.moves && Rx.has(text[end..<max(end, $0.range.lowerBound)], p.spelledGap) }
     }

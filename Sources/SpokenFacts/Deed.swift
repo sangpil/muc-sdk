@@ -31,8 +31,8 @@ enum Act: String, Decodable, CaseIterable, Sendable {
         switch self {
         case .lend, .repay, .give: .incoming
         case .borrow, .trade, .discount: .outgoing
-        case .sell, .take: toMe ? .outgoing : nil
-        case .regain, .rent, .buy, .pay, .idle, .waver: nil
+        case .sell, .take, .regain: toMe ? .outgoing : nil
+        case .rent, .buy, .pay, .idle, .waver: nil
         }
     }
 }
@@ -52,11 +52,11 @@ final class Deeds {
 
     init(_ text: MoneyText) { self.text = text }
 
-    /// 앞에서부터. 겹쳐 맞으면 자원에서 앞선 갈래가 이긴다(「안 샀다」는 산 일이 아니고 「빌려줬다」는 준 일이 아니다).
+    /// 앞에서부터. 풀이말이 앞선 갈래의 것이면 그 갈래가 이긴다(「안 샀다」는 산 일이 아니고 「빌려줬다」는 준 일이 아니다) — 앞의 말만 겹친 것(「통장에 고민 없이 100만 원 넣었다」)은 두 일이다.
     private static func read(_ text: MoneyText) -> [Deed] {
         var taken = [Bool](repeating: false, count: text.c.count), out: [Deed] = []
         for row in text.words.acts {
-            for r in text.places(row.pattern) where !r.isEmpty && !taken[r].contains(true) {
+            for r in text.places(row.pattern) where !r.isEmpty && !taken[max(r.lowerBound, text.word(r.upperBound - 1).range.lowerBound)..<r.upperBound].contains(true) {
                 out.append(Deed(act: row.act, range: r))
                 for i in r { taken[i] = true }
             }

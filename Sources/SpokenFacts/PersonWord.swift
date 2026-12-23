@@ -41,15 +41,27 @@ extension PeopleReader {
 
     /// 임자로 선 사람(「엄마가 · 지훈이가 · 민수는」).
     static func subject(_ word: String, _ w: FactWords.People) -> String? {
-        w.subject.lazy.filter { word.hasSuffix($0) && word.count > $0.count }.compactMap { person(String(word.dropLast($0.count)), w) }.first ?? fullName(word, w)
+        // 「사원가 3만 원」 — 받침 뒤의 「가 · 는」은 토씨가 아니다
+        func isTail(_ tail: String) -> Bool { word.hasSuffix(tail) && word.count > tail.count && !(w.caseOpen.prefix(2).contains(tail) && Hangul.hasFinal(word.dropLast().last ?? " ")) }
+        return w.subject.lazy.filter(isTail).compactMap { person(String(word.dropLast($0.count)), w) }.first ?? fullName(word, w)
     }
 
-    /// 성까지 부르고 「이 · 가」를 붙인 이름(「이지은이 · 최태형이 · 김보라가」) — 끝 글자가 토씨나 풀이말의 끝과 꼴이 같아도 이름이다.
+    /// 성까지 부르고 임자 토씨를 붙인 이름(「이지은이 · 최태형은 · 김보라가」) — 끝 글자가 토씨나 풀이말의 끝과 꼴이 같아도 이름이다.
+    /// 「이」를 붙여 부른 이름(「이재민이가」)은 낱말과 꼴이 같아도 이름이다 — 낱말에는 이 꼴이 서지 않는다.
     private static func fullName(_ word: String, _ w: FactWords.People) -> String? {
-        let x = String(word.dropLast()), isClosed = x.last.map(Hangul.hasFinal) ?? false
-        guard word.hasSuffix(w.calling) && isClosed || w.caseOpen.first.map(word.hasSuffix) ?? false && !isClosed else { return nil }
+        let x = String(word.dropLast()), isClosed = x.last.map(Hangul.hasFinal) ?? false, isOpenTail = w.caseOpen.first.map(word.hasSuffix) ?? false
+        if isOpenTail, called(x, w) != x, isFullName(called(x, w), w) { return called(x, w) }
+        guard [w.calling, w.after.first ?? ""].contains(where: word.hasSuffix) && isClosed || isOpenTail && !isClosed else { return nil }
         return hasGivenName(x, w, marked: true) ? x : nil
     }
+
+    /// 낱말 목록을 보지 않고 성에 흔한 이름을 이은 꼴인가(「이재민 · 배수지」).
+    static func isFullName(_ x: String, _ w: FactWords.People) -> Bool {
+        x.count == 3 && x.first.map(w.surnames.contains) ?? false && (isGiven(x.dropFirst(), w) || w.namesToo.contains(String(x.dropFirst())))
+    }
+
+    /// 낱말이기도 한 이름에 임자 토씨가 붙었나(「지수가 · 진수는」).
+    static func isNamedToo(_ word: String, _ w: FactWords.People) -> Bool { w.subject.contains { word.hasSuffix($0) && w.namesToo.contains(String(word.dropLast($0.count))) } }
 
     /// 이름으로 내지 않아도 사람인 임자인가(「첫째가 · 집주인이 · 알바생들이 · 사위가」).
     static func isFolk(_ word: String, _ w: FactWords.People) -> Bool {
@@ -58,7 +70,8 @@ extension PeopleReader {
             let base = String(word.dropLast(tail.count)), one = base.hasSuffix(w.plural) ? String(base.dropLast()) : base
             // 「회원가 3만 원」 — 받침 뒤의 「가」는 토씨가 아니다
             guard let end = base.last, !w.caseOpen.prefix(2).contains(tail) || !Hangul.hasFinal(end) else { return false }
-            return [w.folk, w.posts, w.bareKinOnly].contains { $0.contains(one) }
+            // 「이번 이사가 30만 원 들었다」 — 일 이름이기도 한 직함은 사람이 아니다
+            return !w.actions.contains(one) && [w.folk, w.posts, w.bareKinOnly].contains { $0.contains(one) }
         }
     }
 
@@ -89,8 +102,13 @@ extension PeopleReader {
         return Self.isGivenName(n, w) ? n : nil
     }
 
-    /// 가게의 이름인가(「수진 헤어 · 카페 민지가 새로 생겼다」).
-    private func isShop(_ i: Int) -> Bool { goesOn(i) && Rx.has(said[i + 1].text, p.shop) || i > 0 && goesOn(i - 1) && Rx.has(said[i - 1].text, p.shopKind) }
+    /// 가게의 이름인가(「수진 헤어 · 카페 민지가 새로 생겼다」) — 토씨가 붙은 이름(「민수가 치킨 샀다」)과 벌여 말한 이름(「민수 서연 지훈 치킨 먹었다」)은 뒤에 가게가 서도 사람이다.
+    private func isShop(_ i: Int) -> Bool {
+        if i > 0, goesOn(i - 1), Rx.has(said[i - 1].text, p.shopKind) { return true }
+        guard goesOn(i), Rx.has(said[i + 1].text, p.shop), !(i > 0 && goesOn(i - 1) && Self.isGivenName(Self.called(said[i - 1].text, w), w)) else { return false }
+        let n = Self.called(said[i].text, w)
+        return Self.isGivenName(n, w) || w.namesToo.contains(n)
+    }
 
     /// 낱말이기도 한 이름이 돈을 치른 임자로 섰나(「지수가 먼저 계산해서」) — 「지수가 올랐다」는 이름이 아니다.
     private func paying(_ i: Int) -> String? {
@@ -101,7 +119,8 @@ extension PeopleReader {
         while goesOn(j), j < i + 4 {
             j += 1
             if Rx.has(said[j].text, p.pays) { return n }
-            if Rx.has(said[j].text, p.closes) || DoerReader.isLinked(said[j].text, p) { return nil }
+            // 「진주가 박힌 반지 샀다」 — 꾸미는 풀이말의 임자다
+            if Rx.has(said[j].text, p.closes) || j == i + 1 && Rx.has(said[j].text, p.adorns) || DoerReader.isLinked(said[j].text, p) { return nil }
         }
         return nil
     }
@@ -111,13 +130,17 @@ extension PeopleReader {
         let next = i + 1 < said.count ? said[i + 1].text : "", isDoing = with.hasSuffix(w.doing), isBeside = with.hasSuffix(w.beside)
         // 「결혼하고 나서 · 퇴사하고 싶다」
         if isDoing, Rx.has(next, p.doingNext) { return false }
+        // 「술값하고 대리하고 8만 원」 — 비용과 벌인 대리는 대리운전이다
+        if w.ranks.contains(base), i > 0, goesOn(i - 1), Rx.has(parts(i - 1).base + " ", p.costLead) { return false }
         // 일 이름이기도 한 이름(「지연과 점심을 먹었다」)은 사람과 하는 일이 바로 뒤에 설 때만이다 — 「연주하고 왔다」는 풀이말이다
         if w.actions.contains(n), !isBeside { return !isDoing && isTitledName(n) && (Rx.has(next, p.social) || Self.isPerson(next, w)) }
         if Self.person(base, w) != nil || Self.hasGivenName(n, w, marked: true) || isTitledName(n) && Self.untitled(base, w) != nil { return true }
+        // 「소라하고 멍게 · 유리랑 창호」
+        if w.thingsToo.contains(n) { return isKnown(i, n) }
         // 「텐트 철수하고 · 단아하고 예쁜 그릇」
         if w.namesToo.contains(n) { return isDoing ? !isCompound(i) && !Rx.has(next, p.describes) : isBeside || isKnown(i, n) }
         // 「학생들과 소풍 · 첫째랑 키즈카페 · 회장과」
-        if said[i].text.hasSuffix(w.plural + with) || w.folk.contains(base) || w.posts.contains(base) && !w.actions.contains(base) { return true }
+        if w.folk.contains(base) || w.posts.contains(base) && !w.actions.contains(base) { return true }
         guard isDoing else { return isKnown(i, n) }
         return isLikelyName(n) && (with.hasPrefix(w.calling) || i > 0 && goesOn(i - 1) && isIntroducer(said[i - 1].text))
     }
@@ -131,7 +154,7 @@ extension PeopleReader {
             var j = i - 1
             while j > 0, goesOn(j), j > i - Self.clause, Self.person(said[j].text, w) == nil, isLikelyName(said[j].text) { j -= 1 }
             if j >= 0, !said[j].stop, leads(j) { return true }
-            if goesOn(i), Self.isPerson(said[i + 1].text, w) { return true }
+            if goesOn(i), isAmong(i + 1) { return true }
         } else if i > 1, (i - 2..<i).allSatisfy({ goesOn($0) && Self.isGivenName(Self.called(said[$0].text, w), w) }) {
             return true
         }
@@ -142,6 +165,12 @@ extension PeopleReader {
             if Rx.has(said[j].text, p.closes) || DoerReader.isLinked(said[j].text, p) { return false }
         }
         return false
+    }
+
+    /// 앞말과 벌여 말한 사람인가 — 뒤의 이름씨를 꾸미는 사람(「맥주랑 아빠 선물」의 아빠)은 아니다.
+    private func isAmong(_ i: Int) -> Bool {
+        guard Self.isPerson(said[i].text, w) else { return false }
+        return Self.person(said[i].text, w) == nil || !goesOn(i) || Rx.has(said[i + 1].text, p.counted) || Rx.has(said[i + 1].text, p.mingle)
     }
 
     /// 뒤의 말도 사람이게 하는 사람인가 — 벌여 말했거나(「엄마랑 · 민수,」) 뒤의 이름을 부르거나(「조카」) 이름이다. 「엄마 반찬이랑」의 엄마는 반찬의 주인이다.
@@ -168,7 +197,9 @@ extension PeopleReader {
                 while let last = row.last, last.sure == 0 || last.sure == 1 && !said[last.at - 1].comma && !endsRow(last.at) { row.removeLast() }
                 let isClear = row.last.map { endsRow($0.at) || isMarked($0.at) } ?? false
                 let ends = (row.first?.at, row.last?.at)
-                for r in row.drop(while: { $0.sure == 0 || $0.sure == 1 && !said[$0.at].comma }) where found[r.at] == nil {
+                // 「지원 민수 서연 셋이 만났다」 — 수가 맞으면 맨 앞의 낱말도 이름이다
+                let isWhole = row.last.flatMap { goesOn($0.at) ? Rx.groups(said[$0.at + 1].text, p.counted)?.first : nil }.flatMap { NumberWords.shared.native($0) ?? Int($0) } == row.count
+                for r in row.drop(while: { !isWhole && ($0.sure == 0 || $0.sure == 1 && !said[$0.at].comma) }) where found[r.at] == nil {
                     let isListed = (r.at == ends.0 || said[r.at - 1].comma) && (r.at == ends.1 || said[r.at].comma)
                     if r.sure == 2 || r.sure == 1 && isClear || isListed { out[r.at] = r.name }
                 }
@@ -178,13 +209,14 @@ extension PeopleReader {
         return out
     }
 
-    /// 쉼표로 벌이고 그 수를 말한 이름들(「루카스, 에밀리, 제임스 셋이서」) — 수가 맞으면 흔하지 않은 이름도 사람이다.
+    /// 쉼표로 벌이고 그 수를 말한 이름들(「루카스, 에밀리, 제임스 셋이서 만났다」) — 수가 맞고 사람과 하는 일이 바로 뒤에 서거나 뚜렷한 이름이 끼었으면 흔하지 않은 이름도 사람이다(「마라탕, 꿔바로우, 탕수육 셋이서 먹고」는 아니다).
     func counted() -> [Int: String] {
         var out: [Int: String] = [:]
         for i in said.indices {
             guard let g = Rx.groups(said[i].text, p.together), let n = g.first(where: { !$0.isEmpty }).flatMap({ NumberWords.shared.native($0) ?? Int($0) }), n > 1, n <= min(i, Self.most) else { continue }
             let row = (i - n)..<i, names = row.map { Self.called(said[$0].text, w) }
             guard row.dropLast().allSatisfy({ said[$0].comma }), goesOn(i - 1), i == n || !said[i - n - 1].comma, names.allSatisfy(isName) else { continue }
+            guard goesOn(i) && Rx.has(said[i + 1].text, p.mingle) || names.contains(where: { Self.isGivenName($0, w) || w.namesToo.contains($0) }) else { continue }
             for (at, name) in zip(row, names) { out[at] = name }
         }
         return out
@@ -245,11 +277,29 @@ extension PeopleReader {
         return n > 0 ? n : nil
     }
 
+    /// 돈 이름 앞에 벌여 말한 임자의 수(「엄마 아빠 용돈」 = 2) — 하나면 nil. `isJoined` 는 상대 토씨로 이었나(「언니랑 엄마 용돈」의 언니는 함께 준 사람일 수 있다).
+    func owners() -> (n: Int, isJoined: Bool)? {
+        guard let last = said.indices.last, last > 1, Rx.has(said[last].text, p.giftNoun) else { return nil }
+        // 「이모랑 이모부가 용돈 5만 원씩 주셨다」의 이모부는 준 사람이다
+        if kin(at: last - 1)?.marked ?? (w.caseOpen.first.map(said[last - 1].text.hasSuffix) ?? false) { return nil }
+        let n = row(endingAt: last - 1)
+        return n > 1 ? (n, parts(last - 2).with != nil) : nil
+    }
+
+    /// 저마다 준 임자의 수(「할머니 할아버지가 5만 원씩」 = 2) — 하나면 nil.
+    func givers() -> Int? {
+        guard let last = said.indices.last(where: { Self.subject(said[$0].text, w) != nil }) else { return nil }
+        let n = row(endingAt: last)
+        return n > 1 ? n : nil
+    }
+
     /// 글의 끝에 벌여 말한 사람의 수(「태호, 준기, 성훈」 = 3) — 끝이 사람이 아니면 0.
     func lastRow() -> Int { said.isEmpty ? 0 : row(endingAt: said.count - 1) }
 
     private func row(endingAt last: Int) -> Int {
-        let names = people()
+        var names = people()
+        // 「아빠한테서 엄마한테 만 원씩」 — 돈이 나온 사람은 받는 이가 아니다
+        for i in said.indices where Rx.has(said[i].text, p.fromWhom) { names[i] = nil }
         // 띄어 쓴 호칭(「지훈 씨한테」)이 이르는 사람은 앞 낱말에 섰다
         func place(_ i: Int) -> Int? {
             if names[i] != nil { return i }
@@ -258,7 +308,8 @@ extension PeopleReader {
         guard let end = place(last) else { return 0 }
         var n = 1, i = end - 1
         while i >= 0 {
-            if w.links.contains(said[i].text) { i -= 1; continue }
+            // 「김 대리랑 박 대리한테」의 박은 뒤의 직함에 딸린 성이다
+            if w.links.contains(said[i].text) || said[i].text.count == 1 && names[i + 1] != nil && said[i].text.allSatisfy(w.surnames.contains) { i -= 1; continue }
             guard lists(i), let at = place(i) else { break }
             (n, i) = (n + 1, at - 1)
         }

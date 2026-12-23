@@ -8,6 +8,8 @@ extension RoleReader {
         let gap = between(k)
         if Rx.has(gap, p.either) { return true }
         if gap.allSatisfy(\.isWhitespace), Rx.has(after(k), p.around) { return true }
+        // 「5만 원에서 7만 원 예상된다」
+        if isFrom(k - 1), Rx.has(after(k), p.spanned) { return true }
         return Rx.has(after(k - 1), p.doubt) && Rx.has(after(k), p.doubt)
     }
 
@@ -19,7 +21,8 @@ extension RoleReader {
     /// 앞 금액을 셈한 끝의 값인가(「과태료 4만 원 미리 내서 3만 2천 원 · 6만 원에 3만 원 추가해서 9만 원」) — 딴 물건을 말하지 않고 까닭만 이었다.
     func isOutcome(_ k: Int) -> Bool {
         guard k > 0, said[k - 1].goesOn, said[k].span.lowerBound == said[k].amount.range.lowerBound, Rx.has(text[said[k - 1].rest], p.outcome) else { return false }
-        guard let before = said[k - 1].amount.value, let now = said[k].amount.value else { return false }
+        // 「5만 원 냈으니 2만 원 받아야 한다」 — 돌려받을 돈이다
+        guard !Rx.has(after(k), p.owed), let before = said[k - 1].amount.value, let now = said[k].amount.value else { return false }
         // 「5만 원 할인 5천 원 해서 4만 5천 원」 — 깎은 몫 뒤의 값은 그 앞의 값보다 작다
         if role(k - 1) == .cut { return k > 1 && said[k - 2].amount.value.map { now < $0 } ?? false }
         return role(k - 1) == .extra ? now > before : now < before
@@ -51,6 +54,8 @@ extension RoleReader {
         let own = text[said[k].span.lowerBound..<said[k].amount.range.lowerBound]
         var gap = text[said[k - 1].rest.lowerBound..<said[k].span.lowerBound]
         if isSwapped(k - 1) || isBareTag(k - 1) || Rx.has(lead(k), p.arrow) { return false }
+        // 「12만 원 나왔는데 상담원이랑 실랑이 끝에 6만 원만 냈다」 — 그 값을 두고 이야기한 뒤의 금액이다
+        if isAsked(k - 1), Rx.has(gap, p.talked) { return false }
         // 「택배비 포함 4만 원인데 택배비 3천 원 빼 줬다 · 카드 할인 5백 원」 — 앞에서 말한 것이나 할인의 이름은 딴 물건이 아니다
         if [.cut, .extra].contains(role(k)) { return Rx.has(gap, p.settled) }
         if !own.isEmpty, Rx.has(own, p.ownNoun) { return true }
@@ -64,7 +69,7 @@ extension RoleReader {
 
     /// 깎거나 얹은 몫이 어느 값의 것인지 갈리나 — 딴 물건의 이름이 앞에 섰다(「커피 4천 원 빵 2천 원 할인」). 「택배비 포함 4만 원인데 택배비 3천 원 빼 줬다 · 첫구매 쿠폰 5천 원」은 앞 금액의 몫이다.
     func isBlurred(_ k: Int) -> Bool {
-        let gap = text[said[k - 1].rest.lowerBound..<said[k].amount.range.lowerBound]
+        let gap = lead(k)
         guard let last = words(gap).last, !isNeutral(last), !Rx.has(last, p.cutName), !Rx.has(gap, p.cutLead), !Rx.has(gap, p.ofThing) else { return false }
         if lead(k - 1).contains(last) || Rx.has(after(k), p.attached) { return false }
         // 「5만 원인데 배송비 3천 원 추가 · 수리비 10만 원 나왔는데 부품값 2만 원은 빼 주심」 — 한 값에 딸린 비용이다
