@@ -307,7 +307,8 @@ extension SpanReader {
         let key = event.flatMap { e in e.again && e.key.map({ anchors($0, context).count }) ?? 0 < 2 ? nil : e.key }
         let end = event?.end ?? false
         let days = (key.map { anchors($0, context) } ?? []).compactMap { end ? $0.end : $0.start }.map(d).sorted()
-        return Base(key: key, days: said.map { s in days.filter { inside($0, s) } } ?? days, said: said, again: event?.again ?? false)
+        let near = said.map { s in days.filter { inside($0, s) } } ?? days
+        return Base(key: key, days: near, said: said, again: event?.again ?? false && near.first == days.first)
     }
 
     /// 앞 말의 끝에 선 사건 — 키(남의 사건이면 nil) · 다시 겪었나 · 끝에서 세는가 · 사건 낱말이 시작하는 글자 자리.

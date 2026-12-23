@@ -37,7 +37,7 @@ extension SpanReader {
         let days: [D]
         let said: S?
         var stated = false
-        /// 다시 겪은 사건인가(「새 회사에 들어가고」) — 첫 기록은 그 일이 아니다.
+        /// 다시 겪은 사건인데(「새 회사에 들어가고」) 첫 기록이 날에 들었는가 — 첫 기록은 그 일이 아니다.
         var again = false
 
         /// 달력의 걸음(「이튿날 · 이듬해」)을 재는 곳 — 그 때가 든 날 · 주 · 달 · 해로 넓힌다(「작년 12월」의 이듬해는 올해다). 해를 넘긴 계절은 시작한 해의 것이다(「겨울에 결혼했고」의 1월도 그렇다).
@@ -106,15 +106,15 @@ extension SpanReader {
         let conflict = { (candidates: [S]) in direct ? nil : Counted.Answer.ask(.conflict, from.key, candidates.map(finish)) }
         // 지난 일인지는 넓힌 구간이 아니라 센 날로 가린다(9월 20일의 「한 달 뒤」는 10월 1일이 아니라 10월 20일이다)
         if !from.days.isEmpty {
-            var spans: [(s: S, day: D)] = []
-            for a in from.days {
+            let days = past ? from.days.filter { t.early(from: $0) <= today } : from.days
+            var spans: [S] = []
+            for a in days {
                 let s = count(from: a, t, phrase: phrase)
-                if !spans.contains(where: { $0.s.from == s.from && $0.s.to == s.to }) { spans.append((s, t.early(from: a))) }
+                if !spans.contains(where: { $0.from == s.from && $0.to == s.to }) { spans.append(s) }
             }
-            let possible = (past ? spans.filter { $0.day <= today } : spans).map(\.s)
-            if possible.count > 1 { return conflict(possible) }
-            // 다시 겪은 일인데 뒤의 기록이 모두 오늘을 넘어 첫 기록만 남으면 그 날을 모른다
-            return from.again && possible.count < spans.count ? conflict([]) : possible.first.map { .span($0) } ?? conflict([])
+            if spans.count > 1 { return conflict(spans) }
+            // 다시 겪은 일인데 뒤의 기록이 오늘을 넘어 첫 기록만 남으면 그 날을 모른다
+            return from.again && days.count < from.days.count ? conflict([]) : spans.first.map { .span($0) } ?? conflict([])
         }
         if let said = from.said {
             return past && t.early(from: said.from) > today ? conflict([]) : .span(shift(said, t, phrase: phrase))

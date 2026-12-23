@@ -218,7 +218,7 @@ struct DoerReader {
             if passed.via == nil, !isHumble, isWholeRow(w) { return passed.hasCome ? nil : passed.isCaused ? .unclear : .other }
             // 「친구 둘이 3만 원씩 냈고」 — 나를 넣어 세었는지 갈린다
             if passed.via == nil, act == .pay, Rx.has(w.text, p.counted), k + 1 < before.count, PeopleReader.personWord(before[k + 1].text, text.words.people) != nil { return .unclear }
-            if let who = isMe ? .me : isPlace(w.text, act, whom, told, isNext: k == 0) ? nil : named(w.text, act, whom), !isOwner(w.text, of: next) {
+            if let who = isMe ? .me : isPlace(w.text, act, whom, told, isNext: k == 0) ? nil : named(w.text, act, whom, at: before.prefix(k).allSatisfy { Rx.has($0.text, p.payerGap) } ? i : nil), !isOwner(w.text, of: next) {
                 // 「지훈이가 내가 낸 밥값을 보내 줬다 · 오빠가 대준 학원비 갚았다 · 친구가 추천한 집에서 샀다」 — 꾸미는 말의 임자다. 그 일을 한 사람은 더 앞에 선다
                 if passed.via != nil || isModified {
                     guard skip(w.text, act, isMe: isMe, &passed) else { return .other }
@@ -310,7 +310,8 @@ struct DoerReader {
 
     /// 나 아닌 임자 — 「엄마가 · 지훈이가 · 민수는 · 회사가」. 「회사에서」는 준 일의 임자일 때만이다(「은행에서 빌렸다」). 임자가 아니면 nil.
     /// 토씨 없이 부른 이름(「하준이 신발 사 줬다」)과 낱말표에 없는 임자(「손녀딸이 스카프 사 줬다」)는 흐리다.
-    private func named(_ word: String, _ act: Act, _ whom: Who? = nil) -> Who? {
+    /// `i` 는 임자와 풀이말 사이에 금액 · 부림말 · 어찌말만 섰을 때 그 풀이말의 자리다.
+    private func named(_ word: String, _ act: Act, _ whom: Who? = nil, at i: Int? = nil) -> Who? {
         let people = text.words.people
         if Rx.has(word, p.someone) || [.give, .repay, .lend, .pay].contains(act) && Rx.has(word, p.payer) || [.give, .repay, .lend].contains(act) && Rx.has(word, p.stranger) { return .other }
         if PeopleReader.subjectWord(word, people) != nil {
@@ -319,6 +320,10 @@ struct DoerReader {
             return name != word && name.count == 2 && PeopleReader.isGivenName(name, people) ? .unclear : .other
         }
         if PeopleReader.isFolk(word, people) { return .other }
+        // 「지수가 3만 원 냈다 · 정지선이 3만 원 냈다」 — 낱말과 꼴이 같은 이름도 돈을 치른 임자로 서면 사람이다(「진주는 3만 원에 샀다」의 진주는 산 것이기도 하다)
+        // 낱말로 더 쓰는 이름(「배수지가 3만 원 줬다」)은 치른 일에서만 사람이고 준 일에서는 갈린다
+        let isWordy = [.give, .repay, .lend].contains(act) && people.notName.contains(String(word.dropLast()))
+        if let i, !isWordy, PeopleReader.isNamedPayer(word, people), Rx.has(text.word(i).text, p.pays) { return .other }
         // 「이모만 3만 원 줬다」 — 준 사람인지 받은 사람인지 갈린다
         if let who = Rx.groups(word, p.onlyHim), PeopleReader.personWord(who[0], people) != nil { return [.pay, .buy].contains(act) && !who[1].isEmpty ? .other : .unclear }
         // 「지수가 민수에게 3만 원 줬다」 — 받는 이를 말했으면 낱말이기도 한 이름도 준 사람이다
@@ -326,7 +331,6 @@ struct DoerReader {
         if [.give, .repay, .lend].contains(act) {
             // 「도윤씨 3만 원 보내 줌」 — 준 사람인지 받은 사람인지 갈린다
             if word.hasSuffix(people.mister), PeopleReader.untitled(word, people) != nil { return .unclear }
-            // 「배수지가 3만 원 줬다」 — 낱말과 꼴이 같은 이름이다
             if people.subjectMarks.contains(where: { word.hasSuffix($0) && PeopleReader.isFullName(String(word.dropLast($0.count)), people) }) { return .unclear }
         }
         return [.buy, .pay, .sell, .rent].contains(act) && Rx.has(word, p.stranger) ? .unclear : nil

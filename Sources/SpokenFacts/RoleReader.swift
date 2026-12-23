@@ -106,6 +106,12 @@ struct RoleReader {
     /// 치르고 거슬러 받은 돈인가(「5만 원 내고 만 원 거슬러 받았다 · 거스름돈 2만 원」) — 치른 값에서 빠진다.
     func isChange(_ k: Int) -> Bool { k > 0 && saysChange(k) }
 
+    /// 앞 거래와 딴 곳에서 받은 거스름돈인가(「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」) — 앞에서 말한 곳이거나 그곳을 되짚으면(「거기에서」) 같은 거래의 것이다.
+    func isOtherPlace(_ k: Int) -> Bool {
+        guard !said[k - 1].goesOn, !Rx.has(lead(k), p.samePlace), let named = Rx.groups(lead(k), p.placeLead)?.first else { return false }
+        return !text.lead(to: said[k - 1].span.upperBound, from: 0).contains(named)
+    }
+
     func saysChange(_ k: Int) -> Bool { Rx.has(after(k), p.change) || Rx.has(lead(k), p.changeLead) }
 
     /// 앞 금액의 몫을 비율로 다시 말했나(「3만 원인데 3천 원, 10% 할인」).
@@ -155,8 +161,9 @@ struct RoleReader {
     private func off(in rest: String) -> Double? {
         let cuts = Rx.all(rest, p.percent)
         guard let first = Rx.first(rest, p.half)?.range ?? cuts.first else { return 0 }
-        // 「20% 할인받고 추가 10% 할인 못 받고」 — 어느 것을 받지 못했는지 갈린다
-        if Rx.has(String(rest[first.lowerBound...]), p.missed) { return cuts.count > 1 ? nil : 0 }
+        // 「20% 할인받고 추가 10% 할인 못 받고」 — 어느 것을 받지 못했는지 갈린다(「20% 할인 못 받고 10% 할인도 못 받고」는 둘 다 못 받았다)
+        let isAllMissed = zip(cuts, cuts.dropFirst().map(\.lowerBound) + [rest.endIndex]).allSatisfy { Rx.has(String(rest[$0.lowerBound..<$1]), p.missed) }
+        if Rx.has(String(rest[first.lowerBound...]), p.missed) { return cuts.count > 1 && !isAllMissed ? nil : 0 }
         guard Rx.has(String(rest[first]), p.percent) else { return 0.5 }
         var kept = 1.0
         for cut in cuts {
@@ -249,9 +256,9 @@ struct RoleReader {
     /// 되판 값 앞에서 말한 산 값인가(「30만 원 주고 산 자전거 20만 원에 팔았다」).
     private func isBought(_ k: Int) -> Bool { k + 1 < said.count && said[k].goesOn && Rx.has(after(k), p.bought) && Rx.has(self.after(k + 1), p.sold) }
 
-    /// 뒤에 말한 값에 든 몫인가(「배송비 3천 원 포함 2만 3천 원 냈다」).
+    /// 뒤에 말한 값에 든 몫인가(「배송비 3천 원 포함 2만 3천 원 냈다」) — 그 사이에서 치른 일이 끝났으면(「배송비 3천 원 포함해서 결제했고 월급 200만 원을 받았다」) 뒤의 값은 딴 돈이다.
     private func isIncluded(_ k: Int) -> Bool {
-        guard k + 1 < said.count, said[k].goesOn, Rx.has(text[said[k].rest], p.included), let part = said[k].amount.value, let all = said[k + 1].amount.value else { return false }
+        guard k + 1 < said.count, said[k].goesOn, Rx.has(text[said[k].rest], p.included), !Rx.has(text[said[k].rest], p.settled), let part = said[k].amount.value, let all = said[k + 1].amount.value else { return false }
         return part < all
     }
 

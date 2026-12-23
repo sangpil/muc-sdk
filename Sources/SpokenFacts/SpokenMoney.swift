@@ -40,7 +40,7 @@ public enum SpokenMoney {
     /// 말한 되풀이 — 한 단위마다인 것만(「2주마다 · 두 달마다」는 nil). `amount` 가 센 달을 모두 합한 값이면(「한 달에 3만 원씩 여섯 달 냈다」 = 180,000) 그 값은 되풀이되지 않으므로 nil 이다.
     public static func cadence(_ sentence: String) -> Cadence? {
         let words = FactWords.shared
-        let s = CadenceMask.hide(sentence.precomposedStringWithCanonicalMapping, words)
+        let s = CadenceMask.hide(Hangul.composed(sentence), words)
         guard let every = words.cadence.first(where: { Rx.has(s, $0.pattern) })?.cadence else { return nil }
         return MoneyReader(sentence).isOverPeriods() ? nil : every
     }

@@ -57,7 +57,13 @@ extension SpanReader {
         var upcoming = [("stepAfter", p.stepAfter), ("stepBefore", p.stepBefore), ("stepNamed", p.stepNamed)].filter { words.may($0.0, s) }.map { Upcoming($0.1) }
         guard !upcoming.isEmpty else { return s }
         var walk = Walk(from: s.startIndex)
-        while counted.count < SpanReader.most, let step = nextStep(s, from: walk.from, &upcoming) {
+        while let step = nextStep(s, from: walk.from, &upcoming) {
+            // 여섯 번 센 뒤의 거리는 세지 않고 가린다 — 그대로 두면 지금에서 센 때로 읽힌다
+            guard counted.count < SpanReader.most else {
+                walk.edits.append((step.spot, SpanReader.hole))
+                walk.from = step.spot.upperBound
+                continue
+            }
             meet(s, step, &walk, now: now, context)
             // 사이에 풀이말이 없는 두 거리(「사흘 뒤인가 열흘 뒤」 · 「일주일 뒤, 아니 사흘 뒤」)는 이어 센 것이 아니다 — 앞의 것과 함께 그대로 둔다
             let joined = walk.left.map { !$0.loose && !s[$0.spot.upperBound..<step.spot.lowerBound].split(separator: " ").contains { closes($0) } } ?? false

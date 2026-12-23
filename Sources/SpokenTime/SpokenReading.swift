@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 // 모듈 `SpokenTime` — 계약 갈래(플랫폼 중립 · iOS · macOS · tvOS). 모듈 지도는 `Docs/SDK.md` §2.
 //   무엇       : 말한 때 읽기 — 한국어 문장 하나 + 기준 시각 + 시간대(+ 생년 · 기준 사건 · 방향)를 날의 구간 · 앵커 날 · 정밀도로(`read`) ·
@@ -41,7 +42,7 @@ public enum SpokenReading: Sendable, Hashable {
     ///   - direction: 문장이 지난 일인가 앞일인가(기본 지난 일 — `Direction`).
     public static func read(_ sentence: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let sentence = composed(sentence)
+        let sentence = Hangul.composed(sentence)
         reader.renamed = DayReader.renamed(sentence, words: .shared)
         let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: context) }
         return reader.read(text, now: now, context: context)
@@ -53,7 +54,7 @@ public enum SpokenReading: Sendable, Hashable {
     /// - Parameter direction: 방향(`Direction` — `read` 와 같은 뜻).
     public static func day(_ sentence: String, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let text = DayReader.masked(composed(sentence), words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
+        let text = DayReader.masked(Hangul.composed(sentence), words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
         return reader.storedDay(text, now: now)
     }
 
@@ -72,7 +73,7 @@ public enum SpokenReading: Sendable, Hashable {
     /// 끝 날 손이 읽는 글 — 「A부터 B까지」의 B 가 앞 사건에서 센 때면 센 토막을 자리표로 바꾼 글과 그 답을 든 손(`day` 와 같은 셈 · 빈 맥락) · 그 밖은 말한 글 그대로.
     static func endText(_ sentence: String, now: Date, zone: TimeZone, direction: Direction) -> (text: String, counted: SpanReader?) {
         var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let sentence = composed(sentence)
+        let sentence = Hangul.composed(sentence)
         let marked = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
         return reader.endsCounted(marked) ? (marked, reader) : (DayReader.masked(sentence, words: .shared), nil)
     }
@@ -80,14 +81,7 @@ public enum SpokenReading: Sendable, Hashable {
     /// 문장에 기간 신호가 있는가 — 「N박」(낱말 경계 · 빈칸을 뺀 글에서) · 「동안」 · 「…부터 …까지」(빈칸이 있는 글에서 — 「운동 안 했다」는 아니다) ·
     /// 문장의 때를 구간으로 여는 달력 물결(「5월 3일~8일」).
     public static func hasSpanSignal(_ sentence: String) -> Bool {
-        DayReader.spanSignal(DayReader.masked(composed(sentence), words: .shared), words: .shared)
-    }
-
-    /// 자모로 풀린 글(NFD)은 음절 꼴로 · 전각 숫자(U+FF10 ~ U+FF19)는 반각으로 읽는다 — 낱말과 꼴은 음절 꼴이고 수는 반각이다.
-    static func composed(_ s: String) -> String {
-        let whole = s.precomposedStringWithCanonicalMapping, wide: ClosedRange<UInt32> = 0xFF10...0xFF19
-        guard whole.unicodeScalars.contains(where: { wide.contains($0.value) }) else { return whole }
-        return String(String.UnicodeScalarView(whole.unicodeScalars.map { wide.contains($0.value) ? UnicodeScalar($0.value - 0xFEE0) ?? $0 : $0 }))
+        DayReader.spanSignal(DayReader.masked(Hangul.composed(sentence), words: .shared), words: .shared)
     }
 
     /// Whether the sentence speaks of something past or something ahead. The caller passes it from its own classification of the sentence;

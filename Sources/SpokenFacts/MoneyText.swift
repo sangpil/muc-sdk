@@ -44,7 +44,7 @@ struct MoneyText {
     var p: FactWords.Patterns { words.patterns }
 
     init(_ sentence: String, words: FactWords) {
-        s = words.slang.reduce(sentence.precomposedStringWithCanonicalMapping) { $0.contains($1.key) ? $0.replacingOccurrences(of: $1.key, with: $1.value) : $0 }
+        s = words.slang.reduce(Hangul.composed(sentence)) { $0.contains($1.key) ? $0.replacingOccurrences(of: $1.key, with: $1.value) : $0 }
         c = Array(s)
         self.words = words
         runs = Self.runs(c)

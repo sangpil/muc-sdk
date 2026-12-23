@@ -39,7 +39,7 @@ extension RoleReader {
         // 「받을 돈 7만 원 있었는데 동생이 갚았다」는 내게 돌아온 돈이고, 「빚이 3만 원 있었는데 형이 갚았다」는 남의 돈이다
         if hasOther(said) { return !isTaken && !isOthers && Rx.has(lead, p.receivable) ? .mine(.incoming) : .notMine }
         // 「형이 받을 돈 5만 원 있었는데 오늘 줬다」 — 누가 주고받았는지 갈린다
-        if isOthers, !words(said).contains(where: { Rx.has($0, p.meDoer) }) { return .mine(.unknown) }
+        if isOthers, !words(said).contains(where: { Rx.has($0, p.meDoer) || Rx.has($0, p.alone) }) { return .mine(.unknown) }
         return .mine(isTaken ? .incoming : .outgoing)
     }
 

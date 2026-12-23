@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpokenTime
 
-// 낱말 하나 · 글자 하나가 가르는 자리 — 비슷한 꼴의 다른 말을 때나 계획으로 읽지 않는다. 기준 날 2096-10-10(수) · 날은 합성 값.
+// 낱말 하나 · 글자 하나가 가르는 자리 — 비슷한 꼴의 다른 말을 때나 계획으로 읽지 않는다. 날은 합성 값.
 
 private func anchors(_ rows: [(String, String)]) -> SpokenReading.Context {
     .init(birth: nil, anchors: rows.map { .init(key: $0.0, start: day($0.1)) })
@@ -20,6 +20,10 @@ extension SaidBaseTests {
         ("2085년 3월 5일에 이사하고 사흘, 거의 잠을 못 잤다", "2085-03-05..2085-03-05 exact absolute none"),
         ("2085년 3월 5일에 입원했는데 열흘 뒤에 받는 검사가 벌써 걱정됐어", "2085-03-05..2085-03-05 exact absolute none"),
         ("2085년 3월에 이사했고 다음 달 99일에 취직했다", "2085-04-01..2085-04-30 circa relative soft"),
+        ("2085년 3월 5일에 입원했는데 열흘 뒤에 받는 검사에서 이상이 발견됐다", "2085-03-15..2085-03-15 exact relative soft"),
+        ("2085년 3월 5일에 발령받았다. 사흘 뒤에 부장 회의라서 긴장했다", "2085-03-05..2085-03-05 exact absolute none"),
+        ("2085년 3월 5일에 입원했다. 사흘 뒤에 있을 고비가 걱정됐다", "2085-03-05..2085-03-05 exact absolute none"),
+        ("2085년 3월에 가게를 열었고 2년 만에 가족을 모두 봤다", "2085-03-01..2085-03-31 month absolute none"),
     ])
     func aWordThatOnlyLooksAlike(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
@@ -57,6 +61,15 @@ extension SaidBaseTests {
         #expect(reading("2085년 3월에 이사했고 " + String(repeating: "아주 ", count: 100) + "깊이 잠들었고 5월에 결혼하고 두 달 뒤에 취직했다") == "2085-07-01..2085-07-31 circa relative soft")
     }
 
+    /// 거리가 여섯을 넘게 이어져도 지금에서 세지 않는다 — 여섯째 걸음의 때다. 사건에 맞닿아 한 번에 더한 토막들은 한 걸음이다.
+    @Test func manyDistancesInARow() {
+        let wedding = anchors([("wedding", "2085-03-05")])
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 9)) == "2085-03-11..2085-03-11 exact relative soft")
+        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 ", count: 9) + "이사했다", context: wedding) == "2085-03-06..2085-03-06 exact lifeEvent none")
+        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 6) + "하루 뒤에 이사했다", context: wedding) == "2085-03-12..2085-03-12 exact lifeEvent none")
+        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 14) + "하루 뒤에 이사했다", context: wedding) == "2085-03-17..2085-03-17 exact lifeEvent soft")
+    }
+
     /// 앞일의 글에서 빼고 말한 때(「3월 말고」)는 셀 자리도 답도 아니다 — 지금에서 센다.
     @Test(arguments: ["2085년 3월 말고 두 달 뒤에 갈래", "3월 말고 두 달 뒤에 갈래"])
     func aTimeSetAsideLookingAhead(_ sentence: String) {
@@ -68,6 +81,9 @@ extension SaidBaseTests {
         #expect(told("2085년 겨울에 결혼했고 이듬해에 이사했다", context: anchors([("wedding", "2086-01-15")])) == "2086-01-01..2086-12-31 year lifeEvent none")
         #expect(told("군대 갔다왔다. 두 달 뒤에 여행을 갔다", context: anchors([("military-enlist", "2080-01-05"), ("military-discharge", "2081-05-05")])) == "2081-07-01..2081-07-31 month lifeEvent none")
         #expect(told("새 회사에 들어가고 사흘 뒤에 이사했다", context: anchors([("first-job", "2094-01-10"), ("first-job", "2096-10-09")])) == "ask:conflict:first-job")
+        #expect(told("새 회사에 들어가고 한 달 뒤에 이사했다", context: anchors([("first-job", "2096-09-05"), ("first-job", "2096-09-20")])) == "ask:conflict:first-job")
+        #expect(told("2096년에 새 회사에 들어가고 사흘 뒤에 이사했다", context: anchors([("first-job", "2094-01-10"), ("first-job", "2096-09-01"), ("first-job", "2096-10-09")])).hasPrefix("2096-09-04..2096-09-04 exact"))
+        #expect(told("결혼한 지 사흘, 못 오던 친구가 드디어 찾아왔다", context: anchors([("wedding", "2085-03-05")])).hasPrefix("2085-03-08..2085-03-08 exact"))
         for sentence in ["결혼 10주년이 되기 전에 여행을 갔다", "결혼 10주년 전에 여행을 갔다"] {
             #expect(told(sentence, context: anchors([("wedding", "2084-05-10")])) == "ask:noExpression", "\(sentence)")
         }
@@ -77,8 +93,9 @@ extension SaidBaseTests {
     @Test func whatStandsAroundTheDeed() {
         #expect(reading("어제 열린 대회에서 우승했다. 형은 전역하고 두 달 뒤에 취직했다. 2080년에는 학생이었다") == "2096-10-09..2096-10-09 exact relative none")
         #expect(reading("2080년에 산 차를 팔았다. 판 지 엿새 됐다") == "ask:noExpression")
-        let born = SpokenReading.Context(birth: day("2000-06-01"))
-        #expect(told("고3 때 축구 경기에서 20대 3으로 이겼다. 이틀 뒤에 다시 뛰었다", context: born) == "2018-03-03..2019-03-02 circa relative soft")
-        #expect(told("20대에 이사했다. 두 달 뒤에 취직했다", context: born) == "2019-03-01..2030-02-28 period relative soft")
+        let born = SpokenReading.Context(birth: day("2055-06-01"))
+        #expect(told("고3 때 축구 경기에서 20대 3으로 이겼다. 이틀 뒤에 다시 뛰었다", context: born) == "2073-03-03..2074-03-02 circa relative soft")
+        #expect(told("20대 100곳에 지원했다", context: born).contains(" period "))
+        #expect(told("20대에 이사했다. 두 달 뒤에 취직했다", context: born) == "2074-03-01..2085-02-28 period relative soft")
     }
 }

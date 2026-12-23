@@ -217,10 +217,11 @@ struct AmountScanner {
         return Amount(value: isUnclear(before: s, after: won.end) ? nil : n.stack.money, range: range)
     }
 
+    /// 「원」 없이 말한 금액 — 사람 · 조회의 수(「승객 3만」)는 바로 뒤에서 치렀을 때만 돈이다(「승객이 3만 냈다」).
     private func bareAmount(_ s: Int, _ n: (stack: NumeralStack, end: Int)) -> Amount? {
         // 「조」로 끝난 수는 돈이 아닌 것이 더 흔하다(「피자 3조각 · 2조로 나눴다」)
         guard NumeralLetters.isArabic(c[s]) || isSpelled(s, n.end), n.stack.hasGroup, n.stack.group < 1_000_000_000_000, n.stack.last?.isUnit == true || n.stack.endsInFourDigits,
-              !Rx.has(text.after(n.end), p.otherUnit), !Rx.has(text.before(s), p.countLead) else { return nil }
+              !Rx.has(text.after(n.end), p.otherUnit), !Rx.has(text.before(s), p.countLead) || Rx.has(text.after(n.end), p.paysNext) else { return nil }
         return Amount(value: isUnclear(before: s, after: n.end) ? nil : n.stack.money, range: s..<n.end)
     }
 

@@ -71,8 +71,8 @@ struct PieceReader {
         return said[..<max(0, head.isEmpty ? k - 1 : k)].contains { !isOwn($0) }
     }
 
-    /// 값을 매긴 물건이나 값을 이르는 풀이말 · 수인가 — 딴 물건의 이름이 아니다.
-    private func isOwn(_ word: String) -> Bool { word == thingName || Rx.has(word, words.patterns.pieceLead) || number(word) != nil }
+    /// 값을 매긴 물건이나 값을 이르는 풀이말 · 수 · 때를 이르는 말 · 사람인가 — 딴 물건의 이름이 아니다.
+    private func isOwn(_ word: String) -> Bool { word == thingName || Rx.has(word, words.patterns.pieceLead) || Rx.has(word, words.patterns.pieceAside) || number(word) != nil || PeopleReader.isPerson(word, words.people) }
 
     private func isAt(_ k: Int, _ pattern: String) -> Bool { k < said.count && Rx.has(said[k], pattern) }
 

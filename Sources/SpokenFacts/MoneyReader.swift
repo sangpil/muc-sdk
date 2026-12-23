@@ -167,9 +167,9 @@ struct MoneyReader {
         return own == all || own == .mine(.unknown) || all == .mine(.unknown)
     }
 
-    /// 새 문장에서 딴 일로 말한 합인가(「택시비 3만 원 냈다. 총 5만 원을 기부했다」) — 같은 일이거나(「3만 원 보냈다. 총 5만 원 보냈다」) 쓴 돈을 이르는 말이면(「오늘 총 5만 원 썼다」) 앞의 것을 아우른다.
+    /// 새 문장에서 딴 일로 말한 합인가(「택시비 3만 원 냈다. 총 5만 원을 기부했다」) — 같은 일이거나(「3만 원 보냈다. 총 5만 원 보냈다」) 앞의 것에 더했다고 말했거나(「수수료까지 합쳐 총 11만 원」) 쓴 돈을 이르는 말이면(「오늘 총 5만 원 썼다」) 앞의 것을 아우른다.
     private func isOwnDeed(_ k: Int, _ at: Int) -> Bool {
-        guard !said[k - 1].goesOn, !roles.isSum(k), let d = doers.deed(in: said[k].about) else { return false }
+        guard !said[k - 1].goesOn, !roles.isSum(k), !Rx.has(roles.lead(k), p.addedTo), let d = doers.deed(in: said[k].about) else { return false }
         func isGiving(_ k: Int) -> Bool { Rx.has(text[said[k].rest], p.ownDeed) }
         return isGiving(k) ? !isGiving(at) : d.act != .pay && d.act != doers.deed(in: said[at].about)?.act
     }
@@ -192,8 +192,7 @@ struct MoneyReader {
 
     /// 깎거나 얹은 몫 — 이미 치른 값에는 그 몫이 들었다(「3만 원에 샀는데 5천 원 할인받은 값이다」).
     private func adjust(_ k: Int, _ at: Int, _ role: Role, _ d: inout Deal) {
-        // 「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」 — 새 문장에서 곳을 따로 말한 거스름돈은 딴 거래의 것이다
-        let isChange = roles.isChange(k) && (said[k - 1].goesOn || !Rx.has(roles.lead(k), p.placeLead))
+        let isChange = roles.isChange(k) && !roles.isOtherPlace(k)
         guard isChange || at == k - 1 && roles.isCutThenPaid(k) && doers.deed(in: said[at].about)?.act != .pay || roles.isGoods(at) && !roles.isElsewhere(k) || !isMine(at) && (!roles.isApart(k) || roles.isPriced(at) && isMine(k)) else { return d.isOver = true }
         d.parts.append(k)
         guard let now = d.value, let v = said[k].amount.value, isChange || !roles.isBlurred(k), let off = roles.off(k) else { return d.value = nil }

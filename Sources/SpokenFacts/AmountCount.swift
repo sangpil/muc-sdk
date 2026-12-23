@@ -62,7 +62,7 @@ extension RoleReader {
     func days(_ k: Int) -> Int? {
         // 「한 달 구독료가 만 원인데 석 달 치 결제했다 · 월세 50만 원 두 달 치」
         if Rx.has(lead(k), p.monthRate) || isStated(k) && !Rx.has(lead(k), p.monthCount) && !Rx.has(lead(k), p.totalLead), let n = Rx.groups(text[said[k].rest], p.monthCount)?.first { return Self.count(n) }
-        guard Rx.has(lead(k), p.dayRate), let day = Rx.groups(text[said[k].rest], p.dayCount)?.first else { return nil }
+        guard Rx.has(lead(k), p.dayRate), let day = Rx.groups(text[said[k].rest], p.dayCount)?.first(where: { !$0.isEmpty }) else { return nil }
         return text.words.days[day] ?? Int(day.dropLast()) ?? NumeralStack(Array(day.dropLast())[...])?.value.map { Int($0) }
     }
 

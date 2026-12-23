@@ -37,7 +37,7 @@ struct PeopleReader {
             if !held.isEmpty { out.append(Word(text: held)) }
             held = ""
         }
-        let c = Array(sentence.precomposedStringWithCanonicalMapping)
+        let c = Array(Hangul.composed(sentence))
         for (k, ch) in c.enumerated() {
             if Hangul.isWord(ch) { held.append(ch); continue }
             // 따옴표는 이름과 토씨를 가르지 않는다(「'민수'랑」)
