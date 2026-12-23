@@ -8,12 +8,12 @@ import SpokenBase
 struct FactWords: Decodable, Sendable {
     /// 이름 붙은 꼴 — 칸 이름이 곧 JSON 의 키다(빠진 키는 읽기 실패 · 남는 키는 시험이 잡는다).
     struct Patterns: Decodable, Sendable {
-        let end, particle, unitEnd, native, number, numberTail, numberedNoun: String
-        let vagueLead, rangeLead, rangeTail, wanting, wonWord, notMoney, otherUnit: String
-        let tag, paid, half, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, vagueCount, clauseStop: String
+        let end, particle, unitEnd, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
+        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, countLead, moneyLead: String
+        let tag, paid, settled, half, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, vagueCount, clauseStop: String
         let countedEvery, each, wonAhead: String
-        let paidOut, outgoing, moneyNoun, gained, incoming, giver, given: String
-        let hangulName, notWord, notGiven, comeVerb, doingNext, alike, loneLead, ownEvent, home: String
+        let paidOut, outgoing, moneyNoun, gained, incoming, me, near, giver, giverToOther, givenBy, given, toOther: String
+        let hangulName, notWord, notGiven, comeVerb, doingNext, alike, social, loneLead, kinTail, role, roleIs, titleIs, ownEvent, home: String
     }
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct People: Decodable, Sendable {
@@ -31,6 +31,8 @@ struct FactWords: Decodable, Sendable {
         let honorific, mister, plural, calling, household, doing: String
         /// 벌여 놓는 말 사이의 부호.
         let list: String
+        /// 말을 감싸는 부호 — 낱말을 가르지 않는다.
+        let quotes: String
         /// 사물도 자주 잇는 상대 토씨(「와 · 과」).
         let joining: Set<String>
         /// 상대 토씨 — 긴 것이 먼저다.

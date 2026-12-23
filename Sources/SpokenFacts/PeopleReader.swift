@@ -3,6 +3,11 @@ import SpokenBase
 
 /// 문장에서 사람을 읽는 손 — 낱말마다 상대 토씨 · 사람 낱말 · 호칭을 본다.
 struct PeopleReader {
+    /// 이어 선 사람 낱말을 따라가는 걸음(「사촌 언니 민지랑」) — 더 길게 이어 말하지 않는다.
+    private static let chain = 4
+    /// 쉼표로 벌인 이름을 거슬러 보는 걸음.
+    private static let list = 20
+
     struct Word {
         let text: String
         /// 바로 뒤에 쉼표가 섰다 — 벌여 놓는 말이다.
@@ -20,15 +25,17 @@ struct PeopleReader {
         self.words = words
         var out: [Word] = [], held = ""
         func close() {
-            let text = Self.trimmed(held)
-            if !text.isEmpty { out.append(Word(text: text)) }
+            if !held.isEmpty { out.append(Word(text: held)) }
             held = ""
         }
-        for ch in sentence.precomposedStringWithCanonicalMapping {
-            if ".!?\n".contains(ch) { close(); if !out.isEmpty { out[out.count - 1].stop = true } }
-            else if words.people.list.contains(ch) { close(); if !out.isEmpty { out[out.count - 1].comma = true } }
-            else if ch.isWhitespace { close() }
-            else { held.append(ch) }
+        let c = Array(sentence.precomposedStringWithCanonicalMapping)
+        for (k, ch) in c.enumerated() {
+            if Hangul.isWord(ch) { held.append(ch); continue }
+            // 따옴표는 이름과 토씨를 가르지 않는다(「'민수'랑」)
+            if words.people.quotes.contains(ch) { continue }
+            close()
+            guard !out.isEmpty else { continue }
+            if Sentence.ends(c, k) { out[out.count - 1].stop = true } else if words.people.list.contains(ch) { out[out.count - 1].comma = true }
         }
         close()
         said = out
@@ -47,9 +54,10 @@ struct PeopleReader {
             } else if let n = related(i) {
                 found[i] = n
                 for (j, n) in listed(before: i) { found[j] = n }
-            } else if let n = owner(i) ?? guest(i) ?? doer(i) ?? titled(i) { found[i] = n }
+            } else if let n = owner(i) ?? guest(i) ?? doer(i) ?? titled(i) ?? named(as: i) { found[i] = n }
         }
-        return (found.sorted { $0.key < $1.key }.reduce(into: []) { if !$0.contains($1.value) { $0.append($1.value) } }, passed)
+        var seen: Set<String> = []
+        return (found.sorted { $0.key < $1.key }.map(\.value).filter { seen.insert($0).inserted }, passed)
     }
 
     // ── 낱말 하나
@@ -79,7 +87,8 @@ struct PeopleReader {
     /// 「…님」으로 부르는 말(「팀장님」) — 「님」 홀로와 사람을 짚지 않는 말(「손님」)은 아니다.
     private static func isHonored(_ x: String, _ w: FactWords.People) -> Bool { x.count > 1 && x.hasSuffix(w.honorific) && !w.notPerson.contains(x) }
 
-    private func isKin(_ x: String) -> Bool { w.kin.contains(x) || Self.isHonored(x, w) }
+    private func isKin(_ x: String) -> Bool { Self.isKin(x, w) }
+    static func isKin(_ x: String, _ w: FactWords.People) -> Bool { w.kin.contains(x) || isHonored(x, w) }
 
     /// 사람 낱말 — `marked` 는 상대 토씨나 임자 · 부림 토씨가 붙었나.
     private func kin(at i: Int) -> (word: String, marked: Bool)? {
@@ -108,7 +117,7 @@ struct PeopleReader {
     private func titleAlone(_ i: Int) -> Bool? {
         let text = said[i].text, alone = [w.mister, w.honorific]
         if alone.contains(Self.split(text, w).base) { return true }
-        return w.case.contains { text.hasSuffix($0) && alone.contains(String(text.dropLast($0.count))) } ? false : nil
+        return Rx.has(text, p.titleIs) || w.case.contains { text.hasSuffix($0) && alone.contains(String(text.dropLast($0.count))) } ? false : nil
     }
 
     /// 이름에 붙여 쓴 호칭을 뗀 말(「민수씨 · 수빈언니 · 지훈이형」) — 호칭이 없으면 nil.
@@ -117,11 +126,17 @@ struct PeopleReader {
     }
 
     /// 이름의 꼴 — 한글 둘에서 넷 · 이름이 아닌 낱말 목록 밖.
-    private func isName(_ x: String) -> Bool { Rx.has(x, p.hangulName) && !w.notName.contains(x) && !w.modifiers.contains(x) && !w.kin.contains(x) }
+    private func isName(_ x: String) -> Bool { Rx.has(x, p.hangulName) && ![w.notName, w.notPerson, w.modifiers, w.kin].contains { $0.contains(x) } }
+
+    /// 성과 이름을 다 부른 꼴 — 세 글자이고 성씨로 열린다.
+    private func isFullName(_ x: String) -> Bool { isName(x) && x.count == 3 && x.first.map(w.surnames.contains) ?? false }
 
     /// 성씨 · 끝 글자까지 이름다운 것 — 토씨가 사람을 가리키지 않는 자리에서만 본다.
-    private func isLikelyName(_ x: String) -> Bool {
-        guard isName(x), !w.actions.contains(x), let first = x.first, let last = x.last, w.nameEnds.contains(last), !Rx.has(x, p.notGiven) else { return false }
+    private func isLikelyName(_ x: String) -> Bool { !w.actions.contains(x) && looksLikeName(x) }
+
+    /// 일 이름(「지연 · 지원」)까지 아울러 이름다운 것.
+    private func looksLikeName(_ x: String) -> Bool {
+        guard isName(x), let first = x.first, let last = x.last, w.nameEnds.contains(last), !Rx.has(x, p.notGiven) else { return false }
         if x.count == 3, !w.surnames.contains(first) { return false }
         if x.count == 4, !w.longSurnames.contains(String(x.prefix(2))) { return false }
         // 「오늘은 · 하루만」 — 이름이 아닌 낱말에 붙은 토씨. 「은」은 받침 뒤에만 붙는데 이름에서는 그 받침이 ㄴ · ㅇ 이다(「정은 · 선은」)
@@ -130,8 +145,10 @@ struct PeopleReader {
         return tail != w.after.first || Hangul.final(x[x.index(x.endIndex, offsetBy: -2)]).map { [0, 4, 21].contains($0) } ?? true
     }
 
-    /// 받침 뒤에 붙는 「이」를 뗀다(「지훈이」 → 「지훈」).
-    private static func called(_ x: String, _ w: FactWords.People) -> String { x.count >= 3 && x.hasSuffix(w.calling) ? String(x.dropLast()) : x }
+    /// 받침 뒤에 붙는 「이」를 뗀다(「지훈이」 → 「지훈」) — 받침 없는 글자 뒤의 「이」는 이름의 글자다(「김유이」).
+    private static func called(_ x: String, _ w: FactWords.People) -> String {
+        x.count >= 3 && x.hasSuffix(w.calling) && Hangul.hasFinal(x[x.index(x.endIndex, offsetBy: -2)]) ? String(x.dropLast()) : x
+    }
 
     // ── 이름이 서는 자리
 
@@ -146,8 +163,9 @@ struct PeopleReader {
     private func nameBefore(_ i: Int, sure: Bool) -> String? {
         guard i > 0, goesOn(i - 1) else { return nil }
         let (base, with) = Self.split(said[i - 1].text, w)
-        let n = Self.called(base, w)
-        return with == nil && (sure ? isName(n) : isLikelyName(n)) && !w.notName.contains(base) ? n : nil
+        // 성까지 부른 이름은 뒤에 「이」를 붙이지 않는다(「김윤이 씨」) · 「씨」가 뒤에 서면 끝 글자를 가리지 않는다(「한보검 씨가」)
+        let mister = titleAlone(i) != nil, n = mister && isFullName(base) ? base : Self.called(base, w)
+        return with == nil && (sure ? isName(n) : isLikelyName(n) || mister && isFullName(n)) && !w.notName.contains(base) ? n : nil
     }
 
     /// 상대 토씨가 붙은 이름(「지훈이랑」).
@@ -166,8 +184,11 @@ struct PeopleReader {
             // 「결혼하고 · 운동하고」는 풀이말이다
             guard isLikelyName(n), i + 1 >= said.count || !Rx.has(said[i + 1].text, p.doingNext) else { return nil }
         } else if w.joining.contains(with) {
+            let next = i + 1 < said.count ? said[i + 1].text : ""
+            // 일 이름이기도 한 이름(「지연과 점심을 먹었다」)은 사람과 하는 일이 바로 뒤에 설 때만이다
+            if w.actions.contains(n) { return looksLikeName(n) && Rx.has(next, p.social) ? n : nil }
             // 「시작과 같은 · 도출과 다른」 — 견주는 말 앞은 사물이 흔하다
-            guard !w.actions.contains(n), isLikelyName(n) || i + 1 >= said.count || !Rx.has(said[i + 1].text, p.alike) else { return nil }
+            guard isLikelyName(n) || !Rx.has(next, p.alike) else { return nil }
         }
         return isName(n) ? n : nil
     }
@@ -175,7 +196,7 @@ struct PeopleReader {
     /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들(둘부터 — 하나는 이름인지 알 수 없다: 「맑음, 지훈이랑」).
     private func listed(before i: Int) -> [(Int, String)] {
         var out: [(Int, String)] = [], n = 0, j = i - 1
-        while j >= 0, said[j].comma, !said[j].stop {
+        while j >= 0, n < Self.list, said[j].comma, !said[j].stop {
             let word = Self.called(said[j].text, w)
             if isLikelyName(word) { out.append((j, word)) } else if !isKin(said[j].text) { break }
             (n, j) = (n + 1, j - 1)
@@ -197,6 +218,12 @@ struct PeopleReader {
         let text = said[i].text
         return ([text] + w.case.filter(text.hasSuffix).map { String(text.dropLast($0.count)) })
             .lazy.compactMap { Self.untitled($0, w) }.first(where: isLikelyName)
+    }
+
+    /// 풀이말로 댄 이름 — 「상대는 서연이다」. 받침 없는 이름(「민지다」)은 풀이말(「강하다」)과 꼴이 같아 읽지 않는다.
+    private func named(as i: Int) -> String? {
+        guard i > 0, goesOn(i - 1), Rx.has(said[i - 1].text, p.role), let n = Rx.groups(said[i].text, p.roleIs)?.first else { return nil }
+        return isLikelyName(n) ? n : nil
     }
 
     /// 임자 이름 — 「채윤이 생일」 · 「하윤이네 집들이」.
@@ -223,9 +250,16 @@ struct PeopleReader {
 
     /// 사람 낱말들 바로 뒤에 이름이 서는가(「사촌 언니 민지랑」).
     private func leadsToName(_ i: Int, _ word: String) -> Bool {
-        guard w.introducers.contains(word), goesOn(i) else { return false }
-        if let next = kin(at: i + 1) { return !next.marked && leadsToName(i + 1, next.word) }
-        return (related(i + 1) ?? owner(i + 1) ?? guest(i + 1) ?? doer(i + 1) ?? titled(i + 1)) != nil || i + 2 < said.count && named(by: i + 2) != nil
+        var word = word
+        for i in i..<(i + Self.chain) {
+            guard w.introducers.contains(word), goesOn(i) else { return false }
+            guard let next = kin(at: i + 1) else {
+                return (related(i + 1) ?? owner(i + 1) ?? guest(i + 1) ?? doer(i + 1) ?? titled(i + 1)) != nil || i + 2 < said.count && named(by: i + 2) != nil
+            }
+            if next.marked { return false }
+            word = next.word
+        }
+        return false
     }
 
     /// 사람 낱말 뒤의 토씨 없는 이름(「동기 민수 결혼식」).
@@ -259,10 +293,15 @@ struct PeopleReader {
         return Rx.has(x, FactWords.shared.patterns.hangulName) && !w.notName.contains(x) ? called(x, w) : x
     }
 
-    /// 모델이 낸 이름을 규칙의 이름에 맞댄다 — 겹치면 규칙의 이름, 글에 선 사람 낱말을 품었으면 그대로(「이모처럼」), 아니면 nil(모델은 사물 · 곳을 사람으로 내기도 한다).
+    /// 모델이 낸 이름을 규칙의 이름에 맞댄다 — 겹치면 규칙의 이름, 글에 선 사람 낱말이면 그 낱말(「이모처럼」 → 이모), 아니면 nil(모델은 사물 · 곳을 사람으로 내기도 한다).
+    /// 글에 없는 말이 섞였으면 글에 선 사람 낱말만 남긴다.
     func own(_ name: String, among read: (names: [String], passed: Set<String>)) -> String? {
         if name.isEmpty { return nil }
         if let n = read.names.first(where: { $0.contains(name) || name.contains($0) }) { return n }
-        return name.split(separator: " ").map(String.init).contains { part in isKin(part) && !read.passed.contains(part) && said.contains { $0.text.hasPrefix(part) } } ? name : nil
+        let parts = name.split(separator: " ").map(String.init), kin = parts.filter { isKin($0) && !read.passed.contains($0) && stands($0) }
+        return kin.isEmpty ? nil : parts.allSatisfy(stands) ? name : kin.joined(separator: " ")
     }
+
+    /// 글에 그 낱말이 섰나 — 홀로거나 토씨가 붙은 것(「이모티콘」의 이모는 아니다).
+    private func stands(_ part: String) -> Bool { said.contains { $0.text.hasPrefix(part) && Rx.has(String($0.text.dropFirst(part.count)), p.kinTail) } }
 }

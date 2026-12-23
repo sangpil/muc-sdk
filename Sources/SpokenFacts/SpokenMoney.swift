@@ -30,7 +30,7 @@ public enum SpokenMoney {
     /// 처음 말한 금액(원). 말하지 않았거나 하나로 읽히지 않으면(「몇 만 원」 · 「5, 6만 원」) nil.
     ///
     /// 「X원짜리 N개」는 곱하고(개수를 못 읽으면 nil) 치른 값을 따로 말했으면 그것을 읽는다(「3만 원짜리를 2만 원에」).
-    /// 「원」 없이는 아라비아 수로 시작해 만 · 억을 말한 것만 읽는다(「월세 95만」).
+    /// 「원」 없이는 아라비아 수로 시작해 만 · 억을 말한 것만 읽는다(「월세 95만」) — 「원」을 단 금액이 함께 있으면 돈인 것이 뚜렷한 것만이다. 부호는 읽지 않는다(「-3만 원」 = 30,000).
     public static func amount(_ sentence: String) -> Int? { MoneyReader(sentence).read()?.value }
 
     /// 말한 되풀이 — 한 단위마다인 것만(「2주마다 · 두 달마다」는 nil).
@@ -40,21 +40,9 @@ public enum SpokenMoney {
         return words.cadence.first { Rx.has(s, $0.pattern) }?.cadence
     }
 
-    /// 돈이 움직인 쪽 — `amount` 가 읽은 금액의 것이다. 그 금액부터 다음 금액까지의 말이 먼저이고, 없으면 그 문장, 그래도 없으면 글 전체에서 본다. 한자리에 둘 다 있으면 나간 말이 이긴다.
-    /// 가까운 사람이 준 돈(「이모가 5만 원 줬다」)은 들어온 돈이다.
-    public static func direction(_ sentence: String) -> Direction {
-        let reader = MoneyReader(sentence)
-        guard let about = reader.read()?.about else { return judge(String(reader.c)) ?? .unknown }
-        let whole = reader.sentence(about.lowerBound), p = FactWords.shared.patterns
-        if Rx.has(String(reader.c[about]), p.given), Rx.has(String(reader.c[whole.lowerBound..<about.lowerBound]), p.giver) { return .incoming }
-        return [about, whole, 0..<reader.c.count].lazy.compactMap { judge(String(reader.c[$0])) }.first ?? .unknown
-    }
-
-    private static func judge(_ s: String) -> Direction? {
-        let p = FactWords.shared.patterns
-        if Rx.has(s, p.outgoing) { return .outgoing }
-        return Rx.has(s, p.incoming) ? .incoming : nil
-    }
+    /// 돈이 움직인 쪽 — `amount` 가 읽은 금액의 것이다. 가까운 사람이 준 돈(「이모가 5만 원 줬다」)은 들어온 돈이고, 그 사람이 남에게 준 돈(「이모가 5만 원을 조카한테 줬다」)은 `unknown` 이다.
+    /// 그 밖에는 그 금액부터 다음 금액까지의 말이 먼저이고, 없으면 그 문장의 나머지, 그래도 없으면 글의 나머지에서 본다(다른 금액을 말하는 자리는 보지 않는다). 한자리에 둘 다 있으면 나간 말이 이긴다.
+    public static func direction(_ sentence: String) -> Direction { MoneyReader(sentence).direction() }
 }
 
 /// 둘 이상을 단위로 센 되풀이(「2주마다」)를 가린다 — 하나를 센 것(「한 달마다」)은 그대로 둔다.
@@ -62,7 +50,7 @@ enum CadenceMask {
     static func hide(_ s: String, _ words: FactWords) -> String {
         var out = s
         for r in Rx.all(s, words.patterns.countedEvery).reversed() {
-            guard let n = Rx.groups(String(s[r]), words.patterns.countedEvery)?.first, (Int(n) ?? NumberWords.shared.native(n)) != 1 else { continue }
+            guard let n = Rx.groups(String(s[r]), words.patterns.countedEvery)?.first, (Int(n) ?? NumberWords.shared.native(Rx.strip(n))) != 1 else { continue }
             out.replaceSubrange(r, with: " ")
         }
         return out

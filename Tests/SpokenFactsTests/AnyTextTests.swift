@@ -1,0 +1,52 @@
+import Foundation
+import Testing
+@testable import SpokenFacts
+
+// 아무 글이나 — 어떤 글에서도 멈추지 않고, 글의 길이보다 빠르게 느려지지 않는다. 낱말은 모두 지은 것이다.
+
+@Suite struct AnyTextTests {
+    /// 같은 씨앗이면 늘 같은 글이다.
+    struct Dice: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
+    static let bits = ["3", "15", "1,000", "12345", "1.5", "0", "99999999999999999999", "만", "천", "백", "십", "억", "조", "원", "여", "일", "이", "삼", "한", "두", "열", "스무", "한두", "몇", "짜리", "권", "개", "장", "켤레",
+                       "에", "을", "이", "가", "주고", "내고", "반값", "반값에", "샀다", "받았다", "냈다", "받고", "사고", "\n", "\r\n", ",", ".", "!", "~", "-", " ", " ", " ", "이모가", "이모", "지훈이랑", "지훈이", "조카한테", "줬다", "친구", "만원 버스",
+                       "씨", "님", "씨가", "상대는", "서연이다", "매달", "달마다", "한 달에", "씩", "한 번", "월", "랑", "와", "하고", "네", "생일", "😀", "e\u{301}", "\u{1112}\u{1161}\u{11AB}", "\u{1100}", "\u{200B}", "원고료", "12:30", "월세"]
+
+    @Test(arguments: [1, 2, 3, 4] as [UInt64]) func neverStops(_ seed: UInt64) {
+        var dice = Dice(state: seed)
+        for _ in 0..<150 {
+            let s = (0..<Int.random(in: 1...14, using: &dice)).map { _ in Self.bits.randomElement(using: &dice)! }.joined(separator: Bool.random(using: &dice) ? "" : " ")
+            let amount = SpokenMoney.amount(s), names = SpokenPeople.names(s), direction = SpokenMoney.direction(s)
+            #expect(amount.map { $0 > 0 } ?? true, "\(s.debugDescription)")
+            #expect(names.allSatisfy { !$0.isEmpty }, "\(s.debugDescription)")
+            _ = SpokenMoney.cadence(s)
+            _ = SpokenPeople.names(s, model: ["이모 민수", s, ""])
+            // 풀어 쓴 글(NFD)도 같은 답이다
+            let loose = s.decomposedStringWithCanonicalMapping
+            #expect(SpokenMoney.amount(loose) == amount && SpokenMoney.direction(loose) == direction && SpokenPeople.names(loose) == names, "\(s.debugDescription)")
+        }
+    }
+
+    /// 같은 꼴을 되풀이한 긴 글 — 길이가 네 배면 시간은 그 몇 배 안이다(제곱으로 늘면 열여섯 배). 이 실이 쓴 CPU 시간만 재서 기계가 바빠도 같은 답이다.
+    @Test(arguments: [("친구 ", ""), ("만원 버스 ", ""), ("3만 ", ""), ("3만 원 ", ""), ("가은, ", "시후랑"), ("이모가 ", "5만 원 줬다"), ("가", "개")] as [(String, String)])
+    func growsWithLength(_ unit: String, _ tail: String) {
+        func seconds(_ n: Int) -> Double {
+            let s = "5천 원짜리 " + String(repeating: unit, count: n) + tail
+            let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            _ = (SpokenMoney.amount(s), SpokenMoney.direction(s), SpokenPeople.names(s))
+            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
+        }
+        _ = seconds(10)
+        let short = seconds(200), long = seconds(800)
+        #expect(long < max(short * 10, 0.05), "\(unit) \(short) → \(long)")
+    }
+}

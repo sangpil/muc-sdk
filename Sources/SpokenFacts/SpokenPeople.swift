@@ -14,9 +14,9 @@ public enum SpokenPeople {
         return (model.compactMap { reader.own(PeopleReader.clean($0), among: read) } + read.names).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
-    /// 낱말 하나가 대는 사람 낱말(「친구랑」 → 「친구」) — 상대 토씨와 「들」만 떼고 본다. 사람 낱말이 아니면 nil.
+    /// 낱말 하나가 대는 사람 낱말(「친구랑」 → 「친구」 · 「박팀장님」 → 「박팀장님」) — 상대 토씨와 「들」만 떼고 본다. 사람 낱말이 아니면 nil.
     public static func kin(_ word: String) -> String? {
-        let base = PeopleReader.split(PeopleReader.trimmed(word.precomposedStringWithCanonicalMapping), FactWords.shared.people).base
-        return FactWords.shared.people.kin.contains(base) ? base : nil
+        let w = FactWords.shared.people, base = PeopleReader.split(PeopleReader.trimmed(word.precomposedStringWithCanonicalMapping), w).base
+        return PeopleReader.isKin(base, w) ? base : nil
     }
 }

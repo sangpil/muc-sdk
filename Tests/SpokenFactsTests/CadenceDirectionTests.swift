@@ -12,6 +12,9 @@ import Testing
         ("일주일에 2만 원씩 준다", .weekly), ("한 달에 36만 원 썼다", nil), ("영상 구독 월 17,000원", .monthly), ("3월 3만 원 썼다", nil), ("도매주문 30만 원 넣었다", nil),
         ("매년 1월에 72만 원을 낸다", .yearly), ("6개월에 36만 원 한 번에 냈다", nil), ("한 달에 두 번 5만 원씩", nil), ("한 달에 한 번 5만 원", .monthly), ("일주일에 세 번 만 원씩", nil),
         ("하루에 5천 원씩", .daily),
+        // 여러 단위를 센 되풀이
+        ("열두 달마다 3만 원 낸다", nil), ("열 두 달마다 3만 원 낸다", nil), ("이 주마다 3만 원 낸다", nil), ("삼 주마다 3만 원 낸다", nil), ("육 개월마다 3만 원", nil), ("두세 달마다 3만 원", nil),
+        ("일주일마다 3만 원 낸다", .weekly), ("한 달마다 3만 원 낸다", .monthly), ("하루에 열두 번 만 원씩", nil),
     ]
 
     @Test(arguments: said) func cadence(_ s: String, _ v: SpokenMoney.Cadence?) { #expect(SpokenMoney.cadence(s) == v, "\(s)") }
@@ -34,8 +37,15 @@ import Testing
         ("엄마가 용돈 5만 원을 보냈다", .incoming), ("아빠가 10만 원 보내 줬다", .incoming), ("친구가 3만 원 갚았다", .incoming), ("동생한테 5만 원 줬다", .unknown),
         ("엄마가 동생한테 5만 원 줬다", .unknown), ("내가 5만 원 보냈다", .outgoing), ("엄마가 아파서 3만 원 보냈다", .outgoing), ("엄마가 준 용돈 3만 원으로 책을 샀다", .outgoing),
         ("할머니께서 용돈 10만 원 주셨다", .incoming), ("할머니한테 5만 원을 용돈으로 받았다", .incoming), ("3만 원 친구한테 받았다", .incoming), ("만 원짜리 세 장 받았다", .incoming),
-        ("10만원권 상품권 받았다", .incoming), ("10만 원짜리 상품권 두 장 받았다", .incoming), ("3만 원 내고 마사지 받았다", .unknown), ("50% 할인받아 3만 원", .unknown),
+        ("10만원권 상품권 받았다", .incoming), ("10만 원짜리 상품권 두 장 받았다", .incoming), ("3만 원 내고 마사지 받았다", .outgoing), ("50% 할인받아 3만 원", .unknown),
         ("3만 원 할인받았다", .unknown),
+        // 금액마다의 방향
+        ("월세 94만 냈고 보너스 5만 원 받았다", .outgoing), ("용돈 5만 원 받았고 점심에 3만 썼다", .incoming), ("3만 원짜리 상품권 한 장 받는 대신 2만 원에 샀다", .outgoing),
+        ("3만 원짜리 가방을 2만 원에 팔았고 5만 원 썼다", .incoming), ("이모가 5만 원을 조카한테 줬다", .unknown), ("이모가 5만 원을 나한테 줬다", .incoming),
+        ("이모가 5만 원 줬고 나도 냈다", .incoming), ("이모가 5만 원 주고 갔다", .incoming), ("이모가 5만 원을 함께 줬다", .incoming), ("3만 원 주고 샀다", .outgoing),
+        ("3만 원 주고 왔다", .outgoing), ("택시비 3만 원 쓰고 용돈 5만 원 받았다", .outgoing), ("택시비 3만 원, 용돈 5만 원 받았다", .unknown), ("택시비 3만 원. 용돈 5만 원 받았다", .unknown),
+        ("이모가 보낸 3만 원이 통장에 들어왔다", .incoming), ("이모가 보낸 3만 원", .incoming), ("만 원짜리 두 개 사 먹었다", .outgoing), ("이모가 나한테 3만 원 보냈다", .incoming),
+        ("이모가 어제 저한테 5만 원 주셨다", .incoming), ("이모가 조카한테 5만 원 보냈다", .unknown),
     ]
 
     @Test(arguments: said) func direction(_ s: String, _ v: SpokenMoney.Direction) { #expect(SpokenMoney.direction(s) == v, "\(s)") }

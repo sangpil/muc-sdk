@@ -49,14 +49,19 @@ struct NumeralStack {
         return true
     }
 
-    /// 억 · 조 뒤에 묶음 글자 없이 선 네 자리는 바로 아래 묶음의 수다(「1억 2천」 = 1억 2천만).
+    /// 말한 글자 그대로의 수(「일억삼천」 = 100,003,000).
+    var literal: Double? { whole(total + section + (held ?? 0)) }
+
+    /// 돈으로 말한 수 — 억 · 조 뒤에 묶음 글자 없이 자리 글자로 끝난 수나 네 자리 아라비아 수는 바로 아래 묶음의 수다(「1억 2천」 = 1억 2천만 · 「2억 500」의 500 은 그대로).
     var value: Double? {
-        var rest = section + (held ?? 0)
-        if held.map({ $0 != $0.rounded() }) ?? false { return nil }
-        if hasGroup, group > 10_000, rest > 0, rest < 10_000 { rest *= group / 10_000 }
-        let v = (total + rest).rounded()
-        return v > 0 && v < 1e15 ? v : nil
+        let rest = section + (held ?? 0)
+        guard hasGroup, group > 10_000, rest > 0, rest < 10_000, held == nil || endsInFourDigits else { return literal }
+        return whole(total + rest * group / 10_000)
     }
+
+    /// 이 아래의 바른수만 낸다 — `Double` 이 원 하나까지 가르고 `Int` 로 옮길 수 있는 크기다.
+    static let limit = 1e15
+    private func whole(_ v: Double) -> Double? { v > 0 && v < Self.limit && v == v.rounded() ? v : nil }
 
     /// 억 · 조 뒤에 선 네 자리 아라비아 수(「1억 5000」)인가.
     var endsInFourDigits: Bool { hasGroup && group > 10_000 && (held ?? 0) >= 1_000 }

@@ -3,7 +3,7 @@ import Testing
 @testable import SpokenFacts
 
 // 소비자의 규칙 시험과 같은 꼴의 문장 — 한 줄에서 금액 · 되풀이 · 방향 · 사람을 함께 잰다. 문장은 모두 지은 것이다.
-// 방향 칸의 out 은 소비자의 셈이다: 말하지 않은 방향(unknown)을 나간 돈으로 본다.
+// 방향 칸은 말한 그대로다: 말하지 않은 방향은 unknown 이다(소비자는 그것을 나간 돈으로 센다).
 
 @Suite struct RuleCaseTests {
     struct Case: Sendable, CustomTestStringConvertible {
@@ -34,7 +34,7 @@ import Testing
         Case("다다음 주 화요일에 시험이 있다."),
         Case("이번 달 말까지 보증금 200만 원을 부쳐야 한다.", 2_000_000, nil, "out"),
         Case("나흘 전에 장터에서 만 원짜리 두 개를 주고 모자를 샀다.", 20_000, nil, "out"),
-        Case("2억 3천에 전세 계약을 했다.", 230_000_000, nil, "out"),
+        Case("2억 3천에 전세 계약을 했다.", 230_000_000, nil, "unknown"),
         Case("다음 주 수요일에 민재와 서진이랑 연극을 보기로 했다.", nil, nil, "", ["민재", "서진"]),
         Case("매주 일요일 삼촌 가게에서 알바로 7만 원씩 받는다.", 70_000, .weekly, "in", ["삼촌"]),
         Case("반년 전에 이직했다"),
@@ -48,8 +48,8 @@ import Testing
         Case("매달 25일에 월급 280만 원이 들어온다.", 2_800_000, .monthly, "in"),
         Case("매달 5일 월세 50만 원 낸다", 500_000, .monthly, "out"),
         Case("매주 토요일 알바비 8만 원 들어옴", 80_000, .weekly, "in"),
-        Case("내년 3월부터 매달 보험료 45만 원", 450_000, .monthly, "out"),
-        Case("다음 달부터 매달 5일 적금 10만 원", 100_000, .monthly, "out"),
+        Case("내년 3월부터 매달 보험료 45만 원", 450_000, .monthly, "unknown"),
+        Case("다음 달부터 매달 5일 적금 10만 원", 100_000, .monthly, "unknown"),
         Case("오늘부터 매일 만 보 걷기"),
         // 돈 · 사람처럼 생긴 말
         Case("10월 3일 원고 마감했다"), Case("회사원 모임에 나갔다"), Case("3일 만에 책을 다 읽었다"), Case("몇 달 전에 이직했다"), Case("2주일 전에 이사했다"), Case("내년 3월 5일 결혼식"),
@@ -57,13 +57,13 @@ import Testing
         Case("카페 커피 1.5만 원 결제", 15_000, nil, "out"), Case("1.5억에 집을 샀다", 150_000_000, nil, "out"),
         Case("작년 12월 25일 가족 모임", nil, nil, "", ["가족"]),
         Case("철봉에 매달려 10분 버텼다. 3만 원 냈다", 30_000, nil, "out"),
-        Case("매일 커피값 5천 원", 5_000, .daily, "out"),
+        Case("매일 커피값 5천 원", 5_000, .daily, "unknown"),
         Case("민수 씨랑 점심 먹었다", nil, nil, "", ["민수"]), Case("민수씨랑 점심 먹었다", nil, nil, "", ["민수"]),
         Case("카페랑 병원 들렀다"),
         Case("아빠랑\n지훈이랑 저녁 먹었다", nil, nil, "", ["아빠", "지훈"]),
         Case("아빠랑 형이랑 같이 등산을 시작했다.", nil, nil, "", ["아빠", "형"]),
         Case("엊그제 마트에서 3만 5천 원 썼다.", 35_000, nil, "out"),
-        Case("매일 커피 4천 원", 4_000, .daily, "out"), Case("매달 월세 65만 원", 650_000, .monthly, "out"),
+        Case("매일 커피 4천 원", 4_000, .daily, "unknown"), Case("매달 월세 65만 원", 650_000, .monthly, "unknown"),
     ]
 
     @Test(arguments: cases) func readsEveryColumn(_ c: Case) {
@@ -71,7 +71,7 @@ import Testing
         #expect(amount == c.amount)
         if amount != nil {
             #expect(SpokenMoney.cadence(c.text) == c.cadence)
-            #expect((SpokenMoney.direction(c.text) == .incoming ? "in" : "out") == c.direction)
+            #expect(SpokenMoney.direction(c.text).rawValue == c.direction)
         }
         #expect(SpokenPeople.names(c.text) == c.people)
     }

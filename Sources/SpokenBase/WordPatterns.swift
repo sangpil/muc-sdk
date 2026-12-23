@@ -1,6 +1,6 @@
 import Foundation
 
-/// 자원의 꼴(정규식) 안 `{이름}` 을 같은 표의 다른 꼴로 바꿔 끼운다 — 정규식의 수량자 `{1,2}` 는 수라 겹치지 않는다.
+/// 자원의 꼴(정규식) 안 `{이름}` 을 같은 표의 다른 꼴로 바꿔 끼운다 — 정규식의 수량자(`{1,2}`)와 글자 갈래(`\\p{L}`)는 끼움이 아니다.
 package enum WordPatterns {
     package enum Failure: Error, Equatable {
         case unknownSlot(String)
@@ -13,7 +13,7 @@ package enum WordPatterns {
         return try raw.mapValues { try fill($0, from: all) }
     }
 
-    private static let slot = try! NSRegularExpression(pattern: #"\{([A-Za-z]+)\}"#)
+    private static let slot = try! NSRegularExpression(pattern: #"(?<!\\[pPN])\{([A-Za-z]+)\}"#)
 
     package static func fill(_ pattern: String, from raw: [String: String], seen: Set<String> = []) throws -> String {
         var out = pattern

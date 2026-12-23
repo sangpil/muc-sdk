@@ -7,20 +7,27 @@ struct PieceReader {
 
     /// 값표와 개수 사이에 서는 낱말의 수 — 더 멀면 다른 것의 개수다.
     private static let reach = 4
+    /// 낱말 끝에서 개수를 찾는 글자 수 — 우리말 · 한자어 수 낱말은 이보다 짧다.
+    private static let longest = 12
 
     let said: [String]
     let words: FactWords
 
     init(_ rest: String, words: FactWords) {
-        let clause = rest.split(separator: ",", omittingEmptySubsequences: false).first.map(String.init) ?? ""
-        said = clause.split(whereSeparator: \.isWhitespace).map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
+        said = Self.clause(Array(rest)).split(whereSeparator: \.isWhitespace).prefix(Self.reach + 2).map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
         self.words = words
     }
 
+    /// 첫 쉼표 앞까지 — 세 자리마다 찍은 쉼표(「1,000개」)는 마디를 끊지 않는다.
+    private static func clause(_ c: [Character]) -> ArraySlice<Character> {
+        func isDigit(_ i: Int) -> Bool { c.indices.contains(i) && NumeralLetters.isArabic(c[i]) }
+        return c[..<(c.indices.first { c[$0] == "," && !(isDigit($0 - 1) && isDigit($0 + 1)) } ?? c.endIndex)]
+    }
+
     func read() -> Pieces {
-        for (k, word) in said.enumerated().prefix(Self.reach + 2) {
+        for (k, word) in said.enumerated() {
             if let head = pieceHead(word) {
-                let found = head.isEmpty ? apart(k) : joined(head, k)
+                let found = !head.isEmpty ? pieces(head, k) : k > 0 ? pieces(said[k - 1], k - 1) : .none
                 if found != .none { return found }
             }
             if Rx.has(word, words.patterns.clauseStop) { return .none }
@@ -35,41 +42,41 @@ struct PieceReader {
         return Rx.groups(word, words.patterns.pieceWord)?.first
     }
 
-    /// 띄어 쓴 개수 — 「두 켤레」 · 「열 두 개」 · 「한 두 개」(어림).
-    private func apart(_ k: Int) -> Pieces {
-        guard k > 0 else { return .none }
-        let one = said[k - 1], front = k > 1 ? said[k - 2] : ""
-        if isUnclear(one) || (!front.isEmpty && NumberWords.shared.approxCounts[front + one] != nil) { return .unclear }
-        guard let n = count(endOf: one) else { return .none }
-        return .count(n + tens(front, before: n))
-    }
-
-    /// 단위에 붙여 쓴 개수 — 「3장 · 두켤레 · 양말두켤레」.
-    private func joined(_ head: String, _ k: Int) -> Pieces {
-        if isUnclear(head) { return .unclear }
-        guard let n = count(endOf: head) else { return .none }
-        return .count(n + (k > 0 && count(head) != nil ? tens(said[k - 1], before: n) : 0))
-    }
-
-    /// 낱말 끝의 개수 — 가장 긴 뒤 조각부터. 한 글자 수로 끝나는 명사(「만두 · 보석 · 진열」)의 끝 글자는 개수가 아니다.
-    private func count(endOf word: String) -> Int? {
-        for i in word.indices {
-            let tail = String(word[i...])
-            if i != word.startIndex, tail.count == 1, !tail.allSatisfy(NumeralLetters.isArabic), Rx.has(word, words.patterns.countedNoun) { return nil }
-            if let n = count(tail) { return n }
+    /// 단위 바로 앞의 글이 말하는 개수 — `k` 는 그 글이 선 낱말의 자리다. 띄어 쓴 수는 앞 낱말까지 잇는다(「열 두 개」 · 「3만 5천 개」 — 「한 두개」는 어림수).
+    private func pieces(_ word: String, _ k: Int) -> Pieces {
+        if isUnclear(word) { return .unclear }
+        var text = word, n = number(word), j = k - 1
+        // 낱말이 통째로 수일 때만 앞을 본다 — 「양말두켤레」의 두는 앞 낱말과 이어지지 않는다
+        guard n != nil || NumeralLetters.shared.tokens(Array(word)[...]) != nil else { return ending(word) }
+        while j >= 0 {
+            if isUnclear(said[j]) || NumberWords.shared.approxCounts[said[j] + text] != nil { return .unclear }
+            guard number(said[j]) != nil, let longer = number(said[j] + text) else { break }
+            (text, n, j) = (said[j] + text, longer, j - 1)
         }
-        return nil
+        return n.map { .count($0) } ?? (word.contains(where: NumeralLetters.isArabic) ? .unclear : .none)
     }
 
-    /// 「열 두」의 열 — 뒤가 한 자리일 때만.
-    private func tens(_ word: String, before n: Int) -> Int { n < 10 ? NumberWords.shared.nativeTens[word] ?? 0 : 0 }
+    /// 앞말에 붙여 쓴 개수(「양말두켤레 · 티셔츠3장」) — 아라비아 수가 들었으면 그 수가 통째로 개수이고, 아니면 가장 긴 뒤 조각이다.
+    /// 한 글자 수로 끝나는 명사(「만두 · 보석 · 진열」)의 끝 글자는 개수가 아니다.
+    private func ending(_ word: String) -> Pieces {
+        let c = Array(word)
+        let run = c[(c.lastIndex { !(NumeralLetters.isArabic($0) || NumeralLetters.shared.isLetter($0) || $0 == "," || $0 == ".") }.map { $0 + 1 } ?? 0)...]
+        if let digit = run.firstIndex(where: NumeralLetters.isArabic) { return number(String(run[digit...])).map { .count($0) } ?? .unclear }
+        for i in max(0, c.count - Self.longest)..<c.count {
+            if i == c.count - 1, i > 0, Rx.has(word, words.patterns.countedNoun) { return .none }
+            if let n = number(String(c[i...])) { return .count(n) }
+        }
+        return .none
+    }
 
     private func isUnclear(_ word: String) -> Bool { Rx.has(word, words.patterns.vagueCount) }
 
-    /// 개수 낱말 → 수 — 아라비아 수 · 우리말 수 · 자리 글자가 든 한자어 수(「이십」). 「이 장 · 일 장」은 개수가 아니다.
-    private func count(_ word: String) -> Int? {
-        if word.allSatisfy(NumeralLetters.isArabic) { return word.count <= 4 ? Int(word).flatMap { $0 > 0 ? $0 : nil } : nil }
+    /// 개수를 말한 글 하나 → 수 — 우리말 수 · 아라비아 수 · 자리 글자가 든 한자어 수(「이십」). 「이 장 · 일 장」은 개수가 아니다.
+    private func number(_ word: String) -> Int? {
         if let n = NumberWords.shared.native(word) { return n }
-        return SpokenNumber.sino(word).flatMap { $0 >= 10 ? $0 : nil }
+        guard let tokens = NumeralLetters.shared.tokens(Array(word)[...]) else { return nil }
+        var stack = NumeralStack()
+        guard stack.push(tokens), stack.hasArabic || stack.hasUnit else { return nil }
+        return stack.literal.map { Int($0) }
     }
 }

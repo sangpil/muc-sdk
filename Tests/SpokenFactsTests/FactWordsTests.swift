@@ -47,43 +47,16 @@ import SpokenBase
         for letters in [w.nameEnds, w.surnames] { #expect(Dictionary(grouping: letters) { $0 }.filter { $1.count > 1 }.map(\.key) == []) }
     }
 
-    /// 앱의 공개 검사가 예시 글에서 막는 갈래(의료 · 술 · 계절)의 낱말은 문서가 까닭을 적은 넷뿐이다 — 늘면 `Docs/SDK.md` 의 표에 줄을 더한다.
+    /// 앱의 공개 검사가 예시 글에서 막는 갈래(의료 · 술 · 계절)의 낱말은 문서의 표가 까닭을 적은 것뿐이다 — 늘면 `Docs/SDK.md` 의 표에 줄을 더한다.
     @Test func screenedWords() throws {
         let screened = ["카페", "병원", "약국", "의사", "진료", "치료", "수술", "입원", "검진", "처방", "술", "맥주", "소주", "와인", "담배", "봄", "여름", "가을", "겨울", "명절", "방학", "학기", "일곱"]
-        let words = try #require(String(data: Self.resource, encoding: .utf8))
-        #expect(screened.filter(words.contains) == ["카페", "병원", "약국"])
-        let numbers = try String(contentsOf: #require(NumberWords.resourceURL), encoding: .utf8)
-        #expect(screened.filter(numbers.contains) == ["일곱"])
+        let doc = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../Docs/SDK.md").standardizedFileURL, encoding: .utf8)
+        let table = doc.components(separatedBy: "| 낱말 | 자리 | 까닭 |").dropFirst().first?.components(separatedBy: "\n\n").first ?? ""
+        for (file, url) in [("words.json", FactWords.resourceURL), ("numbers.json", NumberWords.resourceURL)] {
+            let words = try String(contentsOf: #require(url), encoding: .utf8)
+            let rows = table.split(separator: "\n").filter { $0.contains("`\(file)`") }.map { $0.split(separator: "|").first.map(String.init) ?? "" }
+            let listed = Set(rows.flatMap { $0.matches(of: /「([^」]+)」/).map { String($0.1) } })
+            #expect(!listed.isEmpty && listed == Set(screened.filter(words.contains)), "\(file)")
+        }
     }
-}
-
-@Suite struct SpokenBaseTests {
-    /// 표의 크기와 값 — 줄 하나가 빠지면 빨강.
-    @Test func tables() {
-        let n = NumberWords.shared
-        let sizes: [Int] = [n.nativeCount.count, n.nativeOnes.count, n.nativeTens.count, n.sinoCount.count, n.sinoPlaces.count, n.sinoGroups.count, n.approxCounts.count]
-        #expect(sizes == [12, 13, 10, 10, 3, 3, 11])
-        #expect(n.approxCounts.values.allSatisfy { $0.count == 2 && $0[0] < $0[1] })
-        for table in [n.sinoCount, n.sinoPlaces, n.sinoGroups] { #expect(table.keys.allSatisfy { $0.count == 1 }) }
-    }
-
-    /// 1 … 99 는 모두 한 낱말로 읽힌다.
-    @Test func everyNative() {
-        let n = NumberWords.shared
-        var seen = Set(n.nativeOnes.values).union([10])
-        for (t, v) in n.nativeTens { for (o, d) in n.nativeOnes where n.native(t + o) == v + d { seen.insert(v + d) }; seen.insert(v) }
-        #expect(seen == Set(1...99))
-        #expect(n.native("열열") == nil && n.native("") == nil)
-    }
-
-    /// 끼움 — 모르는 이름 · 제 자신을 부르는 이름은 읽기 실패 · 표의 꼴이 밖에서 준 꼴을 이긴다.
-    @Test func slotsFailLoudly() throws {
-        #expect(throws: WordPatterns.Failure.unknownSlot("nope")) { try WordPatterns.fill("a{nope}", from: [:]) }
-        #expect(throws: WordPatterns.Failure.cycle("a")) { try WordPatterns.fill("{a}", from: ["a": "x{a}"]) }
-        #expect(try WordPatterns.expand(["b": "{c}+", "c": "own"], with: ["c": "given", "d": "z"]) == ["b": "own+", "c": "own"])
-        #expect(try WordPatterns.fill(#"\d{1,2}{b}"#, from: ["b": "z"]) == #"\d{1,2}z"#)
-    }
-
-    /// 긴 낱말이 먼저 서야 「열둘」이 「열」로 끊기지 않는다.
-    @Test func longerWordsFirst() { #expect(NumberWords.any(["가", "가나다", "가나"]) == "(?:가나다|가나|가)") }
 }

@@ -16,30 +16,121 @@ struct MoneyReader {
         let s = sentence.precomposedStringWithCanonicalMapping
         c = Array(s)
         self.words = words
-        masked = Rx.all(s, words.patterns.notMoney).map { s.distance(from: s.startIndex, to: $0.lowerBound)..<s.distance(from: s.startIndex, to: $0.upperBound) }
+        // 맞은 자리를 글자의 차례로 — 앞자리에서 이어 센다(처음부터 다시 세면 긴 글에서 느려진다)
+        var at = s.startIndex, n = 0
+        masked = Rx.all(s, words.patterns.notMoney).map { r in
+            let from = n + s.distance(from: at, to: r.lowerBound)
+            (at, n) = (r.upperBound, from + s.distance(from: r.lowerBound, to: r.upperBound))
+            return from..<n
+        }
     }
 
-    /// 처음 말한 금액 — 그것이 하나로 읽히지 않으면 뒤의 금액으로 메우지 않는다. `about` 은 그 금액을 말하는 자리(금액부터 다음 금액이나 문장 끝까지)다.
-    func read() -> (value: Int?, about: Range<Int>)? {
-        let won = phrases(won: true)
-        let bare = won.isEmpty || isTag(won[0].range.upperBound) ? phrases(won: false) : []
-        guard let first = won.first ?? bare.first else { return nil }
-        let later = (won + bare).filter { $0.range.lowerBound >= first.range.upperBound }.sorted { $0.range.lowerBound < $1.range.lowerBound }
-        let stop = sentence(first.range.lowerBound).upperBound
-        let about = first.range.lowerBound..<min(stop, later.first?.range.lowerBound ?? stop)
-        return (settle(first, later: later, stop: stop).map { Int($0.rounded()) }, about)
+    /// 읽은 금액. `about` 은 그 금액을 말하는 자리(금액부터 다음 금액이나 문장 끝까지), `others` 는 다른 금액들의 그 자리다.
+    struct Reading { let value: Int?; let about: Range<Int>; let others: [Range<Int>] }
+
+    /// 처음 말한 금액 — 그것이 하나로 읽히지 않으면 뒤의 금액으로 메우지 않는다.
+    func read() -> Reading? {
+        let said = phrases()
+        guard let first = said.first else { return nil }
+        let abouts = abouts(said)
+        func reading(_ value: Int?, _ k: Int) -> Reading { Reading(value: value, about: abouts[k], others: abouts.enumerated().filter { $0.offset != k }.map(\.element)) }
+        guard let each = first.value else { return reading(nil, 0) }
+        guard isTag(first.range.upperBound) else { return reading(Int(each), 0) }
+        let rest = String(c[first.range.upperBound..<abouts[0].upperBound])
+        // 「3만 원짜리를 2만 원에 샀다」 — 치른 값이 값표를 이긴다. 그 물건을 이미 사고 · 받고 · 판 뒤의 금액은 다른 일의 것이다
+        if said.count > 1, abouts[0].upperBound == said[1].range.lowerBound, Rx.has(tail(said[1].range.upperBound), words.patterns.paid), !Rx.has(rest, words.patterns.settled) {
+            return reading(said[1].value.map { Int($0) }, 1)
+        }
+        return reading(pieces(each, rest), 0)
+    }
+
+    /// 금액마다 그것을 말하는 자리 — 금액부터 다음 금액이나 문장 끝까지.
+    private func abouts(_ said: [Phrase]) -> [Range<Int>] {
+        said.enumerated().map { k, p in
+            let next = k + 1 < said.count ? said[k + 1].range.lowerBound : c.count
+            var end = p.range.upperBound
+            while end < next, !Sentence.ends(c, end) { end += 1 }
+            return p.range.lowerBound..<end
+        }
+    }
+
+    /// 금액의 방향 — 금액을 말하는 자리의 말이 먼저이고, 없으면 그 문장의 나머지, 그래도 없으면 글의 나머지다. 다른 금액을 말하는 자리는 보지 않는다.
+    func direction() -> SpokenMoney.Direction {
+        guard let r = read() else { return way(String(c)) ?? .unknown }
+        let whole = sentence(r.about.lowerBound), said = String(c[r.about]), lead = String(c[whole.lowerBound..<r.about.lowerBound]), p = words.patterns
+        if Rx.has(said, p.given) {
+            // 가까운 사람이 준 돈은 들어온 돈이고, 그 사람이 남에게 준 돈은 내 돈이 아니다
+            if Rx.has(lead, p.giverToOther) { return .unknown }
+            if Rx.has(lead, p.giver) { return Rx.has(said, p.toOther) ? .unknown : .incoming }
+        }
+        if let w = way(said) { return w }
+        if Rx.has(lead, p.givenBy) { return .incoming }
+        return way(outside(r, whole)) ?? way(outside(r, 0..<c.count)) ?? .unknown
+    }
+
+    /// 그 자리에서 다른 금액들을 말하는 자리를 뺀 글.
+    private func outside(_ r: Reading, _ whole: Range<Int>) -> String {
+        var out = "", at = whole.lowerBound
+        for o in r.others where o.lowerBound >= at && o.lowerBound < whole.upperBound {
+            out += String(c[at..<o.lowerBound]) + " "
+            at = o.upperBound
+        }
+        return at < whole.upperBound ? out + String(c[at..<whole.upperBound]) : out
+    }
+
+    /// 값표에 개수를 곱한 값 — 개수가 하나로 읽히지 않거나 셈이 넘치면 nil.
+    private func pieces(_ each: Double, _ rest: String) -> Int? {
+        let n: Double
+        switch PieceReader(rest, words: words).read() {
+        case .none: n = 1
+        case .unclear: return nil
+        case .count(let k): n = Double(k)
+        }
+        let v = (each * n * (Rx.has(rest, words.patterns.half) ? 0.5 : 1)).rounded()
+        return v < NumeralStack.limit ? Int(v) : nil
     }
 
     // ── 금액의 자리
 
-    /// 앞에서부터 — `won` 이면 「원」을 단 것, 아니면 「원」 없이 만 · 억으로 말한 아라비아 수(「95만」).
-    private func phrases(won: Bool) -> [Phrase] {
+    /// 말한 차례대로 — 「원」을 단 금액과, 「원」 없이 만 · 억으로 말한 금액(「95만」).
+    /// 「원」을 단 금액이 글에 있으면 「원」 없는 수는 돈인 것이 뚜렷할 때만 금액이다(「월세 95만 냈고 …」 — 「구독자 3만 넘어서 …」는 아니다).
+    private func phrases() -> [Phrase] {
+        let won = scan(won: true), bare = scan(won: false)
+        guard !won.isEmpty else { return bare }
+        var out: [Phrase] = [], k = 0
+        for (j, b) in bare.enumerated() {
+            while k < won.count, won[k].range.upperBound <= b.range.lowerBound { out.append(won[k]); k += 1 }
+            if k < won.count, won[k].range.overlaps(b.range) { continue }
+            let next = min(k < won.count ? won[k].range.lowerBound : c.count, j + 1 < bare.count ? bare[j + 1].range.lowerBound : c.count)
+            if isMoney(b, before: next, after: out.last) { out.append(b) }
+        }
+        return out + won[k...]
+    }
+
+    /// 「원」 없는 수가 돈인 것이 뚜렷한가 — 앞이 돈 이름이거나(「월세 95만」) 뒤에서 돈이 움직이거나(「3만 썼다」) 값표에 치른 값이다(「3만 원짜리를 2만에」).
+    private func isMoney(_ b: Phrase, before next: Int, after last: Phrase?) -> Bool {
+        let from = b.range.lowerBound, p = words.patterns
+        if Rx.has(String(c[max(0, from - 12)..<from]), p.moneyLead) { return true }
+        if let last, isTag(last.range.upperBound), Rx.has(tail(b.range.upperBound), p.paid) { return true }
+        let near = c[from..<min(next, b.range.upperBound + 40)]
+        return way(String(c[from..<(near.indices.first { Sentence.ends(c, $0) } ?? near.endIndex)])) != nil
+    }
+
+    /// 말이 이르는 돈의 방향 — 나간 말이 들어온 말을 이긴다 · 말이 없으면 nil.
+    private func way(_ s: String) -> SpokenMoney.Direction? {
+        if Rx.has(s, words.patterns.outgoing) { return .outgoing }
+        return Rx.has(s, words.patterns.incoming) ? .incoming : nil
+    }
+
+    /// 앞에서부터 — `won` 이면 「원」을 단 것, 아니면 「원」 없이 만 · 억으로 말한 아라비아 수.
+    private func scan(won: Bool) -> [Phrase] {
         var out: [Phrase] = []
-        var i = 0
+        var i = 0, m = 0
         while i < c.count {
             guard isNumberLike(i) else { i += 1; continue }
             let end = runEnd(i)
-            if let m = masked.first(where: { $0.contains(i) }) { i = max(end, m.upperBound); continue }
+            while m < masked.count, masked[m].upperBound <= i { m += 1 }
+            if m < masked.count, masked[m].contains(i) { i = max(end, masked[m].upperBound); continue }
             if let p = starts(i, end).lazy.compactMap({ phrase(from: $0, runEnd: end, won: won) }).first ?? (won ? unclear(i, end) : nil) {
                 out.append(p)
                 i = max(end, p.range.upperBound)
@@ -81,10 +172,10 @@ struct MoneyReader {
         return won ? wonPhrase(s, whole, runEnd: end, glued: glued, lone: lone) : barePhrase(s, whole)
     }
 
-    /// 띄어 쓴 뒷자리를 잇는다(「3만 5천」 · 「25 만」 · 「이백 오십만」) — 가장 긴 수.
+    /// 띄어 쓴 뒷자리를 잇는다(「3만 5천」 · 「25 만」 · 「이백 오십만」 · 「이십 삼 만」) — 가장 긴 수.
     private func extend(_ first: NumeralStack, from end: Int, won: Bool) -> (stack: NumeralStack, end: Int) {
         var stack = first, end = end
-        while let next = nextRun(end), let tokens = letters.tokens(c[next]), joins(stack, tokens, won: won) {
+        while let next = nextRun(end), let tokens = letters.tokens(c[next]), joins(stack, tokens, won: won) || isLeading(stack, tokens, next.upperBound) {
             var longer = stack
             guard longer.push(tokens) else { break }
             (stack, end) = (longer, next.upperBound)
@@ -92,11 +183,23 @@ struct MoneyReader {
         return (stack, end)
     }
 
+    /// 빈칸 뒤의 수 덩이 — 줄이 바뀌면 다른 문장이다.
     private func nextRun(_ end: Int) -> Range<Int>? {
-        var j = end
-        while j < c.count, c[j].isWhitespace { j += 1 }
+        let j = skipSpaces(end)
         guard j > end, j < c.count, isNumberLike(j) else { return nil }
         return j..<runEnd(j)
+    }
+
+    private func skipSpaces(_ i: Int) -> Int {
+        var j = i
+        while j < c.count, c[j].isWhitespace, !c[j].isNewline { j += 1 }
+        return j
+    }
+
+    /// 자리 글자 뒤의 낱자가 그 뒤의 묶음을 세는가(「이십 삼 만」의 삼).
+    private func isLeading(_ stack: NumeralStack, _ next: [NumeralToken], _ end: Int) -> Bool {
+        guard case .power = stack.last, next.count == 1, case .digit = next[0], let after = nextRun(end), let unit = letters.tokens(c[after])?.first else { return false }
+        return unit.isUnit
     }
 
     /// 빈칸 뒤의 토막이 앞의 수를 잇는가 — 자리 글자 없는 낱자(「이 · 오」)와 「원」 없는 말의 작은 수(「3만 5개」)는 잇지 않는다.
@@ -112,9 +215,11 @@ struct MoneyReader {
             }
         case .power:
             if first.isUnit { return true }
+            // 「3천 5백 · 이백 오십만」
             if next.count > 1, case .power = next[1] { return true }
             if case .digits(let n) = first { return n >= 10 && stack.hasArabic }
-            return false
+            // 「이십 삼만」
+            return next.count > 1 && next[1].isUnit
         case .digit, .digits: return first.isUnit
         case nil: return false
         }
@@ -125,8 +230,10 @@ struct MoneyReader {
         var j = end
         if j < c.count, String(c[j]) == words.over { j += 1 }
         let start = j
-        while j < c.count, c[j].isWhitespace { j += 1 }
+        j = skipSpaces(j)
         guard j < c.count, String(c[j]) == words.won, !Rx.has(tail(j + 1), words.patterns.wonWord) else { return nil }
+        // 「12:30 원고료」 — 띄어 쓴 「원…」은 그 글자로 시작하는 이름씨가 흔하다
+        if j > start, Rx.has(tail(j + 1), words.patterns.wonNoun) { return nil }
         return (j + 1, j > start)
     }
 
@@ -146,7 +253,7 @@ struct MoneyReader {
 
     private func barePhrase(_ s: Int, _ n: (stack: NumeralStack, end: Int)) -> Phrase? {
         guard NumeralLetters.isArabic(c[s]), n.stack.hasGroup, n.stack.last?.isUnit == true || n.stack.endsInFourDigits,
-              !Rx.has(tail(n.end), words.patterns.otherUnit) else { return nil }
+              !Rx.has(tail(n.end), words.patterns.otherUnit), !Rx.has(String(c[max(0, s - 12)..<s]), words.patterns.countLead) else { return nil }
         return Phrase(value: isUnclear(before: s, after: n.end) ? nil : n.stack.value, range: s..<n.end)
     }
 
@@ -166,45 +273,16 @@ struct MoneyReader {
     /// `i` 부터의 글(꼴을 맞추기에 넉넉한 길이까지).
     private func tail(_ i: Int) -> String { String(c[min(i, c.count)..<min(i + 40, c.count)]) }
 
-    // ── 「…짜리」 — 값표에 개수를 곱한다
-
+    /// 「…짜리」인가.
     private func isTag(_ end: Int) -> Bool { Rx.has(tail(end), words.patterns.tag) }
-
-    private func settle(_ p: Phrase, later: [Phrase], stop: Int) -> Double? {
-        guard let each = p.value else { return nil }
-        guard isTag(p.range.upperBound) else { return each }
-        // 「3만 원짜리를 2만 원에 샀다」 — 치른 값이 값표를 이긴다
-        if let paid = later.first(where: { $0.range.lowerBound < stop && Rx.has(tail($0.range.upperBound), words.patterns.paid) }) { return paid.value }
-        let rest = String(c[p.range.upperBound..<stop])
-        let half = Rx.has(rest, words.patterns.half) ? 0.5 : 1
-        return switch PieceReader(rest, words: words).read() {
-        case .none: each * half
-        case .unclear: nil
-        case .count(let n): each * Double(n) * half
-        }
-    }
 
     // ── 문장
 
-    /// `i` 가 든 문장 — 소수점은 문장을 끊지 않는다.
-    func sentence(_ i: Int) -> Range<Int> {
-        func ends(_ k: Int) -> Bool {
-            guard ".!?\n".contains(c[k]) else { return false }
-            return !(c[k] == "." && k > 0 && NumeralLetters.isArabic(c[k - 1]) && k + 1 < c.count && NumeralLetters.isArabic(c[k + 1]))
-        }
+    /// `i` 가 든 문장.
+    private func sentence(_ i: Int) -> Range<Int> {
         var from = min(i, c.count), to = from
-        while from > 0, !ends(from - 1) { from -= 1 }
-        while to < c.count, !ends(to) { to += 1 }
+        while from > 0, !Sentence.ends(c, from - 1) { from -= 1 }
+        while to < c.count, !Sentence.ends(c, to) { to += 1 }
         return from..<to
     }
-}
-
-/// 한글 음절의 받침.
-enum Hangul {
-    /// 받침의 차례(없으면 0) — 한글 음절이 아니면 nil.
-    static func final(_ c: Character) -> Int? {
-        guard let v = c.unicodeScalars.first?.value, (0xAC00...0xD7A3).contains(v) else { return nil }
-        return Int(v - 0xAC00) % 28
-    }
-    static func hasFinal(_ c: Character) -> Bool { final(c) ?? 0 != 0 }
 }

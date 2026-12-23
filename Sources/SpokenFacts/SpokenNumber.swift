@@ -11,6 +11,6 @@ public enum SpokenNumber {
         let c = Array(word.precomposedStringWithCanonicalMapping)
         guard c.allSatisfy(NumeralLetters.shared.isLetter), let tokens = NumeralLetters.shared.tokens(c[...]) else { return nil }
         var stack = NumeralStack()
-        return stack.push(tokens) ? stack.value.map { Int($0) } : nil
+        return stack.push(tokens) ? stack.literal.map { Int($0) } : nil
     }
 }

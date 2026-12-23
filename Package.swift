@@ -96,6 +96,7 @@ let package = Package(
         .testTarget(name: "LaunchTraceTests", dependencies: ["LaunchTrace"]),
         .testTarget(name: "SpokenTimeTests", dependencies: ["SpokenTime", "SpokenBase"]),
         .testTarget(name: "SpokenFactsTests", dependencies: ["SpokenFacts", "SpokenBase"]),
+        .testTarget(name: "SpokenBaseTests", dependencies: ["SpokenBase"]),
         // 매니페스트 ⟂ 번들 ⟂ 소스 — 소스의 필수 사유 API 쓰임을 읽어 적은 범주와 양쪽으로 맞댄다(소스는 시험이 제 자리에서 읽는다)
         .testTarget(name: "SDKPrivacyManifestTests", dependencies: ["SDKPrivacyManifest"]),
         // 표식 시험은 표식의 몸과 같은 조건(macOS ∧ 트레이트)으로 갈린다 — 꺼진 빌드에서만 「빈 모디파이어」를 잰다

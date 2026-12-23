@@ -12,7 +12,8 @@
 //      ⓐ 계약 소스의 `import` = Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 · 계약이 런타임 모듈을 물지 않는다
 //      ⓑ 런타임 소스 = + 플랫폼 프레임워크(`PLATFORM`) · 런타임 모듈 · 소스는 통째로 `#if os(macOS)`(첫 줄 · 끝 줄)
 //      ⓒ 시험 갈래 소스 = Foundation · 시험 아닌 타깃이 시험 갈래를 물지 않는다
-//      ⓓ 소스에 자식 프로세스 · 저장소 자리 가정(`Process(` · `posix_spawn` · 제 자리 위로 오르는 상대 경로 리터럴 `"../…"` · `.git` · `#filePath`) 0
+//      ⓓ 소스가 부르는 이 패키지의 모듈 ⊆ 제 타깃이 매니페스트에서 직접 문 의존(허용 목록에 든 모듈이어도 물지 않은 것을 부르면 짓는 차례에 따라 서기도 안 서기도 한다)
+//      ⓔ 소스에 자식 프로세스 · 저장소 자리 가정(`Process(` · `posix_spawn` · 제 자리 위로 오르는 상대 경로 리터럴 `"../…"` · `.git` · `#filePath`) 0
 //   ④ **공개 적합(경성 0)** — 텍스트 파일 전부(확장자를 가리지 않는다 — NUL 바이트가 없으면 글 · 데이터 · 픽스처 · 확장자 없는 파일 포함)에
 //      홈 · 볼륨 절대경로(사용자 홈 · 리눅스 홈 · 마운트한 볼륨 아래 · 물결표 홈 — OS 표준 자리 `Library` 아래는 뺀다 · `HOME`) 0 · 다른 저장소의 자리(그 파일에서 풀면 이 저장소 뿌리 밖으로 나가는 상대 경로 — `UP`) 0.
 //      일반 검사만 든다 — 특정 이름의 목록은 공개 바이트에 실으면 그 목록이 곧 누출이라 이 저장소에 두지 않는다(소비자 쪽 게이트의 몫).
@@ -149,12 +150,14 @@ const side = (f) => {
   return (m[1] === "Sources" ? RUNTIME.includes(m[2]) : runtimeTests.has(m[2])) ? "runtime" : "contract";
 };
 const allowed = { contract: CONTRACT_IMPORTS, runtime: RUNTIME_IMPORTS, test: TEST_IMPORTS };
-const badImports = [], assumptions = [], unguarded = [];
+const declared = new Map(dump.targets.map((x) => [x.name, new Set(depsOf(x))]));
+const badImports = [], undeclared = [], assumptions = [], unguarded = [];
 for (const f of walk(join(ROOT, "Sources"), (e) => e.endsWith(".swift")).concat(walk(join(ROOT, "Tests"), (e) => e.endsWith(".swift")))) {
-  const text = readFileSync(f, "utf8"), s = side(f), inTests = rel(f).startsWith("Tests/");
+  const text = readFileSync(f, "utf8"), s = side(f), inTests = rel(f).startsWith("Tests/"), own = rel(f).split("/")[1];
   text.split("\n").forEach((line, i) => {
     const m = /^\s*(?:@testable\s+|@_exported\s+)?import\s+(?:(?:struct|class|enum|protocol|func|var|typealias)\s+)?([A-Za-z_]\w*)/.exec(line);
     if (m && !allowed[s].has(m[1]) && !(inTests && (TEST.includes(m[1]) || CONTRACT.includes(m[1]) || RUNTIME.includes(m[1])))) badImports.push(`${rel(f)}:${i + 1} [${s}] — ${line.trim()}`);
+    if (m && !inTests && modules.includes(m[1]) && m[1] !== own && !declared.get(own)?.has(m[1])) undeclared.push(`${rel(f)}:${i + 1} — ${line.trim()}`);
     if (!inTests) {
       const code = line.replace(/\/\/.*$/, "");
       if (/\bProcess\s*\(|\bNSTask\b|posix_spawn|"node"|"(?:\.\.\/)+|\.git\b|#filePath/.test(code)) assumptions.push(`${rel(f)}:${i + 1} — ${line.trim()}`);
@@ -166,9 +169,10 @@ for (const f of walk(join(ROOT, "Sources"), (e) => e.endsWith(".swift")).concat(
   }
 }
 if (badImports.length) failures.push(`③ 갈래의 허용 목록 밖 import:\n    ${badImports.join("\n    ")}`);
-if (assumptions.length) failures.push(`③ⓓ 소스에 자식 프로세스 · 저장소 자리 가정:\n    ${assumptions.join("\n    ")}`);
+if (undeclared.length) failures.push(`③ⓓ 매니페스트에서 물지 않은 모듈을 부른다(Package.swift 의 그 타깃에 의존 한 줄):\n    ${undeclared.join("\n    ")}`);
+if (assumptions.length) failures.push(`③ⓔ 소스에 자식 프로세스 · 저장소 자리 가정:\n    ${assumptions.join("\n    ")}`);
 if (unguarded.length) failures.push(`③ⓑ 런타임 소스가 통째로 \`#if os(macOS)\` 안이 아니다 — ${unguarded.join(" · ")}`);
-console.log(`  ${loose.length + c2r.length + testLeak.length + badImports.length + assumptions.length + unguarded.length ? "✗" : "✓"} ③ 갈래 — 계약 ${modules.filter((m) => CONTRACT.includes(m)).length} · 런타임 ${modules.filter((m) => RUNTIME.includes(m)).length} · 시험 ${modules.filter((m) => TEST.includes(m)).length} · 허용 밖 import ${badImports.length} · 자리 가정 ${assumptions.length} · macOS 밖 런타임 ${unguarded.length}`);
+console.log(`  ${loose.length + c2r.length + testLeak.length + badImports.length + undeclared.length + assumptions.length + unguarded.length ? "✗" : "✓"} ③ 갈래 — 계약 ${modules.filter((m) => CONTRACT.includes(m)).length} · 런타임 ${modules.filter((m) => RUNTIME.includes(m)).length} · 시험 ${modules.filter((m) => TEST.includes(m)).length} · 허용 밖 import ${badImports.length} · 물지 않은 모듈 ${undeclared.length} · 자리 가정 ${assumptions.length} · macOS 밖 런타임 ${unguarded.length}`);
 
 // ④ 공개 적합 — 텍스트 파일 전부(NUL 없는 파일 · 확장자 무관 · 빌드 산출 · git 밖)
 const hits = [];
