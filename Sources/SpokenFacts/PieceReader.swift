@@ -14,7 +14,7 @@ struct PieceReader {
     let words: FactWords
 
     init(_ rest: String, words: FactWords) {
-        said = Self.clause(Array(rest)).split(whereSeparator: \.isWhitespace).prefix(Self.reach + 2).map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
+        said = Array(Self.clause(Array(rest)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach + 2))
         self.words = words
     }
 
@@ -27,7 +27,7 @@ struct PieceReader {
     func read() -> Pieces {
         for (k, word) in said.enumerated() {
             if let head = pieceHead(word) {
-                let found = !head.isEmpty ? pieces(head, k) : k > 0 ? pieces(said[k - 1], k - 1) : .none
+                let found = !head.isEmpty ? pieces(head, k) : k > 0 && !Rx.has(said[k - 1] + " " + word, words.patterns.notPiece) ? pieces(said[k - 1], k - 1) : .none
                 if found != .none { return found }
             }
             if Rx.has(word, words.patterns.clauseStop) { return .none }
@@ -51,6 +51,8 @@ struct PieceReader {
         while j >= 0 {
             if isUnclear(said[j]) || NumberWords.shared.approxCounts[said[j] + text] != nil { return .unclear }
             guard number(said[j]) != nil, let longer = number(said[j] + text) else { break }
+            // 「3 4장」은 34 가 아니다
+            if said[j].last.map(NumeralLetters.isArabic) ?? false, text.first.map(NumeralLetters.isArabic) ?? false { return .unclear }
             (text, n, j) = (said[j] + text, longer, j - 1)
         }
         return n.map { .count($0) } ?? (word.contains(where: NumeralLetters.isArabic) ? .unclear : .none)
@@ -74,9 +76,7 @@ struct PieceReader {
     /// 개수를 말한 글 하나 → 수 — 우리말 수 · 아라비아 수 · 자리 글자가 든 한자어 수(「이십」). 「이 장 · 일 장」은 개수가 아니다.
     private func number(_ word: String) -> Int? {
         if let n = NumberWords.shared.native(word) { return n }
-        guard let tokens = NumeralLetters.shared.tokens(Array(word)[...]) else { return nil }
-        var stack = NumeralStack()
-        guard stack.push(tokens), stack.hasArabic || stack.hasUnit else { return nil }
-        return stack.literal.map { Int($0) }
+        guard let stack = NumeralStack(Array(word)[...]), stack.hasArabic || stack.hasUnit else { return nil }
+        return stack.value.map { Int($0) }
     }
 }

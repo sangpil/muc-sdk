@@ -37,12 +37,12 @@ import Testing
     }
 
     /// 같은 꼴을 되풀이한 긴 글 — 길이가 네 배면 시간은 그 몇 배 안이다(제곱으로 늘면 열여섯 배). 이 실이 쓴 CPU 시간만 재서 기계가 바빠도 같은 답이다.
-    @Test(arguments: [("친구 ", ""), ("만원 버스 ", ""), ("3만 ", ""), ("3만 원 ", ""), ("가은, ", "시후랑"), ("이모가 ", "5만 원 줬다"), ("가", "개")] as [(String, String)])
+    @Test(arguments: [("친구 ", ""), ("만원 버스 ", ""), ("3만 ", ""), ("3만 원 ", ""), ("가은, ", "시후랑"), ("이모가 ", "5만 원 줬다"), ("가", "개"), ("1천 원 할인 ", ""), ("열두 달마다 ", "3만 원")] as [(String, String)])
     func growsWithLength(_ unit: String, _ tail: String) {
         func seconds(_ n: Int) -> Double {
             let s = "5천 원짜리 " + String(repeating: unit, count: n) + tail
             let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-            _ = (SpokenMoney.amount(s), SpokenMoney.direction(s), SpokenPeople.names(s))
+            _ = (SpokenMoney.amount(s), SpokenMoney.cadence(s), SpokenMoney.direction(s), SpokenPeople.names(s))
             return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
         }
         _ = seconds(10)

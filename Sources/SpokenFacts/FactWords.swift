@@ -4,19 +4,20 @@ import SpokenBase
 // 규칙 낱말 한 벌 — 모듈 자원 `Resources/words.json`(이 모듈의 낱말 · 꼴의 **정본**)을 한 번 읽어 든다.
 //   꼴 안의 `{이름}` 은 같은 `patterns` 의 다른 꼴이나 수 낱말 표(`NumberWords.slots`)의 고름으로 바꿔 끼운다.
 //   읽기가 실패하면 그 자리에서 멈춘다 — 낱말 없이 읽은 답은 조용히 틀린다.
+//   표는 참조로 든다 — 값이면 꼴 하나를 짚을 때마다 글자 백여 개의 표가 통째로 복사된다.
 
-struct FactWords: Decodable, Sendable {
+final class FactWords: Decodable, Sendable {
     /// 이름 붙은 꼴 — 칸 이름이 곧 JSON 의 키다(빠진 키는 읽기 실패 · 남는 키는 시험이 잡는다).
-    struct Patterns: Decodable, Sendable {
+    final class Patterns: Decodable, Sendable {
         let end, particle, unitEnd, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
-        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, countLead, moneyLead: String
-        let tag, paid, settled, half, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, vagueCount, clauseStop: String
+        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, countLead, costNoun, costLead, moneyLead, jointly, listed: String
+        let tag, paid, settled, used, resold, adjusted, half, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, vagueCount, clauseStop: String
         let countedEvery, each, wonAhead: String
-        let paidOut, outgoing, moneyNoun, gained, incoming, me, near, giver, giverToOther, givenBy, given, toOther: String
+        let paidOut, outgoing, moneyNoun, gained, incoming, me, near, giver, giverToOther, givenBy, given, toOther, linked: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, alike, social, loneLead, kinTail, role, roleIs, titleIs, ownEvent, home: String
     }
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
-    struct People: Decodable, Sendable {
+    final class People: Decodable, Sendable {
         let kin: Set<String>
         /// 풀이말의 임자로 서면 다른 뜻이 흔한 사람 낱말(「동기」) — 상대 토씨나 맨몸일 때만 사람이다.
         let bareKinOnly: Set<String>

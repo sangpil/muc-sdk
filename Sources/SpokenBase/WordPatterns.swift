@@ -13,7 +13,7 @@ package enum WordPatterns {
         return try raw.mapValues { try fill($0, from: all) }
     }
 
-    private static let slot = try! NSRegularExpression(pattern: #"(?<!\\[pPN])\{([A-Za-z]+)\}"#)
+    private static let slot = try! NSRegularExpression(pattern: #"(?<!(?<!\\)\\[pPN])\{([A-Za-z]+)\}"#)
 
     package static func fill(_ pattern: String, from raw: [String: String], seen: Set<String> = []) throws -> String {
         var out = pattern

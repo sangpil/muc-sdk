@@ -46,6 +46,9 @@ import Testing
         ("3만 원 주고 왔다", .outgoing), ("택시비 3만 원 쓰고 용돈 5만 원 받았다", .outgoing), ("택시비 3만 원, 용돈 5만 원 받았다", .unknown), ("택시비 3만 원. 용돈 5만 원 받았다", .unknown),
         ("이모가 보낸 3만 원이 통장에 들어왔다", .incoming), ("이모가 보낸 3만 원", .incoming), ("만 원짜리 두 개 사 먹었다", .outgoing), ("이모가 나한테 3만 원 보냈다", .incoming),
         ("이모가 어제 저한테 5만 원 주셨다", .incoming), ("이모가 조카한테 5만 원 보냈다", .unknown),
+        // 벌여 말한 금액 · 이은 말 뒤의 받는 이
+        ("택시비 3만 원, 월급 5만 원 받았다", .unknown), ("택시비 3만 원과 통행료 5천 원을 냈다", .outgoing), ("10만 원짜리 코트를 입고 5만 원에 팔았다", .incoming),
+        ("이모가 용돈 5만 원 줬고 조카한테 3만 원 줬다", .incoming), ("이모가 용돈 5만 원 줬어 조카한테", .unknown),
     ]
 
     @Test(arguments: said) func direction(_ s: String, _ v: SpokenMoney.Direction) { #expect(SpokenMoney.direction(s) == v, "\(s)") }

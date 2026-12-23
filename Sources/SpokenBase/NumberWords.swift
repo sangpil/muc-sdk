@@ -1,10 +1,10 @@
 import Foundation
 
 // 모듈 `SpokenBase` — 계약 갈래(플랫폼 중립). 모듈 지도는 `Docs/SDK.md` §2.
-//   무엇       : 말을 읽는 모듈들이 함께 쓰는 밑 — 수 낱말 표(`NumberWords` — 자원 `Resources/numbers.json`) · 꼴의 끼움(`WordPatterns`) · 정규식 손(`Rx`).
+//   무엇       : 말을 읽는 모듈들이 함께 쓰는 밑 — 수 낱말 표(`NumberWords` — 자원 `Resources/numbers.json`) · 꼴의 끼움(`WordPatterns`) · 정규식 손(`Rx`) · 한글 음절(`Hangul`).
 //   누가 부르나 : 이 SDK 의 말 읽는 모듈뿐이다. 제품이 아니다 — 그 모듈을 물면 자원 번들(`muc-sdk_SpokenBase`)이 함께 실린다.
 //   시작점     : 없음(공개 이름 0 — 모두 package 접근)
-//   지키는 것   : 수 낱말(「한 · 스무 · 십 · 만 · 한두」)은 이 표 하나에만 산다 · 주석 밖 코드에 ASCII 밖 글자 0(게이트 `qa-sdk-build` ⑩).
+//   지키는 것   : 수 낱말(「한 · 스무 · 십 · 만 · 한두」)의 값은 이 표에서만 온다(어느 낱말이 어느 단위 앞에 서는지는 무는 모듈의 꼴이 고른다) · 주석 밖 코드에 ASCII 밖 글자 0(게이트 `qa-sdk-build` ⑩).
 
 /// 수 낱말 한 벌 — 세는 말(우리말 수) · 한자어 수 · 자리 · 어림수.
 package struct NumberWords: Decodable, Sendable {

@@ -17,6 +17,6 @@ public enum SpokenPeople {
     /// 낱말 하나가 대는 사람 낱말(「친구랑」 → 「친구」 · 「박팀장님」 → 「박팀장님」) — 상대 토씨와 「들」만 떼고 본다. 사람 낱말이 아니면 nil.
     public static func kin(_ word: String) -> String? {
         let w = FactWords.shared.people, base = PeopleReader.split(PeopleReader.trimmed(word.precomposedStringWithCanonicalMapping), w).base
-        return PeopleReader.isKin(base, w) ? base : nil
+        return PeopleReader.isKin(base, w) && !base.contains(where: \.isWhitespace) ? base : nil
     }
 }

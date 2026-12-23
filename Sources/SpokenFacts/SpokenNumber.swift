@@ -9,8 +9,7 @@ public enum SpokenNumber {
     /// 한자어 수 → 수(「이 · 십이 · 이천이십육 · 삼만」). 자리의 차례가 어긋나거나(「이삼」 · 「십백」) 다른 글자가 들면 nil.
     public static func sino(_ word: String) -> Int? {
         let c = Array(word.precomposedStringWithCanonicalMapping)
-        guard c.allSatisfy(NumeralLetters.shared.isLetter), let tokens = NumeralLetters.shared.tokens(c[...]) else { return nil }
-        var stack = NumeralStack()
-        return stack.push(tokens) ? stack.literal.map { Int($0) } : nil
+        guard c.allSatisfy(NumeralLetters.shared.isLetter) else { return nil }
+        return NumeralStack(c[...])?.value.map { Int($0) }
     }
 }

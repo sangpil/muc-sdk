@@ -17,9 +17,10 @@ enum NumeralToken: Equatable {
 
 /// 자리 차례대로 쌓는 수 — 차례가 어긋나면(「이삼」 · 「십백」 · 「3만 4만」) 받지 않는다.
 struct NumeralStack {
-    private var total = 0.0, section = 0.0
-    private var held: Double?
-    private var power = Double.infinity, group = Double.infinity
+    private(set) var total = 0.0, section = 0.0
+    private(set) var held: Double?
+    private(set) var group = Double.infinity
+    private var power = Double.infinity
     private(set) var last: NumeralToken?
     private(set) var hasUnit = false, hasGroup = false, hasArabic = false, hasDigit = false
 
@@ -44,27 +45,30 @@ struct NumeralStack {
         return true
     }
 
+    /// 쌓은 것이 없는 더미.
+    init() {}
+
+    /// 붙어 선 수 글자 한 덩이(「이십삼만 · 3만5천」) — 수의 꼴이 아니면 nil.
+    init?(_ run: ArraySlice<Character>) {
+        guard let tokens = NumeralLetters.shared.tokens(run), push(tokens) else { return nil }
+    }
+
     mutating func push(_ tokens: [NumeralToken]) -> Bool {
         for t in tokens where !push(t) { return false }
         return true
     }
 
     /// 말한 글자 그대로의 수(「일억삼천」 = 100,003,000).
-    var literal: Double? { whole(total + section + (held ?? 0)) }
+    var value: Double? { Self.whole(total + section + (held ?? 0)) }
 
-    /// 돈으로 말한 수 — 억 · 조 뒤에 묶음 글자 없이 자리 글자로 끝난 수나 네 자리 아라비아 수는 바로 아래 묶음의 수다(「1억 2천」 = 1억 2천만 · 「2억 500」의 500 은 그대로).
-    var value: Double? {
-        let rest = section + (held ?? 0)
-        guard hasGroup, group > 10_000, rest > 0, rest < 10_000, held == nil || endsInFourDigits else { return literal }
-        return whole(total + rest * group / 10_000)
+    /// 이 아래의 바른수만 낸다 — `Double` 이 원 하나까지 가르는 크기다(2의 53제곱).
+    static let limit = 0x1p53
+
+    /// 바른수만 — 소수에 자리를 곱하며 생긴 끝자리 오차(「1.1백」 = 110.00000000000001)는 지운다.
+    static func whole(_ v: Double) -> Double? {
+        let n = v.rounded()
+        return n > 0 && n < limit && abs(v - n) <= 8 * v.ulp ? n : nil
     }
-
-    /// 이 아래의 바른수만 낸다 — `Double` 이 원 하나까지 가르고 `Int` 로 옮길 수 있는 크기다.
-    static let limit = 1e15
-    private func whole(_ v: Double) -> Double? { v > 0 && v < Self.limit && v == v.rounded() ? v : nil }
-
-    /// 억 · 조 뒤에 선 네 자리 아라비아 수(「1억 5000」)인가.
-    var endsInFourDigits: Bool { hasGroup && group > 10_000 && (held ?? 0) >= 1_000 }
 }
 
 /// 글자를 수의 토막으로 가르는 손.

@@ -103,9 +103,9 @@ let package = Package(
         .testTarget(name: "ScreenMarksTests", dependencies: ["ScreenMarks"],
                     swiftSettings: [.define("ACTIVE_MARKS", .when(platforms: [.macOS], traits: ["ActiveMarks"]))]),
         // 꼴 지문 기록(`protocol-shapes.txt` — 판마다 한 줄 · 덧붙이기 전용)은 시험이 제 자리에서 읽는다(자원으로 싣지 않는다)
-        .testTarget(name: "PreviewProtocolTests", dependencies: ["PreviewProtocol", "ProjectFormat"], exclude: ["protocol-shapes.txt"]),
+        .testTarget(name: "PreviewProtocolTests", dependencies: ["PreviewProtocol", "ProjectFormat", "DesignTokens"], exclude: ["protocol-shapes.txt"]),
         // 소켓 · 공유 메모리 시험은 짧은 자리만 쓴다 — 소켓은 이어진 한 쌍(`socketpair` — 경로 없음) · shm 이름은 pid + 난수(`/mucp.<pid>.<n>` · 31바이트 안)
         .testTarget(name: "PreviewWireTests", dependencies: ["PreviewWire", "PreviewProtocol"]),
-        .testTarget(name: "PreviewHostKitTests", dependencies: ["PreviewHostKit", "PreviewProtocol", "PreviewWire"]),
+        .testTarget(name: "PreviewHostKitTests", dependencies: ["PreviewHostKit", "PreviewProtocol", "PreviewWire", "ProjectFormat"]),
     ]
 )

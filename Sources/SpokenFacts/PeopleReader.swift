@@ -4,9 +4,9 @@ import SpokenBase
 /// 문장에서 사람을 읽는 손 — 낱말마다 상대 토씨 · 사람 낱말 · 호칭을 본다.
 struct PeopleReader {
     /// 이어 선 사람 낱말을 따라가는 걸음(「사촌 언니 민지랑」) — 더 길게 이어 말하지 않는다.
-    private static let chain = 4
+    private static let chain = 12
     /// 쉼표로 벌인 이름을 거슬러 보는 걸음.
-    private static let list = 20
+    private static let list = 100
 
     struct Word {
         let text: String
@@ -165,8 +165,13 @@ struct PeopleReader {
         let (base, with) = Self.split(said[i - 1].text, w)
         // 성까지 부른 이름은 뒤에 「이」를 붙이지 않는다(「김윤이 씨」) · 「씨」가 뒤에 서면 끝 글자를 가리지 않는다(「한보검 씨가」)
         let mister = titleAlone(i) != nil, n = mister && isFullName(base) ? base : Self.called(base, w)
-        return with == nil && (sure ? isName(n) : isLikelyName(n) || mister && isFullName(n)) && !w.notName.contains(base) ? n : nil
+        guard with == nil else { return nil }
+        if w.notName.contains(base) { return sure && isCalled(base, by: i) ? base : nil }
+        return (sure ? isName(n) : isLikelyName(n) || mister && isFullName(n)) ? n : nil
     }
+
+    /// 「장미 씨와 통화했다」 — 이름이 아닌 낱말도 「씨」로 부르고 사람과 하는 일이 바로 뒤에 서면 이름이다(「장미 씨와 흙」은 씨앗이다). `i` 는 「씨 + 토씨」가 선 자리다.
+    private func isCalled(_ x: String, by i: Int) -> Bool { Rx.has(x, p.hangulName) && goesOn(i) && Rx.has(said[i + 1].text, p.social) }
 
     /// 상대 토씨가 붙은 이름(「지훈이랑」).
     private func related(_ i: Int) -> String? {
@@ -190,7 +195,7 @@ struct PeopleReader {
             // 「시작과 같은 · 도출과 다른」 — 견주는 말 앞은 사물이 흔하다
             guard isLikelyName(n) || !Rx.has(next, p.alike) else { return nil }
         }
-        return isName(n) ? n : nil
+        return isName(n) || base.hasSuffix(w.mister) && isCalled(n, by: i) ? n : nil
     }
 
     /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들(둘부터 — 하나는 이름인지 알 수 없다: 「맑음, 지훈이랑」).
@@ -293,7 +298,7 @@ struct PeopleReader {
         return Rx.has(x, FactWords.shared.patterns.hangulName) && !w.notName.contains(x) ? called(x, w) : x
     }
 
-    /// 모델이 낸 이름을 규칙의 이름에 맞댄다 — 겹치면 규칙의 이름, 글에 선 사람 낱말이면 그 낱말(「이모처럼」 → 이모), 아니면 nil(모델은 사물 · 곳을 사람으로 내기도 한다).
+    /// 모델이 낸 이름을 규칙의 이름에 맞댄다 — 겹치면 규칙의 이름, 글에 선 사람 낱말이면 그 낱말(모델의 「이모」 ⟂ 글의 「이모처럼」), 아니면 nil(모델은 사물 · 곳을 사람으로 내기도 한다).
     /// 글에 없는 말이 섞였으면 글에 선 사람 낱말만 남긴다.
     func own(_ name: String, among read: (names: [String], passed: Set<String>)) -> String? {
         if name.isEmpty { return nil }

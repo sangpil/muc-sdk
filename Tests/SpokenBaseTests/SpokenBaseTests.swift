@@ -30,6 +30,7 @@ import Testing
         #expect(try WordPatterns.expand(["b": "{c}+", "c": "own"], with: ["c": "given", "d": "z"]) == ["b": "own+", "c": "own"])
         #expect(try WordPatterns.fill(#"\d{1,2}{b}"#, from: ["b": "z"]) == #"\d{1,2}z"#)
         #expect(try WordPatterns.fill(#"\p{L}\P{Nd}{b}"#, from: ["b": "z"]) == #"\p{L}\P{Nd}z"#)
+        #expect(try WordPatterns.fill(#"\\p{b}"#, from: ["b": "z"]) == #"\\pz"#)
     }
 
     /// 긴 낱말이 먼저 서야 「열둘」이 「열」로 끊기지 않는다.
