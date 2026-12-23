@@ -10,6 +10,18 @@ import Testing
 // 붙드는 것: ① 자리표시를 알아보는 손(합성 바이트 — 경계 · 정확한 노랑만) ② 시스템 뷰가 든 장은 자리표시 없이 같은 크기로 나온다 ③ 시스템 뷰가 없는 장은 `render` 와 바이트까지 같다(창을 세우지 않는다)
 // ④ 노랑 + 빨강이 앱 디자인에 있어도(시스템 뷰 없음) 창 없는 그림이 그대로 선다 ⑤ 어두운 외양은 어두운 그림.
 
+/// 돌릴 때마다 같은 난수(SplitMix64).
+private struct SplitMix {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
 @Suite("창에 올려 찍기 — 시스템 뷰의 자리표시")
 @MainActor
 struct WindowedFrameTests {
@@ -118,6 +130,35 @@ struct WindowedFrameTests {
         for y in 0..<40 { for x in 0..<10 { let o = y * 80 + x * 4; padded[o] = x < 5 ? 255 : 255; padded[o + 1] = x < 5 ? 204 : 56; padded[o + 2] = x < 5 ? 0 : 60; padded[o + 3] = 255 } }
         let strided = padded.withUnsafeBytes { UnrenderablePlaceholder.measure(rgba: $0.baseAddress!, width: 10, height: 40, stride: 80) }
         #expect(strided.yellow == 200 && strided.red == 200 && strided.present)
+    }
+
+    @Test("알아보는 손 — 픽셀을 하나씩 센 것과 같다(색의 가장자리 값 · 폭과 줄 간격을 바꿔 가며)")
+    func theProbeCountsWhatALoopCounts() {
+        var random = SplitMix(state: 20)
+        let edges: [[UInt8]] = [[0, 249, 250, 254, 255], [0, 39, 40, 70, 71, 203, 204, 205], [0, 1, 39, 40, 70, 71], [0, 128, 254, 255]]
+        for (w, h, gap) in [(1, 1, 0), (3, 5, 4), (17, 9, 12), (64, 33, 0), (131, 70, 64), (780, 40, 0)] {
+            let stride = w * 4 + gap
+            var bytes = [UInt8](repeating: 204, count: stride * h)
+            var yellow = 0, red = 0
+            for y in 0..<h { for x in 0..<w {
+                let pick = random.next() % 4
+                let c: [UInt8] = pick == 0 ? [255, 204, 0, 255] : pick == 1 ? [255, 56, 60, 255] : edges.map { $0[Int(random.next() % UInt64($0.count))] }
+                for k in 0..<4 { bytes[y * stride + x * 4 + k] = c[k] }
+                if c == [255, 204, 0, 255] { yellow += 1 }
+                if c[3] == 255, c[0] >= 250, (40...70).contains(c[1]), (40...70).contains(c[2]) { red += 1 }
+            } }
+            let told = bytes.withUnsafeBytes { UnrenderablePlaceholder.measure(rgba: $0.baseAddress!, width: w, height: h, stride: stride) }
+            #expect(told == .init(yellow: yellow, red: red, area: w * h), "\(w)×\(h) · 줄 간격 \(stride)")
+        }
+    }
+
+    @Test("알아보는 손 — 최적화하지 않은 빌드에서도 화면 한 장에 20 ms 를 넘지 않는다(그림마다 돈다)")
+    func theProbeIsCheapInADebugBuild() {
+        let w = 780, h = 1688, bytes = [UInt8](repeating: 255, count: w * h * 4)
+        let fastest = (0..<8).map { _ in
+            ContinuousClock().measure { _ = bytes.withUnsafeBytes { UnrenderablePlaceholder.measure(rgba: $0.baseAddress!, width: w, height: h, stride: w * 4) } }
+        }.min()!
+        #expect(fastest < .milliseconds(20), "한 장에 \(fastest)")
     }
 
     @Test("시스템 뷰가 든 장 — 창 없는 그림은 자리표시 · 창에 올려 찍으면 자리표시 없이 같은 크기")
