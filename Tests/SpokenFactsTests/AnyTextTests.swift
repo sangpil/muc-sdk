@@ -19,6 +19,7 @@ import Testing
 
     static let bits = ["3", "15", "1,000", "12345", "1.5", "0", "99999999999999999999", "만", "천", "백", "십", "억", "조", "원", "여", "일", "이", "삼", "한", "두", "열", "스무", "한두", "몇", "짜리", "권", "개", "장", "켤레",
                        "에", "을", "이", "가", "주고", "내고", "반값", "반값에", "샀다", "받았다", "냈다", "받고", "사고", "\n", "\r\n", ",", ".", "!", "~", "-", " ", " ", " ", "이모가", "이모", "지훈이랑", "지훈이", "조카한테", "줬다", "친구", "만원 버스",
+                       "깎아서", "할인", "쿠폰", "나눠서", "각자", "내 몫은", "총", "빌려줬다", "돌려받았다", "안 샀다", "내가", "민수", "김 대리", "부부", "으로", "반", "퍼센트",
                        "씨", "님", "씨가", "상대는", "서연이다", "매달", "달마다", "한 달에", "씩", "한 번", "월", "랑", "와", "하고", "네", "생일", "😀", "e\u{301}", "\u{1112}\u{1161}\u{11AB}", "\u{1100}", "\u{200B}", "원고료", "12:30", "월세"]
 
     @Test(arguments: [1, 2, 3, 4] as [UInt64]) func neverStops(_ seed: UInt64) {
@@ -30,9 +31,12 @@ import Testing
             #expect(names.allSatisfy { !$0.isEmpty }, "\(s.debugDescription)")
             _ = SpokenMoney.cadence(s)
             _ = SpokenPeople.names(s, model: ["이모 민수", s, ""])
+            // 내 돈이 아니면 어느 쪽으로 움직였는지도 내지 않는다
+            let isMine = SpokenMoney.isMine(s)
+            #expect(isMine || direction == .unknown, "\(s.debugDescription)")
             // 풀어 쓴 글(NFD)도 같은 답이다
             let loose = s.decomposedStringWithCanonicalMapping
-            #expect(SpokenMoney.amount(loose) == amount && SpokenMoney.direction(loose) == direction && SpokenPeople.names(loose) == names, "\(s.debugDescription)")
+            #expect(SpokenMoney.amount(loose) == amount && SpokenMoney.direction(loose) == direction && SpokenMoney.isMine(loose) == isMine && SpokenPeople.names(loose) == names, "\(s.debugDescription)")
         }
         // 토막 천 개를 이은 긴 글
         let long = (0..<1_000).map { _ in Self.bits.randomElement(using: &dice)! }.joined(separator: " ")
@@ -40,12 +44,15 @@ import Testing
     }
 
     /// 같은 꼴을 되풀이한 긴 글 — 길이가 네 배면 시간은 그 몇 배 안이다(제곱으로 늘면 열여섯 배). 이 실이 쓴 CPU 시간만 재서 기계가 바빠도 같은 답이다.
-    @Test(arguments: [("친구 ", ""), ("만원 버스 ", ""), ("3만 ", ""), ("3만 원 ", ""), ("가은, ", "시후랑"), ("이모가 ", "5만 원 줬다"), ("가", "개"), ("1천 원 할인 ", ""), ("열두 달마다 ", "3만 원")] as [(String, String)])
+    @Test(arguments: [("친구 ", ""), ("만원 버스 ", ""), ("3만 ", ""), ("3만 원 ", ""), ("가은, ", "시후랑"), ("이모가 ", "5만 원 줬다"), ("가", "개"), ("1천 원 할인 ", ""), ("열두 달마다 ", "3만 원"),
+                      ("민수 ", ""), ("만 원씩 ", "냈다"), ("내가 3만 원 ", "냈다"), ("형이 ", "3만 원 냈다"), ("깎아서 ", "3만 원"), ("나눠서 ", "3만 원"), ("안 ", "샀다"), ("줬다 ", ""),
+                      ("3만 원, ", "3만 원 형이 냈다"), ("3만 원짜리 책과 ", "3만 원짜리 책"), ("하", "# 2만 원"), ("장비 ", "민수 서연"), ("고민하다 ", "3만 원에 샀다"),
+                      ("1인당 3만 원 총 6만 원 친구한테 ", ""), ("한 명당 만 원씩 총 2만 원 ", ""), ("친구한테 1인당 만 원씩 총 2만 원 보냈고 ", ""), ("엄마 아빠 용돈 만 원씩 ", "")] as [(String, String)])
     func growsWithLength(_ unit: String, _ tail: String) {
         func seconds(_ n: Int) -> Double {
             let s = "5천 원짜리 " + String(repeating: unit, count: n) + tail
             let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-            _ = (SpokenMoney.amount(s), SpokenMoney.cadence(s), SpokenMoney.direction(s), SpokenPeople.names(s))
+            _ = (SpokenMoney.amount(s), SpokenMoney.cadence(s), SpokenMoney.direction(s), SpokenMoney.isMine(s), SpokenPeople.names(s))
             return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
         }
         _ = seconds(10)
