@@ -69,3 +69,27 @@ enum SpelledNumbers {
     static func native(_ n: Int) -> String { n == 20 ? "스무" : tens[n / 10] + ones[n % 10] }
     static func sino(_ n: Int) -> String { (n >= 20 ? digits[n / 10] : "") + (n >= 10 ? "십" : "") + digits[n % 10] }
 }
+
+/// 저장 꼴 한 줄 — 「날 정밀도」.
+func shown(_ d: SpokenReading.Day) -> String { "\(d.text) \(d.precision.rawValue)" }
+
+/// 꼴에서 앞뒤 보기를 걷은 글.
+func withoutLookarounds(_ pattern: String) -> String {
+    var s = pattern
+    while let r = s.range(of: #"\(\?<?[=!]"#, options: .regularExpression) {
+        var depth = 0, i = r.lowerBound
+        while i < s.index(before: s.endIndex) {
+            if s[i] == "(" { depth += 1 } else if s[i] == ")" { depth -= 1; if depth == 0 { break } }
+            i = s.index(after: i)
+        }
+        s.removeSubrange(r.lowerBound...i)
+    }
+    return s
+}
+
+/// 낱말 고름 꼴의 낱말 — 앞뒤 보기 · 겉 묶음을 걷고 갈라, 한글(과 빈칸)만인 것.
+func listed(_ pattern: String) -> [String] {
+    var s = withoutLookarounds(pattern).replacingOccurrences(of: #"\s{0,2}"#, with: " ").replacingOccurrences(of: "(?:식)?", with: "")
+    if s.hasPrefix("(?:"), s.hasSuffix(")") { s = String(s.dropFirst(3).dropLast()) }
+    return s.split(separator: "|").map(String.init).filter { $0.unicodeScalars.allSatisfy { $0 == " " || (0xAC00...0xD7A3).contains($0.value) } }
+}

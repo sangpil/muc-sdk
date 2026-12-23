@@ -22,7 +22,7 @@ extension SpokenReadingTests {
     func endDay(_ s: String, _ expect: String) {
         let now = day("2040-10-10")
         let e = SpokenReading.end(s, start: SpokenReading.day(s, now: now, zone: zone), now: now, zone: zone)
-        #expect((e.map { "\($0.text) \($0.precision.rawValue)" } ?? "nil") == expect, "\(s)")
+        #expect((e.map(shown) ?? "nil") == expect, "\(s)")
     }
 
     /// 기간 신호 — 「N박」(낱말 경계) · 「동안」 · 「…부터 …까지」.

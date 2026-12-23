@@ -107,7 +107,7 @@ extension SpanReader {
         guard let n = Int(number) else { return nil }
         // 끝의 「M월 초 · 중순 · 말」은 끝 날에 싣는다
         let parted = m.g[7] + m.g[8]
-        let end = [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].contains { Rx.has(parted, $0) } ? parted : m.g[7]
+        let end = SpanReader.monthPartSaid(parted, p) != nil ? parted : m.g[7]
         // 시작 — 물결부터 끝까지를 가른 글의 읽음이 그 시작 그대로일 때
         let whole = String(raw[..<m.range.lowerBound]) + (bare ? " " : "") + number + unit + " " + SpanReader.gap + " " + String(raw[m.range.upperBound...])
         guard case .span(let a) = readOne(whole, now: now, context: context) else { return nil }

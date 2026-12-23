@@ -35,8 +35,8 @@ extension SpokenReadingTests {
     func dayFromShortYear(_ s: String, _ direction: SpokenReading.Direction, _ expect: String) {
         let now = day("2040-10-10")
         let d = SpokenReading.day(s, now: now, zone: zone, direction: direction)
-        #expect((d.map { "\($0.text) \($0.precision.rawValue)" } ?? "nil") == expect, "\(s) · \(direction)")
-        #expect(d.map { "\($0.text) \($0.precision.rawValue)" } == stored(s, now: now, direction), "\(s) · 구간 읽기와 같은 답")
+        #expect((d.map(shown) ?? "nil") == expect, "\(s) · \(direction)")
+        #expect(d.map(shown) == stored(s, now: now, direction), "\(s) · 구간 읽기와 같은 답")
     }
 
     /// 두 자리 해의 달 · 날 · 계절을 기준 해로 채우지 않는다(지난 일 · 앞일) · 해와 달 사이의 「의 · 쉼표 · 도」는 그 해의 달 · 「인가」는 해를 흐리게 말한 것(circa).
@@ -49,26 +49,26 @@ extension SpokenReadingTests {
             #expect(d.map { $0.year != 2040 && $0.year != 2041 } == true, "\(s) · \(dir) — 기준 해 · 다음 해로 채우지 않는다")
         }
         for s in ["73년의 3월에 우물을 팠다", "73년, 3월에 우물을 팠다", "73년도 3월에 우물을 팠다", "1973년도 3월에 우물을 팠다", "1973년의 3월에 우물을 팠다"] {
-            #expect(SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "1973-03-01 month", "\(s)")
+            #expect(SpokenReading.day(s, now: now, zone: zone).map(shown) == "1973-03-01 month", "\(s)")
             #expect(said(s) == "1973-03-01..1973-03-31 month absolute none", "\(s)")
         }
         #expect(said("1973년, 3월 2일에 우물을 팠다") == "1973-03-02..1973-03-02 exact absolute none")
         #expect(said("73년인가 3월에 우물을 팠다") == "1973-03-01..1973-03-31 circa absolute soft")
-        #expect(SpokenReading.day("73년인가 3월에 우물을 팠다", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "1973-03-01 circa")
+        #expect(SpokenReading.day("73년인가 3월에 우물을 팠다", now: now, zone: zone).map(shown) == "1973-03-01 circa")
         #expect(said("73년도에 우물을 팠다") == "1973-01-01..1973-12-31 year absolute none")   // 「도」 뒤가 때 표지면 그 해
         // 네 자리 해 · 해 없는 달은 그대로
-        #expect(SpokenReading.day("1973년 3월에 우물을 팠다", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "1973-03-01 month")
-        #expect(SpokenReading.day("3월에 우물을 팠다", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2040-03-01 month")
+        #expect(SpokenReading.day("1973년 3월에 우물을 팠다", now: now, zone: zone).map(shown) == "1973-03-01 month")
+        #expect(SpokenReading.day("3월에 우물을 팠다", now: now, zone: zone).map(shown) == "2040-03-01 month")
         // 날 단위 상대 표현은 그대로 때다
-        #expect(SpokenReading.day("어제 73년 사진을 정리했다", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2040-10-09 exact")
+        #expect(SpokenReading.day("어제 73년 사진을 정리했다", now: now, zone: zone).map(shown) == "2040-10-09 exact")
         // 되풀이는 말한 시작
-        #expect(SpokenReading.day("73년 3월부터 매달 5일에 우물을 살폈다", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "1973-03-05 exact")
+        #expect(SpokenReading.day("73년 3월부터 매달 5일에 우물을 살폈다", now: now, zone: zone).map(shown) == "1973-03-05 exact")
     }
 
     /// 「A부터 B까지」 — 날 하나는 A 의 제 꼴 · 끝은 B 의 제 꼴(두 자리 · 네 자리 해가 같은 답 · 구간 전체 꼴로 끌어오지 않는다) · 연대 끝은 그 연대 첫 날.
     @Test func rangeOwnEnds() {
         let now = day("2040-10-10")
-        let f = { (d: SpokenReading.Day?) in d.map { "\($0.text) \($0.precision.rawValue)" } ?? "nil" }
+        let f = { (d: SpokenReading.Day?) in d.map(shown) ?? "nil" }
         for s in ["1973년 3월부터 6월까지 울타리를 고쳤다", "73년 3월부터 6월까지 울타리를 고쳤다"] {
             let a = SpokenReading.day(s, now: now, zone: zone)
             #expect(f(a) == "1973-03-01 month", "\(s)")
@@ -89,7 +89,7 @@ extension SpokenReadingTests {
     /// 「N년에 한 번 · 두 번」은 빈도(되풀이)지 해가 아니다. 두 손이 같은 답.
     @Test func decadeYieldsAndFrequency() {
         let now = day("2040-10-10")
-        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } ?? "nil" }
+        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map(shown) ?? "nil" }
         #expect(said("어제 80년대 노래를 틀었다") == "2040-10-09..2040-10-09 exact relative none")
         #expect(f("어제 80년대 노래를 틀었다") == "2040-10-09 exact")
         #expect(said("2031년에 80년대 영화를 봤다") == "2031-01-01..2031-12-31 year absolute none")
@@ -123,7 +123,7 @@ extension SpokenReadingTests {
         #expect(said("80년대 초반에 살던 골목이 요즘 자꾸 떠오른다") == "1980-01-01..1983-12-31 period absolute soft")   // 때 토씨가 붙은 연대는 사건의 때
         #expect(said("80년대 어느 5월에 이사했다") == "1980-01-01..1989-12-31 period absolute soft")
         #expect(f("80년대 어느 5월에 이사했다") == "1980-01-01 period")
-        #expect(SpokenReading.day("30년대 여름에 떠나고 싶다", now: now, zone: zone, direction: .future).map { "\($0.text) \($0.precision.rawValue)" } == "2130-01-01 period")
+        #expect(SpokenReading.day("30년대 여름에 떠나고 싶다", now: now, zone: zone, direction: .future).map(shown) == "2130-01-01 period")
     }
 
     /// 햇수는 해 · 연대가 아니다 — 「N년 대장정」 · 「N년도 넘 · 더」 · 「N년에 걸쳐」 · 「N년 동안」 · 띄우지 않은 「N년대장정」. 연대 꼴은 빈칸 있는 원문에서 때 표지와 함께만.
@@ -143,7 +143,7 @@ extension SpokenReadingTests {
     /// 띄어 써도 해 수와 달 · 계절 사이의 「인가」는 흐림 — 그 해의 달 · 계절(두 자리 · 네 자리 같은 답).
     @Test func spacedIngaIsNotVague() {
         let now = day("2040-10-10")
-        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } ?? "nil" }
+        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map(shown) ?? "nil" }
         for (s, y) in [("지난해 인가 서류가 나왔다", "2039"), ("재작년 인가 심사를 마쳤다", "2038"), ("작년인가 온실을 지었다", "2039")] {
             #expect(said(s) == "\(y)-01-01..\(y)-12-31 year relative none", "\(s)")
             #expect(f(s) == "\(y)-01-01 year", "\(s)")
@@ -161,7 +161,7 @@ extension SpokenReadingTests {
     /// 빈도 바로 뒤가 「-던」 + 이름씨면 빈도는 이름씨를 꾸민 것 — 둘레에 때가 없으면 때 없음. 받침 ㄴ · ㄹ 관형 · 「는」은 이름씨 · 토씨와 꼴로 갈리지 않아 꾸밈으로 보지 않는다.
     @Test func pastTenseByForm() {
         let now = day("2040-10-10")
-        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } ?? "nil" }
+        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map(shown) ?? "nil" }
         for (s, y) in [("61년에 한 번 탈춤을 췄다", "1961"), ("67년에 한 번 등불을 껐다", "1967"), ("61년에 한 번 소원을 이뤘다", "1961"),
                        ("67년에 한 번 은반지를 꼈다", "1967"), ("61년에 한 번 담요를 갰다", "1961"), ("67년에 한 번 헛간을 없앴다", "1967"),
                        ("61년에 두 번 돛을 맸다", "1961"), ("67년에 한 번 그 섬에 가 본 적 있다", "1967"), ("61년에 한 번 등대에 들른 적이 있다", "1961"),
@@ -192,7 +192,7 @@ extension SpokenReadingTests {
     /// 여러 문장이면 되풀이는 제 문장의 일 — 다른 문장에 구간이 서면 그 구간 · 없으면 되풀이. 끝 풀이말 마디의 되풀이는 그대로.
     @Test func recurringBindsOnlyTheMainClause() {
         let now = day("2040-10-10")
-        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } ?? "nil" }
+        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map(shown) ?? "nil" }
         // 꾸미는 마디 — 나머지의 때
         for (s, w) in [("그저께 매주 들르던 꽃집에 들렀다", "2040-10-08..2040-10-08 exact relative none"),
                        ("그저께 매주 들르는 꽃집에 들렀다", "2040-10-08..2040-10-08 exact relative none"),
@@ -223,7 +223,7 @@ extension SpokenReadingTests {
     /// 「-는」은 바로 뒤 낱말 · 풀이말 줄기만 · 매인 이름씨는 끝 풀이말 · 빈도와 함께 서도 · 되풀이 문장이 제 구간을 세우면 그 답 · 문장 끝은 수 뒤 마침표가 아니다.
     @Test func recurringClauseBoundaries() {
         let now = day("2040-10-10")
-        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } ?? "nil" }
+        let f = { (s: String) in SpokenReading.day(s, now: now, zone: zone).map(shown) ?? "nil" }
         let ago2 = "2040-10-08..2040-10-08 exact relative none"
         // 마디의 왼쪽 — 수 · 단위 · 해 없는 달 · 날 · 계절은 되풀이의 낱말이라 함께 가린다(남은 글에 붙어 날이 되지 않는다)
         for s in ["4년마다 열리던 장터를 못 봤다", "3일마다 오던 문자가 끊겼다", "15일마다 가던 은행이 사라졌다", "6개월마다 가던 여행을 끊었다",

@@ -38,7 +38,7 @@ extension SaidTimesTests {
     @Test func withinInThePast() {
         for s in ["6년 안에 배를 세 번 샀다", "사흘 안에 다 읽었다", "6년 이내에 갚았다"] { #expect(said(s) == "ask:noExpression", "\(s)") }
         let d = SpokenReading.day("6년 안에 배를 사고 싶다", now: day("2040-10-10"), zone: zone, direction: .future)
-        #expect(d.map { "\($0.text) \($0.precision.rawValue)" } == "2046-01-01 circa")
+        #expect(d.map(shown) == "2046-01-01 circa")
     }
 
     /// 방향만 있는 말 — 끝 없는 때(묻기) + 낱말이 품은 방향 · 날은 짓지 않는다 · 주제 · 이름 · 토씨 없는 낱말은 때가 아니다.

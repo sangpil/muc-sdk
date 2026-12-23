@@ -76,4 +76,25 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
         ("동생이 2090년에 결혼했을 때", "2090-01-01..2090-12-31 year absolute none"),
     ])
     func myOwnDay(_ s: String, _ expect: String) { #expect(whose(s) == expect, "\(s)") }
+
+    /// 남을 가리키는 낱말은 자원의 것 모두 같은 판정이다 — 그 사람의 사건은 날이 없고, 그 사람이 선 거리는 거리다.
+    @Test func everyoneListedOwnsTheirOwnEvents() {
+        let people = listed(Words.shared.patterns.othersPerson)
+        #expect(people.count > 40)
+        for who in people {
+            #expect(whose("\(who) 결혼할 때") == "ask:noExpression", "\(who)")
+            #expect(whose("\(who) 퇴직 때") == "ask:noExpression", "\(who)")
+            #expect(told("\(who) 일주 전에 수술했어", context: .empty) == "2096-10-03..2096-10-03 exact relative none", "\(who)")
+        }
+    }
+
+    /// 사건 낱말 뒤의 센 거리는 기록이 없으면 날을 짓지 않는다 — 낱말은 자원의 것 모두.
+    @Test func noEventNounGivesADayWithoutARecord() {
+        let nouns = listed(Words.shared.patterns.eventNoun)
+        #expect(nouns.count > 20)
+        for noun in nouns {
+            let read = told("\(noun) 이후 두 달 뒤에 취직했다", context: .empty)
+            #expect(read.hasPrefix("ask:"), "\(noun) → \(read)")
+        }
+    }
 }

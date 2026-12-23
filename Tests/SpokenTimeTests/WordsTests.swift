@@ -39,7 +39,7 @@ import Testing
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 266)
+        #expect(patterns == 270)
         #expect(w.joinedDays.count == 1 && w.gates.count == 29 && w.thisWords.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5)
@@ -58,6 +58,25 @@ import Testing
         #expect(w.events.filter { $0.university == true }.count == 1)
         let approx = w.patterns.approxCount.dropFirst(3).dropLast().split(separator: "|").map(String.init)
         #expect(Set(approx) == Set(w.approxCounts.keys))
+    }
+
+    /// 꼴에 적힌 수 낱말마다 수 표에 값이 있다 — 값 없는 낱말은 맞고도 수가 되지 않는다.
+    @Test(arguments: ["native", "nativeAge", "nativeAgeEo", "countWord", "compoundOne", "compoundTen", "farCompound", "roundTens"])
+    func numberWordsInPatternsHaveValues(_ name: String) throws {
+        let w = Words.shared
+        let pattern = try #require(Mirror(reflecting: w.patterns).children.first { $0.label == name }?.value as? String)
+        var rest = withoutLookarounds(pattern), written: [String] = []
+        // 글자 무리(`[…]`)는 글자 하나가 낱말 하나다
+        while let r = rest.range(of: #"\[[^\]]*\]"#, options: .regularExpression) {
+            written += rest[r].dropFirst().dropLast().map(String.init)
+            rest.replaceSubrange(r, with: " ")
+        }
+        written += rest.split { !$0.unicodeScalars.allSatisfy { (0xAC00...0xD7A3).contains($0.value) } }.map(String.init)
+        written.removeAll { !$0.unicodeScalars.allSatisfy { (0xAC00...0xD7A3).contains($0.value) } }
+        #expect(written.count > 5)
+        for word in written {
+            #expect(w.number(word) != nil, "\(name): \(word)")
+        }
     }
 
     /// 계절 표 — 첫 달 · 달 수(봄 3 · 여름 6 · 가을 9 · 겨울 12 · 방학은 여름 7~8 · 겨울 12~2).

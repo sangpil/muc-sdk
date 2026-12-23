@@ -52,7 +52,7 @@ extension SpokenReadingTests {
         let start = SpokenReading.day(s, now: now, zone: zone, direction: .future)
         #expect(start?.text == "2041-09-01")
         let e = SpokenReading.end(s, start: start, now: now, zone: zone, direction: .future)
-        #expect(e.map { "\($0.text) \($0.precision.rawValue)" } == "2041-11-01 month")
+        #expect(e.map(shown) == "2041-11-01 month")
         #expect(said(s, now: "2040-11-20", direction: .future) == "2041-09-01..2041-11-30 year absolute none")
         #expect(said("11월부터 1월까지 텃밭을 쉬었다") == "2040-11-01..2041-01-31 year absolute none")
     }
@@ -64,7 +64,7 @@ extension SpokenReadingTests {
             #expect(SpokenReading.day(s, now: now, zone: zone) == nil, "\(s)")
             #expect(said(s) == "ask:noExpression", "\(s)")
         }
-        #expect(SpokenReading.day("2345년에 떠날 배", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2345-01-01 year")
+        #expect(SpokenReading.day("2345년에 떠날 배", now: now, zone: zone).map(shown) == "2345-01-01 year")
         #expect(said("2345년에 떠날 배") == "2345-01-01..2345-12-31 year absolute none")
     }
 
@@ -86,27 +86,27 @@ extension SpokenReadingTests {
         // 네 자리 해는 그대로
         let y = "2345년 7월부터 9월까지 연재한 소설"
         let ys = SpokenReading.day(y, now: now, zone: zone)
-        #expect(ys.map { "\($0.text) \($0.precision.rawValue)" } == "2345-07-01 month")
-        #expect(SpokenReading.end(y, start: ys, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2345-09-01 month")
-        #expect(SpokenReading.day("2345년 11월 9일 우주선 일지", now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2345-11-09 exact")
+        #expect(ys.map(shown) == "2345-07-01 month")
+        #expect(SpokenReading.end(y, start: ys, now: now, zone: zone).map(shown) == "2345-09-01 month")
+        #expect(SpokenReading.day("2345년 11월 9일 우주선 일지", now: now, zone: zone).map(shown) == "2345-11-09 exact")
         #expect(said("2345년 7월에 별이 진다는 소설") == "2345-07-01..2345-07-31 month absolute none")
         // 덩이 밖 때 표현은 평소대로 — 날 단위 상대 · 절대 날짜 · 되풀이 · 나이 · 기준 사건 · 덩이가 끝인 구간의 시작
         for (s, d) in [("어제 45678년 7월 별자리 기사를 봤다", "2040-10-09"), ("5일 전에 230000년 11월 우주선 일지를 펼쳤다", "2040-10-05")] {
-            #expect(SpokenReading.day(s, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "\(d) exact", "\(s)")
+            #expect(SpokenReading.day(s, now: now, zone: zone).map(shown) == "\(d) exact", "\(s)")
             #expect(said(s) == "\(d)..\(d) exact relative none", "\(s)")
         }
         let abs = "2035년 5월에 쓴 45678년 7월 별자리 기사"
-        #expect(SpokenReading.day(abs, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2035-05-01 month")
+        #expect(SpokenReading.day(abs, now: now, zone: zone).map(shown) == "2035-05-01 month")
         #expect(said(abs) == "2035-05-01..2035-05-31 month absolute none")
         #expect(said("주말마다 45678년 7월 별자리 기사를 읽는다") == "recurring")
         #expect(said("스무 살 때 45678년 7월 별자리 기사를 읽었다", "early") == said("스무 살 때 별자리 기사를 읽었다", "early"))
         #expect(said("결혼하고 나서 45678년 7월 별자리 기사를 읽었다", "full", now: "2090-01-01") == said("결혼하고 나서 별자리 기사를 읽었다", "full", now: "2090-01-01"))
         let tail = "1월부터 45678년 7월까지 연재한 소설"
-        #expect(SpokenReading.day(tail, now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2040-01-01 month")
+        #expect(SpokenReading.day(tail, now: now, zone: zone).map(shown) == "2040-01-01 month")
         #expect(SpokenReading.end(tail, start: SpokenReading.day(tail, now: now, zone: zone), now: now, zone: zone) == nil)
         // 「N박」은 남은 문장에서 — 날 단위 시작 뒤면 시작에서 세고 · 시작이 덩이뿐이면 시작 없음
         let nights = "어제 떠나 2박, 45678년 7월 별자리 기사를 읽었다"
-        #expect(SpokenReading.end(nights, start: SpokenReading.day(nights, now: now, zone: zone), now: now, zone: zone).map { "\($0.text) \($0.precision.rawValue)" } == "2040-10-11 exact")
+        #expect(SpokenReading.end(nights, start: SpokenReading.day(nights, now: now, zone: zone), now: now, zone: zone).map(shown) == "2040-10-11 exact")
         let alone = "45678년 7월 9일에 떠나 2박 했다는 소설"
         #expect(SpokenReading.day(alone, now: now, zone: zone) == nil)
         #expect(SpokenReading.end(alone, start: SpokenReading.day(alone, now: now, zone: zone), now: now, zone: zone) == nil)
