@@ -26,7 +26,7 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 걸음 뒤에 말한 날 · 초 · 말 · 요일 · 철은 센 달 · 주 · 해를 그만큼 좁힌다 — 날 수(「3일간」)와 다른 낱말(「말없이 · 초대를」)은 좁히지 않는다.
+    /// 걸음 뒤에 말한 날 · 초 · 말 · 요일 · 철은 센 달 · 주 · 해를 그만큼 좁힌다 — 날 수(「3일간 · 3일 연속」)와 다른 낱말(「말 없이 · 초대를」)은 좁히지 않는다.
     @Test(arguments: [
         ("2085년 2월에 이사했는데 다음 달 초에 취직했다", "2085-03-01..2085-03-10 circa relative soft"),
         ("2085년 11월에 이사했는데 다음 달 말에 취직했다", "2085-12-21..2085-12-31 circa relative soft"),
@@ -44,6 +44,12 @@ extension SaidBaseTests {
         ("2085년 3월에 이사했고 두 달 뒤 말없이 떠났다", "2085-05-01..2085-05-31 circa relative soft"),
         ("2085년 3월에 이사했고 두 달 뒤 초대를 받았다", "2085-05-01..2085-05-31 circa relative soft"),
         ("2085년에 이사했고 이듬해 말을 샀다", "2086-01-01..2086-12-31 circa relative soft"),
+        ("2085년 3월에 이사했다. 두 달 뒤에 말 없이 떠났다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했고 두 달 뒤 말 타기를 배웠다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했다. 두 달 뒤에 3일 연속 야근했다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했고 다음 달 3일 가량 입원했다", "2085-04-01..2085-04-30 circa relative soft"),
+        ("2085년 3월에 이사했고 다음 달 5일도 못 버티고 집을 나왔다", "2085-04-01..2085-04-30 circa relative soft"),
+        ("2085년 3월 5일에 이사했다. 다음 주말에 짐을 정리했다", "2085-03-17..2085-03-18 circa relative soft"),
     ])
     func wordsAfterTheStepNarrowIt(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
@@ -66,21 +72,26 @@ extension SaidBaseTests {
         ("2085년 3월에 회사를 그만뒀는데 두 달 만에 새 일을 찾았다", "2085-05-01..2085-05-31 circa relative soft"),
         ("2085년 3월 5일에 심었는데 열흘 만에 싹이 났다", "2085-03-15..2085-03-15 exact relative soft"),
         ("재작년에 이사했다. 1년 만에 처음 고향에 갔다", "2095-01-01..2095-12-31 circa relative soft"),
+        ("2085년 3월에 이사했다. 두 달 만에 여행을 갔다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 다리를 다쳤는데 두 달 만에 산에 갔다", "2085-05-01..2085-05-31 circa relative soft"),
     ])
     func sinceTheLastTimeIsTheSaidTime(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 「A로부터 N 뒤에」 지난 일을 했는데 센 때가 오늘 뒤면 묻는다 — 일이 없으면 센 그대로다.
+    /// 어제 · 오늘에서 세어 오늘 뒤가 되는 지난 일은 없다 — 낼 때가 없으니 후보 없이 묻는다. 「A로부터 N 뒤」에 일이 없으면 센 그대로다.
     @Test(arguments: [
         ("12월로부터 두 달 뒤에 이사했다", "ask:conflict"),
         ("2096년 10월 9일로부터 사흘 뒤에 끝났다", "ask:conflict"),
         ("어제로부터 사흘 뒤에 집을 팔았다", "ask:conflict"),
         ("어제로부터 사흘 뒤", "2096-10-12..2096-10-12 exact relative soft"),
         ("2096년 8월로부터 두 달 뒤에 이사했다", "2096-10-01..2096-10-31 circa relative soft"),
+        ("어제부터 사흘 뒤에 이사했다", "ask:conflict"),
+        ("오늘 이사했고 이틀 뒤에 짐을 풀었다", "ask:conflict:move"),
+        ("어제 이사했고 오늘 짐을 풀었다. 이틀 뒤에 출근했다", "ask:conflict"),
     ])
     func aPastDeedCountedFromAStartIsNotAhead(_ sentence: String, _ expect: String) {
-        #expect(reading(sentence) == expect, "\(sentence)")
+        #expect(told(sentence, context: .empty) == expect, "\(sentence)")
     }
 
     /// 「N년 전」이 이름씨에 딸리면(「3년 전 이야기 · 모델」) 말한 때가 답이고, 풀이말에 걸리면 그 거리가 답이다.
@@ -91,6 +102,8 @@ extension SaidBaseTests {
         ("작년에 만난 친구와 며칠 전 일을 이야기했다", "2095-01-01..2095-12-31 year relative none"),
         ("2080년에 지은 집에서 3년 전 이사했다", "2093-01-01..2093-12-31 year relative none"),
         ("2080년에 산 차를 3년 전 친구에게 팔았다", "2093-01-01..2093-12-31 year relative none"),
+        ("2080년에 지은 집을 팔았다. 3년 전 일이다", "2093-01-01..2093-12-31 year relative none"),
+        ("2080년에 지은 가게에서 3년 전 일을 시작했다", "2093-01-01..2093-12-31 year relative none"),
     ])
     func aThingFromYearsAgoIsNotATime(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")

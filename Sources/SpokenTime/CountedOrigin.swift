@@ -33,19 +33,26 @@ extension SpanReader {
 
     /// 한 번에 보는 글자 수 — 거리마다 앞 글을 다 훑으면 읽는 시간이 글 길이의 제곱이 된다(이미 본 데는 다시 보지 않고 찾은 것을 들고 간다).
     static let originReach = 240
-    /// 이어 보는 두 토막이 겹치는 글자 수 — 토막의 끝에 걸친 때를 놓치지 않는다.
-    private static let seam = 40
 
-    /// 글 `r` 에서 가장 뒤에 말한 셀 자리 — 뒤에서부터 `originReach` 글자씩 본다.
-    func lastOrigin(_ s: String, _ r: Range<String.Index>, now: Date, context: SpokenReading.Context) -> Sighting? {
+    /// 글 `r` 에서 가장 뒤에 말한 셀 자리 — 뒤에서부터 `originReach` 글자쯤씩 문장의 처음에서 끊어 본다(때가 잘리지 않는다). `known` = 이 글 앞에서 안 때.
+    func lastOrigin(_ s: String, _ r: Range<String.Index>, after known: S?, now: Date, context: SpokenReading.Context) -> Sighting? {
         var end = r.upperBound
         while end > r.lowerBound {
-            let start = s.index(end, offsetBy: -SpanReader.originReach, limitedBy: r.lowerBound) ?? r.lowerBound
-            if let found = sight(s[start..<end], touching: end == r.upperBound, now: now, context: context) { return found }
-            guard start > r.lowerBound else { return nil }
-            end = s.index(start, offsetBy: SpanReader.seam)
+            let far = s.index(end, offsetBy: -SpanReader.originReach, limitedBy: r.lowerBound) ?? r.lowerBound
+            let start = far == r.lowerBound ? far : sentenceStart(s, before: far, from: r.lowerBound) ?? far, touching = end == r.upperBound
+            if let found = sight(s[start..<end], touching: touching, after: known, now: now, context: context) {
+                // 해 없는 때의 해는 더 앞에 있다
+                guard start > r.lowerBound, found.origin?.base.said?.bare == true, let year = lastOrigin(s, r.lowerBound..<start, after: known, now: now, context: context)?.origin?.span else { return found }
+                return sight(s[start..<end], touching: touching, after: year, now: now, context: context)
+            }
+            end = start
         }
         return nil
+    }
+    /// 자리 `i` 가 든 문장의 처음(`lower` 보다 앞은 보지 않는다) — 앞의 `originReach` 글자 안에 없으면 nil.
+    func sentenceStart(_ s: String, before i: String.Index, from lower: String.Index) -> String.Index? {
+        let near = s[lower..<i].suffix(SpanReader.originReach), text = String(near)
+        return Rx.all(text, p.sentenceEnd).last.map { s.index(near.startIndex, offsetBy: text.distance(from: text.startIndex, to: $0.upperBound)) } ?? (near.startIndex == lower ? lower : nil)
     }
 
     /// 한 번에 보는 토막 — 글 · 글자들 · 글자 번호를 원래 글의 자리로 옮기는 손.
@@ -55,19 +62,18 @@ extension SpanReader {
         init(_ near: Substring) { (text, chars, self.near) = (String(near), Array(near), near) }
         func index(_ i: Int) -> String.Index { near.index(near.startIndex, offsetBy: i) }
         func piece(_ r: Range<Int>) -> Range<String.Index> { index(r.lowerBound)..<index(r.upperBound) }
+        /// 토막 뒤의 글.
+        func after(_ piece: Range<String.Index>) -> String { String(near[piece.upperBound...]) }
     }
 
     /// 토막 하나에서 본 것 — 때 · 기록의 사건 · 이미 센 토막 가운데 가장 가까운 것 · 하나도 없으면 생년으로 읽는 때(나이 · 학년). `touching` = 토막의 끝에 거리가 선다.
-    private func sight(_ near: Substring, touching: Bool, now: Date, context: SpokenReading.Context) -> Sighting? {
+    private func sight(_ near: Substring, touching: Bool, after known: S?, now: Date, context: SpokenReading.Context) -> Sighting? {
         guard near.contains(where: SpanReader.isSaid) else { return nil }
-        let w = Window(near), said = saidTimes(w.text, now: now), times = said.map { w.piece($0.parts.first!.lowerBound..<$0.parts.last!.upperBound) }
+        let w = Window(near), said = saidTimes(w.text, now: now, after: known), times = said.map { w.piece($0.parts.first!.lowerBound..<$0.parts.last!.upperBound) }
         let mark = w.chars.lastIndex { $0.unicodeScalars.contains(where: SpanReader.isMark) }
         if let found = eventSight(w, said.last, times, mark: mark, touching: touching, context) { return found }
-        if let mark, mark >= said.last?.parts.last?.upperBound ?? 0 {
-            // 날을 내지 못한 토막(남의 사건에서 센 거리)이면 가장 가까운 앞 일의 날을 모른다
-            guard let i = w.chars[mark].unicodeScalars.first.map({ Int($0.value - SpanReader.markBase) }), counted.indices.contains(i) else { return Sighting(times: times, lost: true) }
-            return Sighting(origin: Origin(base: counted[i].from, answer: counted[i].answer, piece: w.piece(mark..<mark + 1), phrase: counted[i].phrase, mark: i), times: times)
-        }
+        // 날을 내지 못한 토막(남의 사건에서 센 거리)이면 가장 가까운 앞 일의 날을 모른다
+        if let mark, mark >= said.last?.parts.last?.upperBound ?? 0 { return origin(w, mark: mark).map { Sighting(origin: $0, times: times) } ?? Sighting(times: times, lost: true) }
         if let last = said.last, let piece = times.last {
             if let done = near[piece.upperBound...].split(separator: " ").first(where: { closes($0) }), let later = laterLife(w, from: done.endIndex, than: last, context) {
                 return Sighting(origin: later, times: times + [later.piece])
@@ -77,10 +83,15 @@ extension SpanReader {
         return (lifeOrigin(w, events: true, context)?.origin ?? askedOrigin(near, context)).map { Sighting(origin: $0, times: [$0.piece]) }
     }
 
-    /// 말한 때 `last` 뒤에 기록의 사건이나 학교의 처음 · 끝이 섰을 때 본 것 — 그 때가 사건에 맞닿았으면 그 때 안의 날, 아니면 그 사건의 날이다. 날을 모르고 다른 때가 있으면 nil.
+    /// 말한 때 `last` · 센 토막 `mark` 뒤에 기록의 사건이나 학교의 처음 · 끝이 섰을 때 본 것 — 그 때가 사건에 맞닿았으면 그 때 안의 날, 아니면 그 사건의 날이다. 날을 모르고 다른 때가 있으면 nil.
     private func eventSight(_ w: Window, _ last: S?, _ times: [Range<String.Index>], mark: Int?, touching: Bool, _ context: SpokenReading.Context) -> Sighting? {
         let saidEnd = last?.parts.last?.upperBound ?? 0
         guard let e = lastEvent(w.text, after: max(saidEnd, mark.map { $0 + 1 } ?? 0), touching: touching, context) else { return nil }
+        // 센 토막의 일이면(「… 열네 달 뒤에 결혼했다. 두 달 뒤에」) 그 때의 날이다 — 그 뒤에 다른 일이 있으면 아니다
+        if let mark, e.school == nil, !passes(w.text.dropFirst(e.end)), let at = origin(w, mark: mark),
+           let same = joined(at, Origin(base: base(e.event, said: nil, context), piece: w.piece(e.at..<e.end), phrase: Rx.strip(String(w.chars[e.at..<e.end])), event: true), between: w.text.dropFirst(mark + 1).prefix(e.at - mark - 1)) {
+            return Sighting(origin: same, times: times)
+        }
         let tight = last.flatMap { x in saidEnd <= e.at && Rx.has(String(w.chars[saidEnd..<e.at]), p.countedTight) ? x : nil }
         let life = tight == nil && e.school == nil && mark == nil ? lifeTime(String(w.chars[..<e.at]), context) : nil
         let own = tight ?? e.school?.time ?? life?.time, found = base(e.event, said: own, context)
@@ -96,15 +107,31 @@ extension SpanReader {
         return Sighting(origin: Origin(base: found, answer: ask, piece: w.piece(start..<e.end), phrase: Rx.strip(String(w.chars[start..<e.end])), event: true), times: times)
     }
 
+    /// 이미 센 토막이 글자 `mark` 에 섰을 때의 셀 자리 — 날을 내지 못한 토막이면 nil.
+    private func origin(_ w: Window, mark: Int) -> Origin? {
+        guard let i = w.chars[mark].unicodeScalars.first.map({ Int($0.value - SpanReader.markBase) }), counted.indices.contains(i) else { return nil }
+        return Origin(base: counted[i].from, answer: counted[i].answer, piece: w.piece(mark..<mark + 1), phrase: counted[i].phrase, mark: i)
+    }
+    /// 앞의 때 `at` 의 일을 말한 사건 `new` 까지 든 셀 자리(`between` = 둘 사이의 글) — 날을 모르는 사건은 그 때의 일이고(「… 두 달 뒤에 취직했다. 한 달 뒤에」의 취직은 센 그 달에 있었다),
+    ///   센 때에 맞닿은 기록의 사건(「이듬해에 결혼하고」)은 그 때 안의 날이면 그 날이다. 다른 때의 일이면 nil.
+    func joined(_ at: Origin, _ new: Origin, between: some StringProtocol) -> Origin? {
+        var same = at
+        same.event = true
+        if new.unknown { return same }
+        guard new.event, new.answer == nil, new.base.said == nil, at.mark != nil, let time = at.span, Rx.has(String(between), p.countedTight) else { return nil }
+        let days = new.base.days.filter { inside($0, time) }
+        return days.isEmpty ? same : Origin(base: Base(key: new.base.key, days: days, said: nil), piece: at.piece.lowerBound..<new.piece.upperBound, phrase: at.phrase + new.phrase, event: true)
+    }
+
     /// 생년으로 읽는 때(`events` 이면 기록으로 읽는 때도) 가운데 가장 가까운 것.
     private func lifeOrigin(_ w: Window, events: Bool, _ context: SpokenReading.Context) -> (origin: Origin, time: S)? {
         lifeTimes(w.text, context, events: events).last.map { x in
             (Origin(base: Base(key: nil, days: [], said: x.time), piece: w.piece(x.at.lowerBound..<x.at.upperBound), phrase: x.time.phrase), x.time)
         }
     }
-    /// `time` 의 일이 끝난 자리 `end` 뒤에 말한 나이 · 학년 — 더 가깝다(「2060년 3월에 소풍을 갔다. 고3 때 기타를 배웠다」) · 같은 때를 거듭 말한 것이면 `time` 이 또렷하다.
+    /// `time` 의 일이 끝난 자리 `end` 뒤에 말한 나이 · 학년 — 더 가깝다(「2060년 3월에 소풍을 갔다. 고3 때 기타를 배웠다」) · 같은 때를 거듭 말한 것이면 `time` 이 또렷하고, 이름씨를 꾸미면(「스무 살에 헤어진 친구」) 그 이름씨의 때다.
     private func laterLife(_ w: Window, from end: String.Index, than time: S?, _ context: SpokenReading.Context) -> Origin? {
-        guard let x = lifeOrigin(w, events: false, context), x.origin.piece.lowerBound >= end, time.map({ !SpanReader.meet($0, x.time) }) ?? true else { return nil }
+        guard let x = lifeOrigin(w, events: false, context), x.origin.piece.lowerBound >= end, time.map({ !SpanReader.meet($0, x.time) }) ?? true, !belongsToNoun(w.after(x.origin.piece)) else { return nil }
         return x.origin
     }
 
@@ -119,37 +146,20 @@ extension SpanReader {
 
     /// 사건 앞의 글 `s` 에 그 사건의 때로 볼 말한 때(해 · 달 · 날 · 나이 · 학년)가 있는가.
     ///   이름씨를 꾸미는 때(「작년에 타던 차를 팔고」) · 구간을 여는 때(「2080년부터」) · 고쳐 말한 때(「어제, 아니」)는 아니다.
-    ///   앞 문장의 때(「3월에 제주도에 놀러 갔다. 결혼하고 두 달 뒤에」)도 사건의 때가 아니다(`own` = 사건의 때인가).
-    ///   그 때가 센 거리면(「… 두 달 뒤에 결혼하고 한 달 뒤에」) 그 거리를 셀 때가 앞에 있는지 본다 — 없으면 지금에서 센 앞날이다.
+    ///   앞 문장의 때(「3월에 제주도에 놀러 갔다. 결혼하고 두 달 뒤에」)도 사건의 때가 아니다(`own` = 사건의 때인가) — 그 때에서 간 걸음(「… 이사했다. 이듬해에 결혼하고」)이면 안다.
+    ///   그 때가 센 거리면(「… 두 달 뒤에 결혼하고 한 달 뒤에」) 그 거리를 셀 때가 앞에 있는지 본다 — 이름씨를 꾸미는 때(「3월에 만난 친구와 두 달 뒤에 결혼하고」)도 셀 자리고, 없으면 지금에서 센 앞날이다.
     func saysTime(before s: Substring, now: Date, _ context: SpokenReading.Context, own: Bool = true) -> Bool {
         let window = s.suffix(SpanReader.originReach)
         var near = Array(window)
         guard near.contains(where: SpanReader.isSaid) else { return false }
-        for r in nounTimes(near, now: now, context: context).spots { for i in r where near[i] != " " { near[i] = Character(SpanReader.gap) } }
+        if own { for r in nounTimes(near, now: now, context: context).spots { for i in r where near[i] != " " { near[i] = Character(SpanReader.gap) } } }
         let text = String(near), said = saidTimes(text, now: now).last, life = lifeTimes(text, context, events: false).last?.at.upperBound ?? 0
         let end = max(said?.parts.last?.upperBound ?? 0, life), between = String(near[end...])
-        if end == 0 || own && Rx.has(between, p.sentenceEnd) { return false }
+        if end == 0 || own && Rx.has(between, p.sentenceEnd) && !steps(between[...]) { return false }
         if end > life, let said, Rx.has(said.phrase, p.stepAfter), let at = said.parts.first?.lowerBound {
             return saysTime(before: window[..<window.index(window.startIndex, offsetBy: at)], now: now, context, own: false)
         }
         return !Rx.strip(between).hasPrefix(words.from) && !Rx.has(between, p.correctedNext)
-    }
-
-    /// 글에 말한 때들(나온 차례) — 상한(「N년 안에」)과 낱말에 걸친 것은 때가 아니다 · 해 없는 때는 앞서 말한 해를 잇는다(그보다 앞이면 이듬해).
-    func saidTimes(_ text: String, now: Date) -> [S] {
-        var body = SpanReader.blanked(SpanReader.splitSino(text, p), p.vagueUnit), out: [S] = []
-        for _ in 0..<SpanReader.most {
-            guard let x = absRel(body, now: now, since: false), !x.parts.isEmpty else { break }
-            body = SpanReader.gapped(body, x.parts)
-            if !x.bound, solid(Mention(s: x, parts: x.parts, mask: x.parts, life: false), text) { out.append(x) }
-        }
-        out.sort { $0.parts.last!.upperBound < $1.parts.last!.upperBound }
-        for i in out.indices where out[i].bare {
-            guard let known = out[..<i].last(where: { !$0.bare }) else { continue }
-            let years = known.from.y - out[i].from.y, next = out[i].to.adding(.year, years) < known.from ? years + 1 : years
-            (out[i].from, out[i].to, out[i].bare) = (out[i].from.adding(.year, next), out[i].to.adding(.year, next), false)
-        }
-        return out
     }
 
     /// 사건 하나로 끝난 마디 — 사건 · 생년으로 아는 학교의 때 · 처음과 끝 자리.

@@ -20,15 +20,19 @@ extension SaidBaseTests {
         ("2085년 3월에 김장을 했는데 열흘 뒤에 할 걸 괜히 서둘렀어", "2085-03-01..2085-03-31 month absolute none"),
         ("2085년 3월에 이사했는데 두 달 뒤에 옮길 걸 하고 후회했다", "2085-03-01..2085-03-31 month absolute none"),
         ("2085년 3월에 이사하고 두 달 뒤에 결혼하고 떠날 걸 그랬다", "2085-03-01..2085-03-31 month absolute none"),
-        ("2085년 3월에 이사했는데 두 달 뒤에 배우는 아이가 늘었다", "2085-03-01..2085-03-31 month absolute none"),
         ("2085년 3월에 이사했는데 두 달 뒤에 치르는 시험 때문에 바빴다", "2085-03-01..2085-03-31 month absolute none"),
         ("2085년 3월에 이사했는데 두 달 뒤에 돈을 갚아 달랬어", "2085-03-01..2085-03-31 month absolute none"),
+        ("2085년 3월에 김장을 했는데 열흘 뒤에 할 걸 서둘렀어", "2085-03-01..2085-03-31 month absolute none"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 다시 오라는 말씀을 들었다", "2085-03-01..2085-03-31 month absolute none"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 놀러가자는 연락이 왔다", "2085-03-01..2085-03-31 month absolute none"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 새 차를 사자는 말이 나왔다", "2085-03-01..2085-03-31 month absolute none"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 배우는 내용이 더 재미있었어", "2085-03-01..2085-03-31 month absolute none"),
     ])
     func whatDidNotHappenKeepsTheSaidTime(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 글자만 비슷한 일어난 일은 센다 — 「남자는 · 바다는」은 옮긴 말이 아니고, 「경기를 · 아기를」은 바람이 아니며, 산 「먹을 걸」은 뉘우침이 아니다.
+    /// 글자만 비슷한 일어난 일은 센다 — 「남자는 · 바다는」은 옮긴 말이 아니고, 「경기를 · 아기를」은 바람이 아니며, 산 「먹을 걸」은 뉘우침이 아니며, 지금 꼴로 꾸민 것이 달라진 일(「배우는 아이가 늘었다」)은 그 때의 일이다.
     @Test(arguments: [
         ("2085년 3월에 이사했는데 두 달 뒤에 그 남자는 전화를 걸어왔다", "2085-05-01..2085-05-31 circa relative soft"),
         ("2085년 3월에 이사했는데 두 달 뒤에 바다는 생각보다 차가웠다", "2085-05-01..2085-05-31 circa relative soft"),
@@ -46,6 +50,9 @@ extension SaidBaseTests {
         ("2085년 3월에 이사하고 두 달 뒤에 결혼하고 나서 더 늦게 할 걸 그랬다고 후회했다", "2085-05-01..2085-05-31 circa relative soft"),
         ("2085년 3월에 이사했는데 두 달 뒤에 가르치는 일을 시작했다", "2085-05-01..2085-05-31 circa relative soft"),
         ("2085년 3월에 결혼했고 두 달 뒤 봄에 이사했다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 배우는 아이가 늘었다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 술 생각이 없어졌다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했는데 두 달 뒤에 감기로 친구와 약속을 취소했다", "2085-05-01..2085-05-31 circa relative soft"),
     ])
     func deedsThatOnlyLookUndoneAreCounted(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
@@ -72,6 +79,7 @@ extension SaidBaseTests {
     @Test func schoolNamesAreWholeWords() {
         let born = SpokenReading.Context(birth: day("2060-05-05"))
         #expect(told("고등학교를 졸업하고 석 달 뒤에 취직했다", context: born) == "2079-05-01..2079-05-31 circa lifeEvent soft")
+        #expect(told("초교를 졸업하고 두 달 뒤에 이사했다", context: born) == "2073-04-01..2073-04-30 circa lifeEvent soft")
         for name in ["그리고", "미국", "중국"] { #expect(told(name + " 학교를 졸업하고 석 달 뒤에 취직했다", context: born) == "ask:noExpression", "\(name)") }
     }
 
@@ -81,13 +89,18 @@ extension SaidBaseTests {
         #expect(told("결혼 10주년에 여행을 갔다", context: wed) == "2094-01-01..2094-12-31 year lifeEvent none")
         #expect(told("결혼 10주년을 준비했다", context: wed) == "ask:noExpression")
         #expect(told("결혼 10주년 선물을 미리 샀다", context: wed) == "ask:noExpression")
+        for past in ["결혼 10주년을 맞아 오래 계획했던 여행을 갔다", "결혼 10주년이 되는 날 미리 기차표를 샀다", "결혼 10주년 여행을 갔다. 미리 예약하길 잘했어"] {
+            #expect(told(past, context: wed) == "2094-01-01..2094-12-31 year lifeEvent none", "\(past)")
+        }
     }
 
-    /// 나이의 일에서 센 거리를 앞에 말한 달력의 때에 더하지 않는다 — 때가 둘인 글의 답은 달력의 때다. 생년에서 센 날이 오늘 뒤인 지난 일은 묻는다.
+    /// 나이 · 학년도 가장 가까운 때면 셀 자리다 — 이름씨를 꾸미면 아니고, 생년을 모르면 앞에 말한 때 그대로다. 생년에서 센 날이 오늘 뒤인 지난 일은 묻는다.
     @Test func agesAfterACalendarTime() {
         let born = SpokenReading.Context(birth: day("2050-05-05"))
-        #expect(told("2060년 3월에 소풍을 갔다. 고3 때 기타를 배웠다. 두 달 뒤에 연주했다", context: born) == "2060-03-01..2060-03-31 month absolute none")
-        #expect(told("2060년 3월에 이사했고 고3 때 기타를 배웠고 두 달 뒤에 연주했다", context: born) == "2060-03-01..2060-03-31 month absolute none")
+        #expect(told("2060년 3월에 소풍을 갔다. 고3 때 기타를 배웠다. 두 달 뒤에 연주했다", context: born) == "2068-05-01..2069-04-30 circa relative soft")
+        #expect(told("2060년 3월에 이사했고 고3 때 기타를 배웠고 두 달 뒤에 연주했다", context: born) == "2068-05-01..2069-04-30 circa relative soft")
+        #expect(told("2060년 3월에 소풍을 갔다. 고3 때 기타를 배웠다. 두 달 뒤에 연주했다", context: .empty) == "2060-03-01..2060-03-31 month absolute none")
+        #expect(told("2085년 3월에 모임에 갔다. 스무 살에 헤어진 친구를 거기서 만났다. 두 달 뒤에 또 만났다", context: born) == "2085-05-01..2085-05-31 circa relative soft")
         #expect(told("고3 때 기타를 배웠다. 두 달 뒤에 연주했다", context: born) == "2068-05-01..2069-04-30 circa relative soft")
         #expect(told("40살에 결혼한 지 2년 만에 이사했다", context: .init(birth: day("2080-01-01"))) == "ask:conflict:wedding")
     }

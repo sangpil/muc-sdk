@@ -34,8 +34,9 @@ struct SpanReader: Sendable {
         private init(utc date: Date) { let c = D.utc.dateComponents([.year, .month, .day], from: date); self.init(c.year!, c.month!, c.day!) }
         static func < (a: D, b: D) -> Bool { (a.y, a.m, a.d) < (b.y, b.m, b.d) }
         func adding(_ c: Calendar.Component, _ n: Int) -> D { D(utc: D.utc.date(byAdding: c, value: n, to: utcNoon)!) }
-        /// 그 주의 월요일.
-        var weekStart: D { adding(.day, -((D.utc.component(.weekday, from: utcNoon) + 5) % 7)) }
+        /// 요일(월요일이 0) · 그 주의 월요일.
+        var weekday: Int { (D.utc.component(.weekday, from: utcNoon) + 5) % 7 }
+        var weekStart: D { adding(.day, -weekday) }
         static func last(_ y: Int, _ m: Int) -> D { D(y, m, utc.range(of: .day, in: .month, for: D(y, m, 1).utcNoon)!.count) }
     }
     /// 읽은 구간 — `parts` = 맞은 자리(읽은 글의 글자 자리 · 앞에서부터) · `bare` = 해를 기준 해로 채웠다(수식 없는 달 · 계절) · `decade` = 연대 · `bound` = 상한(「N년 안에」) ·
@@ -219,6 +220,7 @@ struct SpanReader: Sendable {
         let lifeHit = drawn.life
         // 겹칠 때: 절대 > 상대 > 생년 · 기준 사건으로 읽은 때 — 겹치면 겹치는 구간만(겹치지 않는 둘은 `twoTimes` 가 먼저 묻는다)
         if var a = drawn.rest {
+            if let x = lifeHit, follows(x, a, raw, t, now: now) { return settled(x, t) }
             // 상한 안에 생년 · 기준 사건으로 읽은 때가 있으면 그 때다(「10년 안에 서른두 살 때」) — 상한은 다른 때가 없을 때의 점이다
             // 앞에 선 때도 그대로(「결혼하고 5년 안에」는 그 사건부터 센 것이다)
             if a.bound, let x = lifeHit {
@@ -230,12 +232,7 @@ struct SpanReader: Sendable {
             }
             // 토씨 없이 이름씨를 꾸미는 연대는 학년에도 진다 · 해를 채운 달은 학년에 붙은 달에 진다
             if let x = lifeHit, case let reach = lifeReach(x, raw: raw, t: t),
-               (gradeMonthOf(x, in: t) && a.bare && !describes(reach, a, raw)) || (a.decade && SpanReader.isGrade(x) && decadeYields(a, to: reach, raw)) {
-                switch x {
-                case .span(let l, _): return .span(finish(l))
-                case .ask(let w, let k, let b, let r): return ask(w, k, b, candidates: countedCandidates(t[r]))
-                }
-            }
+               (gradeMonthOf(x, in: t) && a.bare && !describes(reach, a, raw)) || (a.decade && SpanReader.isGrade(x) && decadeYields(a, to: reach, raw)) { return settled(x, t) }
             if case .span(let l, let r)? = lifeHit, a.from <= l.to, l.from <= a.to {
                 let f = max(a.from, l.from), e = min(a.to, l.to)
                 if (f, e) != (a.from, a.to) {
@@ -245,14 +242,18 @@ struct SpanReader: Sendable {
             }
             return .span(finish(a))
         }
-        switch lifeHit {
-        case .span(let s, _)?: return .span(finish(s))
-        case .ask(let w, let k, let b, let r)?: return ask(w, k, b, candidates: countedCandidates(t[r]))
-        case nil: break
-        }
+        if let x = lifeHit { return settled(x, t) }
         if let r = recent(t, now: now) { return .span(finish(r)) }
         if let v = vague(raw) { return ask(.unbounded, nil, "vague", direction: v.direction) }
         return ask(.noExpression, nil, "none")
+    }
+
+    /// 생년 · 기준 사건 · 센 토막의 읽음을 그대로 낸다.
+    private func settled(_ x: Life, _ t: String) -> SpokenReading {
+        switch x {
+        case .span(let s, _): .span(finish(s))
+        case .ask(let why, let key, let rule, let r): ask(why, key, rule, candidates: countedCandidates(t[r]))
+        }
     }
 
     /// 생년 · 기준 사건으로 읽은 토막 + 바로 뒤 「때」의 자리(원문의 글자 자리).

@@ -14,12 +14,30 @@ extension SaidBaseTests {
         ("2085년 3월 5일 아침부터 저녁까지 일했고 사흘 뒤에 쉬었다", "2085-03-08..2085-03-08 exact relative soft"),
         ("2085년 3월 5일 9시부터 6시까지 일했고 사흘 뒤에 쉬었다", "2085-03-08..2085-03-08 exact relative soft"),
         ("2085년 3월 5일까지 일했고 이틀 뒤에 쉬었다", "2085-03-07..2085-03-07 exact relative soft"),
-        ("2085년 3월 5일에 이사하고 사흘이 지나고, 나흘 뒤에 취직했다", "2085-03-12..2085-03-12 exact relative soft"),
+        ("2085년 3월 5일에 이사하고 사흘이 지나고, 나흘 뒤에 취직했다", "2085-03-09..2085-03-09 exact relative soft"),
         ("2085년 3월 5일부터 7일까지 일했고 사흘 뒤에 이사했다", "2085-03-05..2085-03-07 month absolute none"),
         ("작년 3월부터 6월까지 앓았고 두 달 뒤에 복직했다", "2095-03-01..2095-06-30 year relative none"),
         ("2085년 3월부터 5월까지 일했고 두 달 뒤에 이사했다", "2085-03-01..2085-05-31 year absolute none"),
+        ("2085년 3월에 이사했다. 새로 산 의자에서 책을 읽었다. 두 달 뒤에 취직했다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했다. 헤어진 친구가 그리웠다. 두 달 뒤에 취직했다", "2085-05-01..2085-05-31 circa relative soft"),
     ])
     func statesBetweenDoNotHideTheOrigin(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
+    /// 되풀이하는 일을 함께 적은 글도 세고, 되풀이에 붙은 때(「매달 5일에 · 토요일마다」)는 셀 자리가 아니다 — 셀 자리가 없으면 되풀이 그대로다.
+    @Test(arguments: [
+        ("작년 봄에 작은 집으로 이사하고 두 달 뒤에 취직했어. 주말마다 산에 갔지", "2095-05-01..2095-07-31 circa relative soft"),
+        ("2085년 3월에 이사했고 매일 둑길을 걸었다. 두 달 뒤에 취직했다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했고 매달 5일에 월세를 냈다. 두 달 뒤에 취직했다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월에 이사했다. 매년 5월에 모였다. 두 달 뒤에 취직했다", "2085-05-01..2085-05-31 circa relative soft"),
+        ("2085년 3월 5일에 입사했다. 월요일마다 회의를 했다. 사흘 뒤에 그만뒀다", "2085-03-08..2085-03-08 exact relative soft"),
+        ("2085년 3월 5일부터 매일 걸었고 사흘 뒤에 그만뒀다", "2085-03-08..2085-03-08 exact relative soft"),
+        ("매일 걷다가 작년에 다쳤고 두 달 뒤에 나았다", "2095-03-01..2096-02-29 circa relative soft"),
+        ("매주 화요일에 만나다가 두 달 뒤에 헤어졌다", "recurring"),
+        ("매년 3월에 모이고 두 달 뒤에 다시 모였다", "recurring"),
+    ])
+    func habitsDoNotHideTheOrigin(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
@@ -68,11 +86,6 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 되풀이하는 일을 함께 적은 글은 세지 않는다 — 사건의 날도 묻지 않는다.
-    @Test func textsWithHabitsKeepTheSaidTime() {
-        #expect(reading("작년 봄에 작은 집으로 이사하고 두 달 뒤에 취직했어. 주말마다 산에 갔지") == "2095-03-01..2095-05-31 circa relative+season soft")
-    }
-
     /// 셀 자리가 아주 멀어도 찾는다 — 때를 말하지 않은 문장이 길게 이어져도 · 이름씨를 꾸미는 때가 열두 문장 뒤에 서도 같다.
     @Test func originsFarBackAreFound() {
         let plain = String(repeating: "날이 맑고 바람이 불었다. ", count: 60)
@@ -86,6 +99,7 @@ extension SaidBaseTests {
         ("2085년 3월 5일에 결혼했고 사흘 뒤에 이사했으며 ", "며칠 전에 비가 왔고 ", "눈이 왔다."),
         ("2085년 3월 5일에 출발했다. ", "비가 오고 바람이 불었다. ", "사흘 뒤에 도착했다."),
         ("", "친구를 3년 만에 만났고 ", "눈이 왔다."),
+        ("", "2085년 3월 5일에 출국했다. 사흘 뒤에 귀국할 거야. ", "눈이 왔다."),
     ])
     func longSentencesAreReadInTime(_ head: String, _ unit: String, _ tail: String) {
         let took = { (n: Int) -> Double in

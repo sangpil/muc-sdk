@@ -91,7 +91,7 @@ extension SpanReader {
     /// 지난 일을 생년에서 센 앞날에서 센 것인가(열여섯 살의 「마흔 살에 결혼하고 2년 뒤에 이사했다」) — 생년과 말이 어긋나므로 묻는다.
     func outruns(_ from: Base, _ rest: Substring, now: Date) -> Bool {
         guard direction == .past, let said = from.said, said.from > d(now) else { return false }
-        return !["absolute", "relative"].contains { said.rule.hasPrefix($0) } && saysPast(after: rest)
+        return (from.stated || !["absolute", "relative"].contains { said.rule.hasPrefix($0) }) && saysPast(after: rest)
     }
 
     /// 토막의 답 — nil 이면 날을 내지도 묻지도 않는다(키도 말한 때도 없다). `direct` = 구간만(묻기는 nil).
@@ -130,9 +130,9 @@ extension SpanReader {
     private func part(of x: S, _ unit: DistanceUnit, _ after: String, now: Date) -> (from: D, to: D, said: String, end: String.Index)? {
         let year = { (y: Int) in "\(y)" + self.words.yearSuffix + " " }
         if unit == .week {
-            guard let m = Rx.first(after, p.stepWeekday), let n = words.weekday[m.g[0]], x.to <= x.from.adding(.day, 6) else { return nil }
-            let day = x.from.weekStart.adding(.day, (n + 5) % 7)
-            return (day, day, String(after[m.range]), m.range.upperBound)
+            guard let m = Rx.first(after, p.stepWeekday), x.to <= x.from.adding(.day, 6) else { return nil }
+            let day = x.from.weekStart.adding(.day, words.weekday[m.g[0]].map { ($0 + 5) % 7 } ?? 5)
+            return (day, m.g[0].isEmpty ? day.adding(.day, 1) : day, String(after[m.range]), m.range.upperBound)
         }
         if unit == .month, let m = Rx.first(after, p.stepDay) {
             guard x.from.y == x.to.y, x.from.m == x.to.m, let y = absRel(year(x.from.y) + "\(x.from.m)" + words.monthUnit + " " + m.g[0], now: now, since: false) else { return nil }
@@ -158,6 +158,25 @@ extension SpanReader {
         case .span(let s): return .span(s, r)
         case .ask(let why, let key, _): return .ask(why, key, why == .conflict ? "conflict" : "lifeEvent", r)
         }
+    }
+    /// 센 토막 `x` 가 글에 따로 선 때 `a` 를 이기는가 — 앞에 말한 때 뒤로 이어 센 때다(「3월에 이사하고 4월에 취직했는데 두 달 뒤에 그만뒀다」는 그만둔 때다).
+    ///   센 자리도 센 날도 `a` 보다 앞이면 옛일을 떠올린 것이라(「지난주에 할머니 댁에 갔다. 할머니는 2050년에 결혼해 2년 뒤에 …」) `a` 가 이 글의 때고, `a` 안에 들면 읽는 차례가 좁힌다.
+    ///   해 없는 달(「… 두 달 뒤에 취직했다. 8월에 그만뒀다」)은 해를 말한 때에서 센 것에 지고, 지난 일의 글에서 앞날(「내년에 결혼한다」)은 지난 때에 진다.
+    func follows(_ x: Life, _ a: S, _ raw: String, _ t: String, now: Date) -> Bool {
+        guard let c = t[x.range].unicodeScalars.first, SpanReader.isMark(c), case let i = Int(c.value - SpanReader.markBase), counted.indices.contains(i), let end = a.parts.last?.upperBound else { return false }
+        let from = counted[i].from, at = lifeReach(x, raw: raw, t: t)
+        var known = [from.days.first, from.said?.from]
+        if case .span(let s) = counted[i].answer {
+            let coming = { (y: S) in self.direction == .past && y.from > self.d(now) }
+            if coming(a), !coming(s), from.said != nil { return true }
+            // 넓은 때 뒤로 이어 센 때(「2085년에 이사했다. 12월에 취직했고 두 달 뒤에 …」)는 그 때의 끝에서 자르지 않는다
+            let onward = from.said != nil && a.from <= s.from
+            if SpanReader.meet(a, s) && !onward || coming(s) && !coming(a) { return false }
+            known.append(s.from)
+        }
+        if a.bare, from.said?.bare == false { return true }
+        guard end <= at.lowerBound, known.contains(where: { $0.map { a.from <= $0 } ?? false }) else { return false }
+        return from.said != nil || aside(raw[raw.index(raw.startIndex, offsetBy: at.upperBound)...]) == nil
     }
     /// 그 토막이 묻는 후보.
     func countedCandidates(_ said: Substring) -> [SpokenReading.Span] {
