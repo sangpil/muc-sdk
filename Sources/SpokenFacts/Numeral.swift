@@ -8,37 +8,37 @@ enum NumeralToken: Equatable {
     /// 한자어 수 한 글자(「일 … 구」).
     case digit(Double)
     /// 묶음 안의 자리(「십 · 백 · 천」).
-    case place(Double)
+    case power(Double)
     /// 묶음(「만 · 억 · 조」).
     case group(Double)
 
-    var isUnit: Bool { switch self { case .place, .group: true; case .digits, .digit: false } }
+    var isUnit: Bool { switch self { case .power, .group: true; case .digits, .digit: false } }
 }
 
 /// 자리 차례대로 쌓는 수 — 차례가 어긋나면(「이삼」 · 「십백」 · 「3만 4만」) 받지 않는다.
 struct NumeralStack {
     private var total = 0.0, section = 0.0
     private var held: Double?
-    private var place = Double.infinity, group = Double.infinity
+    private var power = Double.infinity, group = Double.infinity
     private(set) var last: NumeralToken?
     private(set) var hasUnit = false, hasGroup = false, hasArabic = false, hasDigit = false
 
     mutating func push(_ token: NumeralToken) -> Bool {
         switch token {
         case .digits(let n), .digit(let n):
-            guard held == nil, n < place, n < group else { return false }
+            guard held == nil, n < power, n < group else { return false }
             held = n
             hasDigit = true
             if case .digits = token { hasArabic = true }
-        case .place(let p):
-            guard p < place, held != 0 else { return false }
+        case .power(let p):
+            guard p < power, held != 0 else { return false }
             section += (held ?? 1) * p
-            (held, place, hasUnit) = (nil, p, true)
+            (held, power, hasUnit) = (nil, p, true)
         case .group(let g):
             guard g < group, held != 0 else { return false }
             let front = section + (held ?? 0)
             total += (front == 0 ? 1 : front) * g
-            (section, held, place, group, hasUnit, hasGroup) = (0, nil, .infinity, g, true, true)
+            (section, held, power, group, hasUnit, hasGroup) = (0, nil, .infinity, g, true, true)
         }
         last = token
         return true
@@ -92,7 +92,7 @@ struct NumeralLetters: Sendable {
                 continue
             }
             if let d = digits[run[i]] { out.append(.digit(d)) }
-            else if let p = places[run[i]] { out.append(.place(p)) }
+            else if let p = places[run[i]] { out.append(.power(p)) }
             else if let g = groups[run[i]] { out.append(.group(g)) }
             else { return nil }
             i += 1

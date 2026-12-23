@@ -2,7 +2,7 @@ import Foundation
 import SpokenBase
 
 // 모듈 `SpokenFacts` — 계약 갈래(플랫폼 중립 · iOS · macOS · tvOS). 모듈 지도는 `Docs/SDK.md` §2.
-//   무엇       : 말한 사실 읽기 — 한국어 문장 하나에서 돈(금액 · 반복 · 들어왔나 나갔나 — `SpokenMoney`)과 사람(이름 · 관계 낱말 — `SpokenPeople`)을 읽고,
+//   무엇       : 말한 사실 읽기 — 한국어 문장 하나에서 돈(금액 · 반복 · 들어왔나 나갔나 — `SpokenMoney`)과 사람(이름 · 사람 낱말 — `SpokenPeople`)을 읽고,
 //                 수 낱말 하나를 수로 바꾼다(`SpokenNumber`). 모델 없이 · 결정적.
 //   누가 부르나 : 엔진의 데이터 도구(문장에서 레코드 뽑기) · 프로젝트의 앱(기록 입력의 돈 · 사람 칸 · 말로 적은 수).
 //   지키는 것   : 낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에, 수 낱말은 `SpokenBase` 의 표에만 산다(주석 밖 코드에 ASCII 밖 글자 0 — 게이트 `qa-sdk-build` ⑩) ·
@@ -41,7 +41,7 @@ public enum SpokenMoney {
     }
 
     /// 돈이 움직인 쪽 — `amount` 가 읽은 금액의 것이다. 그 금액부터 다음 금액까지의 말이 먼저이고, 없으면 그 문장, 그래도 없으면 글 전체에서 본다. 한자리에 둘 다 있으면 나간 말이 이긴다.
-    /// 가까운 사람이 준 돈(「엄마가 5만 원 줬다」)은 들어온 돈이다.
+    /// 가까운 사람이 준 돈(「이모가 5만 원 줬다」)은 들어온 돈이다.
     public static func direction(_ sentence: String) -> Direction {
         let reader = MoneyReader(sentence)
         guard let about = reader.read()?.about else { return judge(String(reader.c)) ?? .unknown }

@@ -108,11 +108,11 @@ struct MoneyReader {
             return switch first {
             case .digits(let n): won || n >= 100
             case .digit: false
-            case .place, .group: true
+            case .power, .group: true
             }
-        case .place:
+        case .power:
             if first.isUnit { return true }
-            if next.count > 1, case .place = next[1] { return true }
+            if next.count > 1, case .power = next[1] { return true }
             if case .digits(let n) = first { return n >= 10 && stack.hasArabic }
             return false
         case .digit, .digits: return first.isUnit

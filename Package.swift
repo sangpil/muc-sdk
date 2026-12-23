@@ -20,7 +20,7 @@ import PackageDescription
 //                     `hello` 에 실리고 엔진이 안 파일을 재는 잣대). Foundation · SDK `ProjectFormat`(JSON 값) · `DesignTokens`(스케일 종류).
 //   SpokenTime      : 말한 때 읽기(`SpokenReading.read` — 문장 + 기준 시각 + 시간대(+ 생년 · 기준 사건) → 구간 · 앵커 날 · 정밀도 ⟂ 묻기 ⟂ 되풀이). Foundation 만.
 //                     낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(이 패키지의 첫 자원 번들 — 무는 쪽은 번들을 함께 싣는다).
-//   SpokenFacts     : 말한 사실 읽기 — 돈(`SpokenMoney` — 금액 · 되풀이 · 들어왔나 나갔나) · 사람(`SpokenPeople` — 이름 · 관계 낱말) · 수 낱말 하나(`SpokenNumber`). Foundation · SDK `SpokenBase`(수 낱말 표).
+//   SpokenFacts     : 말한 사실 읽기 — 돈(`SpokenMoney` — 금액 · 되풀이 · 들어왔나 나갔나) · 사람(`SpokenPeople` — 이름 · 사람 낱말) · 수 낱말 하나(`SpokenNumber`). Foundation · SDK `SpokenBase`(수 낱말 표).
 //                     낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(무는 쪽은 번들 둘 — `muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase` — 을 함께 싣는다).
 //   SpokenBase      : 말을 읽는 모듈들이 함께 쓰는 밑(제품 아님 · 공개 이름 0) — 수 낱말 표(자원 `Resources/numbers.json`) · 꼴의 끼움 · 정규식 손. Foundation 만.
 //   SDKPrivacyManifest : 이 SDK 가 쓰는 Apple 필수 사유 API 의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`) 한 장을 싣는 자원 모듈 — 코드는 번들 접근자 한 줄뿐이다.

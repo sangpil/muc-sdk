@@ -24,7 +24,7 @@ import Testing
     static let said: [(String, SpokenMoney.Direction)] = [
         ("알바비 9만 원 받음", .incoming), ("이자 3만 원 들어옴", .incoming), ("어제 잇몸 관리를 받았다. 3만 원", .unknown), ("처음으로 상담을 받았다. 상담비 8만 원", .unknown),
         ("월급에서 5만 원 보냄", .outgoing), ("세뱃돈 5만 원 받음", .incoming), ("마사지 받고 7만 원 나왔다", .unknown), ("환불받은 3만 원", .incoming), ("3만 원 냄", .outgoing),
-        ("상금 100만 원 받음", .incoming), ("3년 전 교정받은 이를 다시 손봤다. 400만 원", .unknown), ("용돈 3만 원 받았다", .incoming), ("엄마가 용돈 5만 원 주셨다", .incoming),
+        ("상금 100만 원 받음", .incoming), ("3년 전 교정받은 이를 다시 손봤다. 400만 원", .unknown), ("용돈 3만 원 받았다", .incoming), ("아빠가 용돈 5만 원 주셨다", .incoming),
         ("할머니 댁에서 지냈는데 용돈 3만 원 받았다", .incoming), ("일기를 썼다. 용돈 3만 원 받았다", .incoming), ("자전거가 10만 원에 팔렸다", .incoming), ("보증금 500만 원 입금했다", .unknown),
         ("집에 들어온 뒤 치킨 2만 원", .unknown), ("택시비 3만 원", .unknown), ("일을 끝냈다. 월급 200만 원 받았다", .incoming), ("가방을 꺼냈다. 용돈 3만 원 받았다", .incoming),
         ("드디어 해냈다! 상금 10만 원 받았다", .incoming), ("월급날 치킨 2만 원", .unknown), ("중고로 의자를 3만 원에 팔았다", .incoming), ("친구한테 3만 원 받았다", .incoming),

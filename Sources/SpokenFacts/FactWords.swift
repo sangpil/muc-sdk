@@ -18,11 +18,11 @@ struct FactWords: Decodable, Sendable {
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct People: Decodable, Sendable {
         let kin: Set<String>
-        /// 풀이말의 임자로 서면 다른 뜻이 흔한 관계 낱말(「동기」) — 관계 토씨나 맨몸일 때만 사람이다.
+        /// 풀이말의 임자로 서면 다른 뜻이 흔한 사람 낱말(「동기」) — 상대 토씨나 맨몸일 때만 사람이다.
         let bareKinOnly: Set<String>
-        /// 다른 관계 낱말과 이어 서면 저 하나가 사람인 말(「사촌 언니 · 엄마 친구」).
+        /// 다른 사람 낱말과 이어 서면 저 하나가 사람인 말(「사촌 언니 · 아빠 친구」).
         let aside: Set<String>
-        /// 바로 뒤의 이름을 부르는 관계 낱말(「동생 민지」) — 「엄마 민지랑」은 두 사람이다.
+        /// 바로 뒤의 이름을 부르는 사람 낱말(「조카 민지」) — 「아빠 민지랑」은 두 사람이다.
         let introducers: Set<String>
         /// 앞 이름을 부르는 호칭(「수빈 언니」).
         let titles: Set<String>
@@ -31,13 +31,13 @@ struct FactWords: Decodable, Sendable {
         let honorific, mister, plural, calling, household, doing: String
         /// 벌여 놓는 말 사이의 부호.
         let list: String
-        /// 사물도 자주 잇는 관계 토씨(「와 · 과」).
+        /// 사물도 자주 잇는 상대 토씨(「와 · 과」).
         let joining: Set<String>
-        /// 관계 토씨 — 긴 것이 먼저다.
+        /// 상대 토씨 — 긴 것이 먼저다.
         let with: [String]
         /// 토씨 뒤에 덧붙는 토씨(「지훈이랑은」).
         let after: [String]
-        /// 관계 낱말 뒤의 토씨(「할머니가」).
+        /// 사람 낱말 뒤의 토씨(「할머니가」).
         let `case`: [String]
         /// 받침 없는 말 뒤의 토씨(「지훈이가」 — 이름의 「이」 뒤).
         let caseOpen: [String]

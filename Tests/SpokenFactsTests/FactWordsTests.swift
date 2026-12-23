@@ -34,7 +34,7 @@ import SpokenBase
         #expect(Set(rows) == Set(SpokenMoney.Cadence.allCases))
     }
 
-    /// 목록의 낱말은 겹치지 않는다 — 관계 낱말이면서 이름이 아닌 낱말인 것도 없다.
+    /// 목록의 낱말은 겹치지 않는다 — 사람 낱말이면서 이름이 아닌 낱말인 것도 없다.
     @Test func listsAreDisjoint() throws {
         let p = try #require(try Self.object()["people"] as? [String: Any])
         for (key, value) in p {
