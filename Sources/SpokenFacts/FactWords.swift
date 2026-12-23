@@ -26,6 +26,8 @@ struct FactWords: Decodable, Sendable {
         let introducers: Set<String>
         /// 앞 이름을 부르는 호칭(「수빈 언니」).
         let titles: Set<String>
+        /// 이름에 붙여 쓰는 호칭(「민수씨 · 수빈언니 · 지훈이형」).
+        let attached: [String]
         let honorific, mister, plural, calling, household, doing: String
         /// 벌여 놓는 말 사이의 부호.
         let list: String
