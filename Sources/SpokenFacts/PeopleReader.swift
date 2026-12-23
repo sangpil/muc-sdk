@@ -79,16 +79,25 @@ struct PeopleReader {
     }
 
     private static func single(_ x: String, _ w: FactWords.People, always: Bool) -> String {
-        guard !w.kin.contains(x), x.hasSuffix(w.plural), x.count > 1 else { return x }
+        guard !isListed(x, w), x.hasSuffix(w.plural), x.count > 1 else { return x }
         let one = String(x.dropLast())
-        return always || w.kin.contains(one) || isHonored(one, w) ? one : x
+        return always || isKin(one, w) ? one : x
     }
 
     /// 「…님」으로 부르는 말(「팀장님」) — 「님」 홀로와 사람을 짚지 않는 말(「손님」)은 아니다.
     private static func isHonored(_ x: String, _ w: FactWords.People) -> Bool { x.count > 1 && x.hasSuffix(w.honorific) && !w.notPerson.contains(x) }
 
     private func isKin(_ x: String) -> Bool { Self.isKin(x, w) }
-    static func isKin(_ x: String, _ w: FactWords.People) -> Bool { w.kin.contains(x) || isHonored(x, w) }
+    static func isKin(_ x: String, _ w: FactWords.People) -> Bool { isListed(x, w) || isHonored(x, w) }
+
+    /// 목록의 사람 낱말인가 — 앞말을 붙인 것(「큰이모」)까지.
+    private static func isListed(_ x: String, _ w: FactWords.People) -> Bool { w.kin.contains(core(x, w)) }
+
+    /// 앞말을 뗀 사람 낱말(「막내딸」 → 「딸」) — 떼어서 사람 낱말이 아니면 그대로다.
+    private static func core(_ x: String, _ w: FactWords.People) -> String {
+        if w.kin.contains(x) { return x }
+        return w.kinHeads.lazy.filter(x.hasPrefix).map { String(x.dropFirst($0.count)) }.first(where: w.kin.contains) ?? x
+    }
 
     /// 사람 낱말 — `marked` 는 상대 토씨나 임자 · 부림 토씨가 붙었나.
     private func kin(at i: Int) -> (word: String, marked: Bool)? {
@@ -248,16 +257,19 @@ struct PeopleReader {
     /// 곁의 사람을 꾸미기만 하는 사람 낱말인가 — 「조카 민지랑」 · 「동기 민수 결혼식」의 조카 · 동기, 「사촌 언니」의 언니, 「아빠 친구」의 아빠.
     private func isAside(_ i: Int, _ kin: (word: String, marked: Bool)) -> Bool {
         if !kin.marked, leadsToName(i, kin.word) { return true }
-        if !kin.marked, goesOn(i), let next = self.kin(at: i + 1), w.aside.contains(next.word) { return true }
-        guard i > 0, goesOn(i - 1), !w.aside.contains(kin.word), let front = self.kin(at: i - 1) else { return false }
-        return !front.marked && w.aside.contains(front.word)
+        if !kin.marked, goesOn(i), let next = self.kin(at: i + 1), isCompany(next.word) { return true }
+        guard i > 0, goesOn(i - 1), !isCompany(kin.word), let front = self.kin(at: i - 1) else { return false }
+        return !front.marked && isCompany(front.word)
     }
+
+    /// 다른 사람 낱말과 이어 서면 저 하나가 사람인 말인가(「사촌 언니 · 아빠 친구」).
+    private func isCompany(_ x: String) -> Bool { w.aside.contains(Self.core(x, w)) }
 
     /// 사람 낱말들 바로 뒤에 이름이 서는가(「사촌 언니 민지랑」).
     private func leadsToName(_ i: Int, _ word: String) -> Bool {
         var word = word
         for i in i..<(i + Self.chain) {
-            guard w.introducers.contains(word), goesOn(i) else { return false }
+            guard w.introducers.contains(Self.core(word, w)), goesOn(i) else { return false }
             guard let next = kin(at: i + 1) else {
                 return (related(i + 1) ?? owner(i + 1) ?? guest(i + 1) ?? doer(i + 1) ?? titled(i + 1)) != nil || i + 2 < said.count && named(by: i + 2) != nil
             }
@@ -288,12 +300,13 @@ struct PeopleReader {
     static func clean(_ name: String) -> String {
         let w = FactWords.shared.people
         var parts = name.precomposedStringWithCanonicalMapping.split(whereSeparator: \.isWhitespace).map { trimmed(String($0)) }.filter { !$0.isEmpty }
-        // 띄어 쓴 사람 낱말(「남자 친구」)은 한 낱말이다
-        if w.kin.contains(split(parts.joined(), w).base) { return split(parts.joined(), w).base }
+        // 띄어 쓴 사람 낱말(「남자 친구 · 큰 이모」)은 한 낱말이다
+        let joined = split(parts.joined(), w).base
+        if isListed(joined, w) { return joined }
         while parts.count > 1, let last = parts.last, isTitle(split(last, w).base, w) { parts.removeLast() }
         guard !parts.isEmpty else { return "" }
         let x = split(parts.joined(separator: " "), w).base
-        if w.kin.contains(x) || x.hasSuffix(w.honorific) { return x }
+        if isListed(x, w) || x.hasSuffix(w.honorific) { return x }
         if x.count >= 3, x.hasSuffix(w.mister) { return String(x.dropLast()) }
         return Rx.has(x, FactWords.shared.patterns.hangulName) && !w.notName.contains(x) ? called(x, w) : x
     }

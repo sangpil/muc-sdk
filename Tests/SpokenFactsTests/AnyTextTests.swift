@@ -34,6 +34,9 @@ import Testing
             let loose = s.decomposedStringWithCanonicalMapping
             #expect(SpokenMoney.amount(loose) == amount && SpokenMoney.direction(loose) == direction && SpokenPeople.names(loose) == names, "\(s.debugDescription)")
         }
+        // 토막 천 개를 이은 긴 글
+        let long = (0..<1_000).map { _ in Self.bits.randomElement(using: &dice)! }.joined(separator: " ")
+        _ = (SpokenMoney.amount(long), SpokenMoney.cadence(long), SpokenMoney.direction(long), SpokenPeople.names(long))
     }
 
     /// 같은 꼴을 되풀이한 긴 글 — 길이가 네 배면 시간은 그 몇 배 안이다(제곱으로 늘면 열여섯 배). 이 실이 쓴 CPU 시간만 재서 기계가 바빠도 같은 답이다.
@@ -46,7 +49,7 @@ import Testing
             return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
         }
         _ = seconds(10)
-        let short = seconds(200), long = seconds(800)
-        #expect(long < max(short * 10, 0.05), "\(unit) \(short) → \(long)")
+        let short = seconds(400), long = seconds(1_600)
+        #expect(long < short * 10, "\(unit) \(short) → \(long)")
     }
 }

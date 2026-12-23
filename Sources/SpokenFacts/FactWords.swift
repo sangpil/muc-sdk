@@ -10,7 +10,7 @@ final class FactWords: Decodable, Sendable {
     /// 이름 붙은 꼴 — 칸 이름이 곧 JSON 의 키다(빠진 키는 읽기 실패 · 남는 키는 시험이 잡는다).
     final class Patterns: Decodable, Sendable {
         let end, particle, unitEnd, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
-        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, countLead, costNoun, costLead, moneyLead, jointly, listed: String
+        let vagueLead, rangeLead, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, countLead, costNoun, costLead, moneyLead, tagged, jointly, listed, besides: String
         let tag, paid, settled, used, resold, adjusted, half, piece, pieceApart, pieceWord, pieceApartWord, notPiece, countedNoun, vagueCount, clauseStop: String
         let countedEvery, each, wonAhead: String
         let paidOut, outgoing, moneyNoun, gained, incoming, me, near, giver, giverToOther, givenBy, given, toOther, linked: String
@@ -19,6 +19,8 @@ final class FactWords: Decodable, Sendable {
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     final class People: Decodable, Sendable {
         let kin: Set<String>
+        /// 사람 낱말 앞에 붙어 한 낱말이 되는 말(「큰이모 · 막내딸 · 친언니」).
+        let kinHeads: [String]
         /// 풀이말의 임자로 서면 다른 뜻이 흔한 사람 낱말(「동기」) — 상대 토씨나 맨몸일 때만 사람이다.
         let bareKinOnly: Set<String>
         /// 다른 사람 낱말과 이어 서면 저 하나가 사람인 말(「사촌 언니 · 아빠 친구」).

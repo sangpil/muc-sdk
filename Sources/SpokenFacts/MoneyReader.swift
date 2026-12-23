@@ -57,12 +57,18 @@ struct MoneyReader {
         return first.amount.value != nil && text.isTag(first.amount.range.upperBound) ? paid() ?? 0 : 0
     }
 
-    /// 값표 뒤에 따로 말한 치른 값의 차례 — 「3만 원짜리를 2만 원에 샀다」 · 「3만 원짜리를 5천 원 깎아 2만 5천 원에 샀다」. 그 물건을 이미 사고 · 받고 · 쓴 뒤의 금액은 다른 일의 것이다.
+    /// 값표 뒤에 따로 말한 치른 값의 차례 — 「3만 원짜리를 2만 원에 샀다」 · 「3만 원짜리를 5천 원 깎아 2만 5천 원에 샀다」 · 「3만 원짜리 책과 5만 원짜리 가방을 4만 원에 샀다」.
+    /// 그 물건을 이미 사고 · 받고 · 쓴 뒤의 금액은 다른 일의 것이고, 「…과」 바로 뒤의 금액은 다른 물건의 것이다(「3만 원짜리 책과 5천 원에 산 공책」).
     private func paid() -> Int? {
         var used = false
         for k in said.indices.dropFirst() {
             let end = said[k].amount.range.upperBound, after = text.after(end), before = text[said[k - 1].rest.lowerBound..<said[k].span.lowerBound]
-            guard said[k - 1].goesOn, !text.isTag(end), !Rx.has(before, p.settled) else { return nil }
+            guard said[k - 1].goesOn, !Rx.has(before, p.settled) else { return nil }
+            if text.isTag(end) {
+                guard Rx.has(before, p.jointly) || Rx.has(before, p.listed) else { return nil }
+                continue
+            }
+            guard !Rx.has(before, p.besides) else { return nil }
             used = used || Rx.has(before, p.used)
             if Rx.has(after, p.paid) { return used && !Rx.has(after, p.resold) ? nil : k }
             guard Rx.has(after, p.adjusted) else { return nil }
