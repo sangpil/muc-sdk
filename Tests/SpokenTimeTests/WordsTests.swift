@@ -1,0 +1,74 @@
+import Foundation
+import Testing
+@testable import SpokenTime
+
+// 낱말 표 — 자원이 읽히고 · 꼴이 서고 · 표의 크기와 맞물림이 그대로다.
+
+@Suite struct WordsTests {
+    static var resource: Data { get throws { try Data(contentsOf: #require(Words.resourceURL)) } }
+
+    /// 자원이 번들에 실려 읽힌다.
+    @Test func resourceReads() throws {
+        _ = Words.shared
+        _ = try Words.decode(Self.resource)
+    }
+
+    /// 꼴은 모두 정규식으로 선다(끼움을 푼 뒤) — 목록 칸의 꼴과 바로 뒤에 낱말을 이어 붙여 쓰는 꼴 포함.
+    @Test func everyPatternCompiles() throws {
+        let w = Words.shared
+        var all = Mirror(reflecting: w.patterns).children.compactMap { $0.value as? String }
+        all += w.grades.map(\.pattern) + w.atForms.map(\.form.pattern) + w.modifiers.map(\.pattern) + w.afterForms.map(\.form.pattern)
+        all += w.monthOffset.map { $0.word + w.patterns.dayAfterWord }
+        all += w.dayOffset.map { $0.word + w.patterns.dayWordGuard } + w.joinedDays.map { $0 + w.patterns.joinedWordGuard } + ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
+        for p in all { #expect((try? NSRegularExpression(pattern: p)) != nil, "\(p)") }
+        #expect(!all.contains { $0.contains("{") && $0.range(of: #"\{[A-Za-z]+\}"#, options: .regularExpression) != nil }, "풀리지 않은 끼움")
+    }
+
+    /// 자원의 꼴 이름 = 읽는 쪽의 칸 이름(남는 꼴 0 · 빠진 꼴은 읽기 실패).
+    @Test func wordsUseEveryPattern() throws {
+        let fields = Set(Mirror(reflecting: Words.shared.patterns).children.compactMap(\.label))
+        #expect(try Words.patternNames(Self.resource) == fields)
+    }
+
+    /// 낱말 표의 크기 — 줄 하나가 빠지면 빨강(자원이 이 모듈의 정본이다).
+    @Test func vocabularyIsWhole() {
+        let w = Words.shared
+        let patterns: Int = Mirror(reflecting: w.patterns).children.count
+        let lists: [Int] = [w.grades.count, w.atForms.count, w.modifiers.count, w.stages.count]
+        let numbers: [Int] = [w.weekday.count, w.nativeCount.count, w.sinoCount.count, w.nativeTens.count, w.nativeOnes.count]
+        let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
+        let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
+        let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
+        #expect(patterns == 263)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 27 && w.thisWords.count == 3)
+        #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
+        #expect(w.nowWords.count == 5)
+        #expect(lists == [3, 11, 9, 6])
+        #expect(numbers == [7, 12, 10, 10, 13])
+        #expect(offsets == [11, 6, 6, 6, 8])
+        #expect(seasons == [6, 6, 5, 1, 2, 2])
+        #expect(shifts == [3, 3, 4, 4])
+    }
+
+    /// 사건 등록부 — 키는 한 번씩 · 행마다 「뒤」 꼴이 있고 「때」 꼴이 없는 행은 대학뿐(학교 꼴이 읽는다). 어림수 꼴의 낱말 = 값 표의 낱말.
+    @Test func countedTablesAgree() {
+        let w = Words.shared
+        #expect(Set(w.events.map(\.key)).count == w.events.count)
+        #expect(w.events.allSatisfy { !$0.after.isEmpty && $0.at.isEmpty == ($0.university == true) })
+        #expect(w.events.filter { $0.university == true }.count == 1)
+        let approx = w.patterns.approxCount.dropFirst(3).dropLast().split(separator: "|").map(String.init)
+        #expect(Set(approx) == Set(w.approxCounts.keys))
+    }
+
+    /// 계절 표 — 첫 달 · 달 수(봄 3 · 여름 6 · 가을 9 · 겨울 12 · 방학은 여름 7~8 · 겨울 12~2).
+    @Test func seasonTable() {
+        #expect(Words.shared.seasons.map { "\($0.first)/\($0.months)" } == ["7/2", "12/3", "3/3", "6/3", "9/3", "12/3"])
+    }
+
+    /// 끼움 — 모르는 이름 · 제 자신을 부르는 이름은 읽기 실패.
+    @Test func slotsFailLoudly() {
+        #expect(throws: WordsError.unknownSlot("nope")) { try Words.fill("a{nope}", from: [:], seen: []) }
+        #expect(throws: WordsError.cycle("a")) { try Words.fill("{a}", from: ["a": "x{a}"], seen: []) }
+        #expect((try? Words.fill(#"\d{1,2}{b}"#, from: ["b": "z"], seen: [])) == #"\d{1,2}z"#)
+    }
+}
