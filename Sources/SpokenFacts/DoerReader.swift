@@ -113,7 +113,7 @@ struct DoerReader {
     /// 바로 뒤의 일을 하려고 치른 값인가(「10만 원 주고 샀대」) — 사이에 딴 임자가 섰거나 번 돈이면(「5만 원 벌고 옷 샀다」) 아니다.
     private func isMeans(_ d: Deed, to next: Deed) -> Bool {
         guard next.range.lowerBound - d.range.upperBound <= Self.nextDeed, [.idle, .waver].contains(next.act) || next.act == .buy && d.act != .take else { return false }
-        return !text.wordsBefore(next.at).prefix(Self.fewWords).contains { $0.range.lowerBound > d.at && PeopleReader.subject($0.text, text.words.people) != nil }
+        return !text.wordsBefore(next.at).prefix(Self.fewWords).contains { $0.range.lowerBound > d.at && PeopleReader.subjectWord($0.text, text.words.people) != nil }
     }
 
     /// 남이 일부만 낸 돈인가(「한정식 22만 원 형이 절반 냈다」) — 나머지가 누구의 것인지는 말하지 않았다.
@@ -199,11 +199,11 @@ struct DoerReader {
                 continue
             }
             // 「학원에서 5만 원 돌려줬다」 — 돈을 돌려준 곳은 남이다(「모임에서 갚았다」의 모임은 일이 있던 자리다)
-            if act == .repay, passed.via == nil || passed.via == .pay, whom == nil, Rx.has(w.text, p.place), Rx.has(told, p.returns) { return !isAdnominal(next) || Rx.has(next, p.overpaid) ? .other : passed.via == nil ? nil : .unclear }
+            if act == .repay, passed.via == nil || passed.via == .pay, whom == nil, Rx.has(w.text, p.placeWord), Rx.has(told, p.returns) { return !isAdnominal(next) || Rx.has(next, p.overpaid) ? .other : passed.via == nil ? nil : .unclear }
             // 「다은이, 시현이, 준우 셋이 놀러 와서 떡볶이 시켜 줬다」 — 놀러 온 이들에게 내가 했다
             if passed.via == nil, !isHumble, isWholeRow(w) { return passed.hasCome ? nil : passed.isCaused ? .unclear : .other }
             // 「친구 둘이 3만 원씩 냈고」 — 나를 넣어 세었는지 갈린다
-            if passed.via == nil, act == .pay, Rx.has(w.text, p.counted), k + 1 < before.count, PeopleReader.person(before[k + 1].text, text.words.people) != nil { return .unclear }
+            if passed.via == nil, act == .pay, Rx.has(w.text, p.counted), k + 1 < before.count, PeopleReader.personWord(before[k + 1].text, text.words.people) != nil { return .unclear }
             if let who = isMe ? .me : isPlace(w.text, act, whom, told, isNext: k == 0) ? nil : named(w.text, act, whom), !isOwner(w.text, of: next) {
                 // 「지훈이가 내가 낸 밥값을 보내 줬다 · 오빠가 대준 학원비 갚았다 · 친구가 추천한 집에서 샀다」 — 꾸미는 말의 임자다. 그 일을 한 사람은 더 앞에 선다
                 if passed.via != nil || isModified {
@@ -225,7 +225,7 @@ struct DoerReader {
 
     /// 꾸미는 말의 임자를 지난다 — 빌려 간 돈은 그 사람이 돌려주므로(「지훈이가 빌려간 2만 원 돌려줌」) 지나지 않고 false.
     private func skip(_ word: String, _ act: Act, isMe: Bool, _ passed: inout Passed) -> Bool {
-        if passed.via == .borrow, [.repay, .give].contains(act), !Rx.has(word, p.place), !isMe { return false }
+        if passed.via == .borrow, [.repay, .give].contains(act), !Rx.has(word, p.placeWord), !isMe { return false }
         passed.isLent = passed.isLent || passed.via == .lend && isMe
         passed.via = nil
         return true
@@ -299,14 +299,14 @@ struct DoerReader {
         var isHand = false, hasDoer = false
         let before = text.wordsBefore(i)
         for (k, w) in before.enumerated() {
-            // 「조카 손에 만 원 쥐여 줬다 · 동생 계좌로 보냈다」
+            // 「조카 손에 만 원 쥐여 줬다 · 이모 계좌로 보냈다」
             if isHand, Rx.has(w.text, p.ownHand) { return .me }
-            if isHand, PeopleReader.person(w.text, text.words.people) != nil { return .other }
+            if isHand, PeopleReader.personWord(w.text, text.words.people) != nil { return .other }
             isHand = Rx.has(w.text, p.inHand)
             if Rx.has(w.text, p.me) || k + 1 < before.count && isWithMe(w.text, after: before[k + 1].text) { return .me }
             // 「형이 거래처에 3만 원 보냈다」 — 「친정에 놓아 드리라고 언니가 보냈다」의 친정은 다른 마디의 곳이다
             if Rx.has(w.text, p.toWhom) || Rx.has(w.text, p.fromWhom) || !hasDoer && Rx.has(w.text, p.toPlace) || isCrowd(w.text) { return .other }
-            hasDoer = hasDoer || PeopleReader.subject(w.text, text.words.people) != nil
+            hasDoer = hasDoer || PeopleReader.subjectWord(w.text, text.words.people) != nil
             if deeds.said(in: w.range).isEmpty, closes(w.text) { break }
         }
         return isMoneyOwned(before: i) ? .other : nil
@@ -315,24 +315,24 @@ struct DoerReader {
     /// 나도 받은 사람인가(「할아버지가 나랑 동생한테 만 원씩 주셨다 · 우리 셋한테」).
     private func isWithMe(_ word: String, after front: String) -> Bool { Rx.has(word, p.toWhom) && Rx.has(front, p.withMe) || Rx.has(front, p.us) && Rx.has(word, p.usAll) }
 
-    /// 임자 뒤에 토씨 없이 선 받는 이가 있나(「엄마가 동생 용돈 3만 원 줬다」) — 금액에 딸린 돈 이름의 주인이다.
+    /// 임자 뒤에 토씨 없이 선 받는 이가 있나(「엄마가 조카 용돈 3만 원 줬다」) — 금액에 딸린 돈 이름의 주인이다.
     private func isMoneyOwned(before i: Int) -> Bool {
         let people = text.words.people
         var next = "", later = "", isOwned = false
         for w in text.wordsBefore(i) {
             // 「삼촌이 나랑 형 용돈 5만 원씩 줬다」 — 나도 받았다
             if isOwned, Rx.has(w.text, p.withMe) { return false }
-            if isOwned, Rx.has(w.text, p.meDoer) || PeopleReader.subject(w.text, people) != nil { return true }
+            if isOwned, Rx.has(w.text, p.meDoer) || PeopleReader.subjectWord(w.text, people) != nil { return true }
             // 「엄마가 친구 선물값 3만 원 줬다」의 친구는 선물을 받을 사람이다
             let isSum = Rx.has(next + " ", p.moneyLead) && !Rx.has(next, p.giftCost) && later.first.map { Rx.has(String($0), p.numberTail) } ?? false
-            if isSum, PeopleReader.person(w.text, people) != nil { isOwned = true } else if closes(w.text) { return false }
+            if isSum, PeopleReader.personWord(w.text, people) != nil { isOwned = true } else if closes(w.text) { return false }
             (later, next) = (next, w.text)
         }
         return false
     }
 
     /// 토씨 없이 선 받는 이들인가(「할아버지가 손주들 만 원씩 주셨다」).
-    private func isCrowd(_ word: String) -> Bool { word.hasSuffix(text.words.people.plural) && PeopleReader.person(String(word.dropLast()), text.words.people) != nil }
+    private func isCrowd(_ word: String) -> Bool { word.hasSuffix(text.words.people.plural) && PeopleReader.personWord(String(word.dropLast()), text.words.people) != nil }
 
     private func closes(_ word: String) -> Bool { Rx.has(word, p.closes) && !Rx.has(word, p.keepsDoer) }
 
@@ -348,21 +348,21 @@ struct DoerReader {
     private func named(_ word: String, _ act: Act, _ whom: Who? = nil) -> Who? {
         let people = text.words.people
         if Rx.has(word, p.someone) || [.give, .repay, .lend, .pay].contains(act) && Rx.has(word, p.payer) || [.give, .repay, .lend].contains(act) && Rx.has(word, p.stranger) { return .other }
-        if PeopleReader.subject(word, people) != nil {
+        if PeopleReader.subjectWord(word, people) != nil {
             let name = PeopleReader.called(word, people)
             // 성까지 부른 이름 뒤의 「이」는 임자 토씨다(「김민준이 3만 원 줬다」)
             return name != word && name.count == 2 && PeopleReader.isGivenName(name, people) ? .unclear : .other
         }
         if PeopleReader.isFolk(word, people) { return .other }
         // 「이모만 3만 원 줬다」 — 준 사람인지 받은 사람인지 갈린다
-        if let who = Rx.groups(word, p.onlyHim), PeopleReader.person(who[0], people) != nil { return [.pay, .buy].contains(act) && !who[1].isEmpty ? .other : .unclear }
+        if let who = Rx.groups(word, p.onlyHim), PeopleReader.personWord(who[0], people) != nil { return [.pay, .buy].contains(act) && !who[1].isEmpty ? .other : .unclear }
         // 「지수가 민수에게 3만 원 줬다」 — 받는 이를 말했으면 낱말이기도 한 이름도 준 사람이다
         if whom != nil, [.give, .repay, .lend].contains(act), PeopleReader.isNamedToo(word, people) { return .other }
         if [.give, .repay, .lend].contains(act) {
             // 「도윤씨 3만 원 보내 줌」 — 준 사람인지 받은 사람인지 갈린다
             if word.hasSuffix(people.mister), PeopleReader.untitled(word, people) != nil { return .unclear }
             // 「배수지가 3만 원 줬다」 — 낱말과 꼴이 같은 이름이다
-            if people.subject.contains(where: { word.hasSuffix($0) && PeopleReader.isFullName(String(word.dropLast($0.count)), people) }) { return .unclear }
+            if people.subjectMarks.contains(where: { word.hasSuffix($0) && PeopleReader.isFullName(String(word.dropLast($0.count)), people) }) { return .unclear }
         }
         return [.buy, .pay, .sell, .rent].contains(act) && Rx.has(word, p.stranger) ? .unclear : nil
     }
@@ -384,5 +384,5 @@ struct DoerReader {
         return PeopleReader(text.lead(to: w.range.lowerBound, from: 0), words: text.words).lastRow() == count
     }
 
-    private func isYounger(_ word: String) -> Bool { Rx.has(word, p.kid) || PeopleReader.subject(word, text.words.people).map { who in text.words.people.younger.contains(where: who.hasSuffix) } ?? false }
+    private func isYounger(_ word: String) -> Bool { Rx.has(word, p.kid) || PeopleReader.subjectWord(word, text.words.people).map { who in text.words.people.younger.contains(where: who.hasSuffix) } ?? false }
 }

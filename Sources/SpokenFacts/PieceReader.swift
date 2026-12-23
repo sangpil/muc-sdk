@@ -17,10 +17,10 @@ struct PieceReader {
     /// 값을 매긴 단위(「한 잔에 5천 원」의 잔) — 다른 단위로 센 것(「빵 두 개」)은 그 값의 개수가 아니다.
     var unit: String?
     /// 값을 매긴 물건(「커피 한 잔에 5천 원」의 커피) — 다시 말해도 딴 물건이 아니다.
-    var thing: String?
+    var thingName: String?
 
-    init(_ rest: String, words: FactWords, unit: String? = nil, thing: String? = nil) {
-        (self.unit, self.thing) = (unit, thing)
+    init(_ rest: String, words: FactWords, unit: String? = nil, thingName: String? = nil) {
+        (self.unit, self.thingName) = (unit, thingName)
         let glued = Rx.first(rest, words.patterns.bundle).map { rest.replacingCharacters(in: $0.range, with: rest[$0.range].filter { !$0.isWhitespace }) } ?? rest
         said = Array(Self.clause(Array(glued)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach * 2))
         self.words = words
@@ -68,7 +68,7 @@ struct PieceReader {
         guard !Rx.has(word, words.patterns.notPiece), let g = Rx.groups(word, words.patterns.pieceApartWord) ?? Rx.groups(word, words.patterns.pieceWord), let found = g.last else { return nil }
         guard let unit, unit != found, !Rx.has(unit + " " + found, words.patterns.sameUnit) else { return g.count > 1 ? g[0] : "" }
         // 「한 잔에 5천 원인데 두 개 시켰다」 — 「개」는 어느 단위에나 쓴다. 딴 물건을 말했으면(「빵 두 개」) 그 물건의 개수다
-        let isPlain = Rx.has(found, words.patterns.anyUnit) && said[..<max(0, g[0].isEmpty ? k - 1 : k)].allSatisfy { $0 == thing || Rx.has($0, words.patterns.pieceLead) }
+        let isPlain = Rx.has(found, words.patterns.anyUnit) && said[..<max(0, g[0].isEmpty ? k - 1 : k)].allSatisfy { $0 == thingName || Rx.has($0, words.patterns.pieceLead) }
         return isPlain ? g[0] : nil
     }
 

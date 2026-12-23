@@ -234,7 +234,7 @@ struct MoneyReader {
         guard roles.isEach(k) else { return v * Double(roles.rounds(k) ?? 1) }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다
         let rest = text[said[k].rest], unit = roles.unit(k), isNear = unit != nil || Rx.has(rest, p.countNext)
-        switch PieceReader(isNear ? String(rest.drop { $0 == "," }) : rest, words: text.words, unit: unit, thing: roles.thing(k)).read() {
+        switch PieceReader(isNear ? String(rest.drop { $0 == "," }) : rest, words: text.words, unit: unit, thingName: roles.thingName(k)).read() {
         case .none: return v * Double(roles.times(k) ?? roles.rounds(k) ?? givers(k) ?? 1)
         case .unclear: return nil
         case .count(let n): return v * Double(n)

@@ -116,7 +116,7 @@ struct RoleReader {
     func isMore(_ k: Int) -> Bool { Rx.has(tail(k), p.more) }
 
     /// 남이 임자로 바로 앞에 섰나(「형이 4만 원 보태서」).
-    func isByOther(_ k: Int) -> Bool { words(lead(k)).last.map { PeopleReader.subject($0, text.words.people) != nil } ?? false }
+    func isByOther(_ k: Int) -> Bool { words(lead(k)).last.map { PeopleReader.subjectWord($0, text.words.people) != nil } ?? false }
 
     /// 부른 값을 나와 남이 나눈 몫인가(「밥값 6만 원 내가 2만 원 형이 4만 원」).
     func isDivided(_ k: Int, _ at: Int) -> Bool {
@@ -212,7 +212,7 @@ struct RoleReader {
         return n.map { $0 > 1 && one * Double($0) == all } ?? false
     }
 
-    /// 앞의 금액들과 다른 일을 새로 꺼낸 합인가(「점심 8천 원 냈다. 이번 달 식비 총 30만 원이다」) — 「오늘은 총 5만 원」은 앞의 것까지 더한 말이다.
+    /// 앞의 금액들과 다른 일을 새로 꺼낸 합인가(「점심 8천 원 냈다. 이번 달 밥값 총 30만 원이다」) — 「오늘은 총 5만 원」은 앞의 것까지 더한 말이다.
     private func isNewTopic(_ k: Int, _ lead: String) -> Bool {
         guard k > 0 else { return false }
         return words(lead).contains { !isNeutral($0) && (Rx.has($0, p.topic) || !said[k - 1].goesOn && Rx.has($0 + " ", p.costLead)) } && !isSum(k)
@@ -276,7 +276,7 @@ struct RoleReader {
     func isBareTag(_ k: Int) -> Bool {
         guard k + 1 < said.count, said[k].goesOn, said[k].span.lowerBound == said[k].amount.range.lowerBound, Rx.has(after(k + 1), p.paid) else { return false }
         let gap = tail(k)
-        return Rx.has(gap, p.thing) && !Rx.has(gap, p.verbal) && words(lead(k)).last.map(isNeutral) ?? true
+        return Rx.has(gap, p.thingGap) && !Rx.has(gap, p.verbal) && words(lead(k)).last.map(isNeutral) ?? true
     }
 
     /// 들어온 돈이 아닌 제 이름을 가진 금액인가(「저녁 3만 원 · 택시비 3만 원」).
@@ -326,7 +326,7 @@ struct RoleReader {
     // ── 낱말 하나
 
     /// 물건의 이름이 아닌 말인가 — 때 · 곳 · 값을 이르는 말 · 이은 말 · 사람.
-    func isNeutral(_ word: String) -> Bool { Rx.has(word, p.neutral) || PeopleReader.isPerson(word, text.words.people) }
+    func isNeutral(_ word: String) -> Bool { Rx.has(word, p.neutralWord) || PeopleReader.isPerson(word, text.words.people) }
 
     func words(_ s: String) -> [String] { s.split { !Hangul.isWord($0) }.map(String.init) }
 }

@@ -11,7 +11,7 @@ final class FactWords: Decodable, Sendable {
     final class Patterns: Decodable, Sendable {
         let end, particle, unitEnd, rough, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
         let vagueLead, rangeLead, placeLeadNumber, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, spelledGap, isWord: String
-        let countLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thing: String
+        let countLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
         let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfPaid, piece: String
         let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, vagueCount, clauseStop: String
         /// 금액 뒤의 말이 이르는 뜻.
@@ -27,12 +27,12 @@ final class FactWords: Decodable, Sendable {
         /// 저마다의 값을 곱할 수 — 받은 사람 · 물건 · 번.
         let handed, handedAfter, headsAfter, piecesLead, piecesThenOne, bothWays, setLead, turns, bothHomes, giftNoun, onceLead, rounds, roundsNext, bareCount, perHead, headCount, andMore, countedLead, roundsLead: String
         let dayRate, dayCount, monthRate, monthCount, periodUnit, periodCount: String
-        let ownNoun, split, group, percent, arrow, either, maybe, corrected, unsure, countUnsure, forgot, neutral, because, endsInGo, topic: String
+        let ownNoun, split, group, percent, arrow, either, maybe, corrected, unsure, countUnsure, forgot, neutralWord, because, endsInGo, topic: String
         let countedEvery, times, wonAhead: String
         /// 돈이 움직인 일의 꼴이 끼워 쓰는 토막.
         let paidOut, gained, moneyNoun, incomeNoun, toYou, sum, sumThen, did, ahead, org, moved: String
         /// 일을 한 사람 · 받은 사람.
-        let me, meDoer, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, place, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
+        let me, meDoer, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let asks, carries, causes, linking, linkingEnd, notLinking, closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
         let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, refunds, onlyTook, partly, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, myMoney, andThen: String
@@ -85,7 +85,7 @@ final class FactWords: Decodable, Sendable {
         /// 토씨 뒤에 덧붙는 토씨(「지훈이랑은」).
         let after: [String]
         /// 임자 토씨 — 긴 것이 먼저다.
-        let subject: [String]
+        let subjectMarks: [String]
         /// 사람 낱말 뒤의 토씨(「할머니가」).
         let `case`: [String]
         /// 받침 없는 말 뒤의 토씨(「지훈이가」 — 이름의 「이」 뒤).

@@ -38,7 +38,7 @@ final class SharedDeeds {
     private func link(_ between: String) -> Bool? {
         guard between.count <= MoneyText.reach else { return nil }
         if Rx.has(between, text.p.jointly) { return true }
-        let isRow = Rx.has(between, text.p.listed) || Rx.has(between, text.p.sideBySide) || PeopleReader.person(between.trimmingCharacters(in: .whitespaces), text.words.people) != nil
+        let isRow = Rx.has(between, text.p.listed) || Rx.has(between, text.p.sideBySide) || PeopleReader.personWord(between.trimmingCharacters(in: .whitespaces), text.words.people) != nil
         return isRow ? false : nil
     }
 }
@@ -130,7 +130,7 @@ struct DirectionReader {
         guard let next = doers.deed(in: said[k].about) else {
             // 「빌려준 돈은 5만 원인데 받았어 · 엄마가 보낸 돈은 5만 원인데 동생이 받았다」
             guard let came = Rx.first(text[said[k].rest], p.cameBack) else { return v }
-            if roles.words(String(text[said[k].rest][came.range])).contains(where: { PeopleReader.subject($0, text.words.people) != nil }) { return .notMine }
+            if roles.words(String(text[said[k].rest][came.range])).contains(where: { PeopleReader.subjectWord($0, text.words.people) != nil }) { return .notMine }
             return d.act == .lend ? .mine(.incoming) : v
         }
         // 「친구가 보낸 돈은 5만 원인데 수령을 거절했다」 — 받지 않은 돈이다 · 「빌려준 돈은 5만 원인데 받았다」 — 돌아온 돈이다
