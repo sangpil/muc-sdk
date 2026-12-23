@@ -19,7 +19,7 @@
   | 갈래 | 모듈 | 무엇을 무나 | 누가 무나 |
   |---|---|---|---|
   | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenFacts` · `SpokenBase`(제품 아님) · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
-  | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · Observation · ImageIO · UniformTypeIdentifiers · PDFKit) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
+  | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · Observation · ImageIO · UniformTypeIdentifiers · PDFKit · Accelerate) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
   | **시험** — 시험 타깃만 | `TestScratch` | Foundation | 엔진 · 프로젝트의 **시험 타깃** — 제품 타깃(앱 제품 · 실행물 · 도구 라이브러리)이 물면 무는 쪽의 경계 게이트가 빨강 |
 
   런타임 모듈의 Swift 소스는 통째로 `#if os(macOS)` 안이다(iOS 에서는 빈 모듈) · 제품도 계약과 따로 선다 — 앱이 링크하는 제품의 의존 닫힘에 런타임 제품이 들면
@@ -231,7 +231,7 @@ macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로
 | `UnixSocket` | 엔진 | 유닉스 스트림 소켓 — 듣기 · 받기 · 붙기 · 이어진 한 쌍 · 소켓 버퍼 4 MB |
 | `SharedRegion` | 엔진 | 공유 메모리 칸(POSIX shm ⟂ `/tmp` mmap 파일) — 엔진이 만들고(호스트가 죽어도 남는다) 호스트가 연다 · 칸 셋을 돌려 쓴다 · 모르는 전송 종류는 이름 대고 거절 |
 
-**`PreviewHostKit`** — 호스트 런타임(macOS 전용). 계약 + AppKit · SwiftUI · CoreGraphics · ImageIO · UniformTypeIdentifiers · PDFKit · Observation · SDK `ScreenMarks` · `LaunchTrace` · `PreviewWire`. **프로젝트를 모른다** — 프로젝트의 호스트 실행물이 등록부를 넘긴다.
+**`PreviewHostKit`** — 호스트 런타임(macOS 전용). 계약 + AppKit · SwiftUI · CoreGraphics · ImageIO · UniformTypeIdentifiers · PDFKit · Accelerate · Observation · SDK `ScreenMarks` · `LaunchTrace` · `PreviewWire`. **프로젝트를 모른다** — 프로젝트의 호스트 실행물이 등록부를 넘긴다.
 
 **창에 올려 찍기**(7.0.2 · `PreviewHostKit` 안의 손 — 공개 이름 0) — 창 없는 렌더(`ImageRenderer`)는 시스템(AppKit)이 몸을 그리는 뷰(`List` · `Form` · `TabView` · `TextField` · `Picker` · `DatePicker` · 단추 꼴 …)의
 자리에 **노란 바탕 + 빨간 금지 표시**를 그린다(그런 뷰가 뿌리를 이루면 그 장 통째로). 호스트는 장을 그린 뒤 그 자리표시를 알아보면(노랑 255·204·0 + 금지 표시의 빨강이 그림 넓이에 비례하는 문턱 이상 — 작은 카드 썸네일은 문턱이 낮다)
