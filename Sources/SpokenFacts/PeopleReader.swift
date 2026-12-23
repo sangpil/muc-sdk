@@ -60,7 +60,7 @@ struct PeopleReader {
     /// 바로 앞에서 부른 집의 식구를 아울러 이르는 말인가(「언니네 식구랑 · 지현이네 부부」) — 그 집은 앞사람 하나로 센다.
     private func isHome(_ i: Int) -> Bool {
         guard i > 0, goesOn(i - 1), said[i - 1].text.hasSuffix(w.household), Rx.has(said[i].text, p.couple), kin(at: i) == nil else { return false }
-        return Self.person(String(said[i - 1].text.dropLast()), w) != nil
+        return Self.personWord(String(said[i - 1].text.dropLast()), w) != nil
     }
 
     /// 뒤의 사람을 꾸미는 말인가(「막내 이모랑」).

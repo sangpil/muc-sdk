@@ -68,7 +68,7 @@ struct AmountScanner {
     private func isListed(_ b: Amount, before next: Int) -> Bool {
         guard next < c.count, let v = b.value else { return false }
         let gap = text[b.range.upperBound..<next]
-        guard Rx.has(gap, p.listed) || PeopleReader.person(gap.trimmingCharacters(in: .whitespaces), words.people) != nil else { return false }
+        guard Rx.has(gap, p.listed) || PeopleReader.personWord(gap.trimmingCharacters(in: .whitespaces), words.people) != nil else { return false }
         return !Rx.has(gap, p.verbal) && (v.truncatingRemainder(dividingBy: 10_000) != 0 || Rx.has(gap, p.listMark) || PeopleReader(text.before(b.range.lowerBound), words: words).read().names.isEmpty == false)
     }
 

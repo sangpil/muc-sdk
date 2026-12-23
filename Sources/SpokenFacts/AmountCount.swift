@@ -7,7 +7,7 @@ extension RoleReader {
     func unit(_ k: Int) -> String? { Rx.groups(lead(k), p.eachLead)?.first { !$0.isEmpty } }
 
     /// 단위로 센 물건의 이름(「커피 한 잔에 5천 원」의 커피) — 말하지 않았으면 nil.
-    func thing(_ k: Int) -> String? { Rx.first(lead(k), p.eachLead).flatMap { words(String(lead(k)[..<$0.range.lowerBound])).last } }
+    func thingName(_ k: Int) -> String? { Rx.first(lead(k), p.eachLead).flatMap { words(String(lead(k)[..<$0.range.lowerBound])).last } }
 
     /// 값을 말한 뒤에 더 산 것이 있나(「세 망 만 원 두 망 더 샀다」).
     func isAddedTo(_ k: Int) -> Bool { Rx.has(lead(k), p.countedLead) && Rx.has(after(k), p.andMore) }
@@ -38,7 +38,7 @@ extension RoleReader {
         return (NumberWords.shared.native(Rx.strip(heads)) ?? Int(heads) ?? 1) * (NumberWords.shared.native(Rx.strip(turns)) ?? Int(turns) ?? 1)
     }
 
-    /// 저마다의 값을 받는 이들인지 함께 준 이가 낀 것인지 갈리나(「엄마랑 아빠 용돈 10만 원씩 드렸다 · 언니랑 엄마 용돈 10만 원씩 드렸다」).
+    /// 저마다의 값을 받는 이들인지 함께 준 이가 낀 것인지 갈리나(「할머니랑 할아버지 용돈 10만 원씩 드렸다 · 언니랑 할머니 용돈 10만 원씩 드렸다」).
     func isEitherWay(_ k: Int) -> Bool { Rx.has(after(k), p.each) && PeopleReader(lead(k), words: text.words).owners()?.isJoined ?? false }
 
     /// 저마다의 값을 준 사람의 수(「할머니 할아버지가 5만 원씩 줬다」) — 혼자 줬으면 nil.
