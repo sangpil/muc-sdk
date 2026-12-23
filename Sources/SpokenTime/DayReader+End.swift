@@ -14,6 +14,9 @@ extension DayReader {
         (1...9999).contains(s.year) && (1...12).contains(s.month) && (1...SpanReader.D.last(s.year, s.month).d).contains(s.day)
     }
 
+    /// 말한 달 · 날의 수가 달력의 것인가 — 밖의 수(「99월」 · 「0일」)는 날짜로 맞은 것이 아니다 · 그 달에 없는 날(2월 30일)은 달력이 굴린다.
+    static func isMonthDay(_ m: Int, _ d: Int = 1) -> Bool { (1...12).contains(m) && (1...31).contains(d) }
+
     /// `resolveEnd` 의 몸 — 읽은 끝과 그것이 「N박」으로 센 끝인가(`nights`) · 달력에 없는 시작은 nil. `counted` = 글의 자리표 답을 든 손.
     func statedEnd(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool, counted: SpanReader? = nil) -> (day: SpokenReading.Day, nights: Bool)? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
@@ -26,13 +29,13 @@ extension DayReader {
         }
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
             var b = end.replacingOccurrences(of: SpanReader.gap, with: "")
-            if let s = start, let named = reader.fromStartYear(end, s.year) { b = named.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: " ", with: "") }
-            if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1 {
+            if let s = start, let named = reader.fromStartYear(end, s.year) { b = named.text.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: " ", with: "") }
+            if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1, DayReader.isMonthDay(s.month, v[0]) {
                 var e = make(noon(s.year, s.month, v[0]), .exact)
                 if before(e, s) { e = make(noon(s.year, s.month + 1, v[0]), .exact) }
                 return (e, false)
             }
-            if let s = start, let v = Rx.ints(b, p.endMonthDay), v.count == 2 {
+            if let s = start, let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
                 var e = make(noon(s.year, v[0], v[1]), .exact)
                 if before(e, s) { e = make(noon(s.year + 1, v[0], v[1]), .exact) }
                 return (e, false)
@@ -70,10 +73,35 @@ extension DayReader {
 }
 
 extension SpanReader {
-    /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」는 오늘이 아니라 시작의 해에서 센다 — 그 낱말을 해로 바꾼 글, 그 낱말로 열지 않으면 nil.
-    func fromStartYear(_ b: String, _ year: Int) -> String? {
+    /// 끝 「M월 D일」 · 「D일」 · 「M월」(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다.
+    func inheritEnd(_ bRaw: String, from a: D) -> S? {
+        let said = bareEnd(bRaw), b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
+        let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
+        if let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
+            var e = D(a.y, v[0], v[1]); if e < a { e = D(a.y + 1, v[0], v[1]) }
+            return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endMonthDay))
+        }
+        if let v = Rx.ints(b, p.endDay), v.count == 1, DayReader.isMonthDay(a.m, v[0]) {
+            var e = D(a.y, a.m, v[0]); if e < a { e = D(a.y, a.m, 1).adding(.month, 1); e = D(e.y, e.m, v[0]) }
+            return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endDay))
+        }
+        if let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]) {
+            let y = v[0] < a.m ? a.y + 1 : a.y
+            // 「M월 초 · 중순 · 말」의 끝은 그 토막의 끝 날이다
+            let (first, last) = SpanReader.monthPart(y, v[0], in: said, p)
+            let part = [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].lazy.compactMap { Rx.first(b, $0)?.range.upperBound }.first
+            return S(from: first, to: last, rule: "absolute", soft: day.isFuzzy(said), phrase: part.map { String(b[..<$0]) } ?? matched(p.endMonth))
+        }
+        return nil
+    }
+    /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」는 오늘이 아니라 시작의 해에서 센다 — 그 낱말을 네 자리 해로 바꾼 글(`text`) ·
+    /// 바꾼 해(`read`)와 말한 낱말(`said` · 빈칸 없이 — `phrase` 에 되돌린다). 그 낱말로 열지 않으면 nil.
+    func fromStartYear(_ b: String, _ year: Int) -> (text: String, read: String, said: String)? {
         for (pattern, shift) in [(p.endYearSame, 0), (p.endYearNext, 1)] {
-            if let m = Rx.first(b, pattern) { return "\(year + shift)\(words.yearSuffix)" + String(b[m.range.upperBound...]) }
+            if let m = Rx.first(b, pattern) {
+                let read = String(format: "%04d", year + shift) + words.yearSuffix
+                return (read + String(b[m.range.upperBound...]), read, Rx.strip(String(b[m.range])))
+            }
         }
         return nil
     }

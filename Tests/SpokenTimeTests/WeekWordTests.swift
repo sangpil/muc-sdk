@@ -13,7 +13,7 @@ extension CountedFromEventTests {
         // 끝 글자가 토씨와 같아도 받침이 안 맞으면 이름씨다
         "대만 일주 후에 푹 잤다", "하와이 일주 후에 푹 잤다", "해안가 일주 후에 푹 잤다", "대전 이주 후에 취직했다", "런던 일주 후에 푹 잤다",
     ])
-    func tourAndMigrationAreNotWeeks(_ s: String) { #expect(reading(s) == "ask:noExpression", "\(s)") }
+    func tourAndMigrationAreNotWeeks(_ s: String) { #expect(told(s, context: .empty) == "ask:noExpression", "\(s)") }
 
     /// 그대로 때인 「일주 · 이주」.
     @Test(arguments: [
@@ -47,7 +47,7 @@ extension CountedFromEventTests {
         ("늦었지만 이주 전에 냈다", "2096-09-26..2096-09-26 exact relative none"),
         ("나만 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
     ])
-    func weeksStayWeeks(_ s: String, _ expect: String) { #expect(reading(s) == expect, "\(s)") }
+    func weeksStayWeeks(_ s: String, _ expect: String) { #expect(told(s, context: .empty) == expect, "\(s)") }
 
     /// 읽음이 없는 「앞으로 이주 안에」도 여행 · 이사로 가르지 않는다.
     @Test(arguments: ["앞으로 이주 안에 끝낸다", "지난 일주 전에 갔다", "딱 일주 뒤에 만나자", "시험 일주 전에 아팠다"])

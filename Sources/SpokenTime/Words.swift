@@ -29,7 +29,7 @@ struct Words: Decodable, Sendable {
         let countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedMark, countedTight, countedMarker, countedAgain, chainVerb, chainNext, chainPredicate, chainAdnominal, chainMarker, weekTouching, weekKeeps: String
         let comparedWith, comparedTail, comparedVague, decadeNoun, ownYearMonth: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
-        let ageRange, quotedWhole, quoted, timeWord, namedTime, agoTail, yearsCount: String
+        let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
         let correctionFiller, correctionWord, correction, correctionBound, correctionNoun, correctionAfter, afterTime, inheritMonth, inheritDay: String
         let dayPart, choiceBetween, choiceAhead, rangeTilde, rangeBetween, rangeAfter, comparing, timeEnd, ageTime, nounLink: String
         let joinsTimes, joinedOnly, joinMark, openEnd, afterEvent, bareTime, notDescribed, withParticle, toward, plainAdverb, vagueHead, markedTime, adnominal, doer, reported, eventTime, commaTime, correctionClause, notModifying, plainTime, modifiesObject: String
@@ -109,13 +109,7 @@ struct Words: Decodable, Sendable {
 
     /// 수 낱말 → 수 — 숫자 · 한 낱말(「열」 · 「이」 · 「하나」) · 겹수(「열두」 · 「스물한」 · 「십이」 · 「삼십오」). 그 밖은 nil.
     func number(_ s: String) -> Int? {
-        let one = { (w: String) in self.nativeCount[w] ?? self.nativeOnes[w] ?? self.sinoCount[w] }
-        if let n = Int(s) ?? one(s) { return n }
-        if let (word, tens) = nativeTens.filter({ s.hasPrefix($0.key) }).max(by: { $0.key.count < $1.key.count }) {
-            let rest = String(s.dropFirst(word.count))
-            if rest.isEmpty { return tens }
-            return (nativeCount[rest] ?? nativeOnes[rest]).map { tens + $0 }
-        }
+        if let n = Int(s) ?? NumberWords.shared.native(s) ?? sinoCount[s] { return n }
         guard let ten = sinoCount.first(where: { $0.value == 10 })?.key, let r = s.range(of: ten) else { return nil }
         let head = String(s[..<r.lowerBound]), tail = String(s[r.upperBound...])
         guard let tens = head.isEmpty ? 1 : sinoCount[head], let units = tail.isEmpty ? 0 : sinoCount[tail] else { return nil }
