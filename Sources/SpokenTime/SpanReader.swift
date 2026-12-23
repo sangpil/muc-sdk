@@ -268,7 +268,7 @@ struct SpanReader: Sendable {
         if Rx.has(t, p.anyYear) || Rx.has(raw, p.twoDigitYear) { return true }
         if words.yearOffset.contains(where: { t.contains($0.word) }) || words.monthOffset.contains(where: { t.contains($0.word) }) { return true }
         if let g = Rx.groups(t, p.shiftedMonth), g.count == 3, !g[0].isEmpty { return true }
-        return Rx.has(t, p.relativeSeason) || Rx.has(t, p.unitsAgo) || Rx.has(t, p.halfYear)
+        return Rx.has(t, p.relativeSeason) || words.reach(t, "fromNow", p.fromNow) != nil
     }
 
     // ── 절대 · 상대(날 하나 읽기 위에 구간)
@@ -344,7 +344,7 @@ struct SpanReader: Sendable {
             && (Rx.has(t, p.anyYear) || (Rx.has(t, p.anyMonth) && !Rx.has(t, p.yearWords)))
         var rule = absolute && !h.ago ? "absolute" : "relative"
         let near = h.tail ?? raw, close = h.tail.map(Rx.strip) ?? t   // 흐림을 볼 글
-        var soft = h.soft || day.isFuzzy(near)
+        var soft = h.soft || h.fuzzy || day.isFuzzy(near)
         var span: (D, D)
         switch r.precision {
         case .exact, .period: span = (x, x)
@@ -352,7 +352,9 @@ struct SpanReader: Sendable {
         case .year: span = SpanReader.year(x.y)
         case .circa:
             soft = true
-            if let s = day.season(close), x.m == s.first {
+            if let wide = h.span {
+                span = (d(wide.0), d(wide.1))
+            } else if let s = day.season(close), x.m == s.first {
                 span = season(s.word, in: x.y); rule += "+season"
             } else if close.contains(words.thisTime) {
                 span = SpanReader.month(x.y, x.m)

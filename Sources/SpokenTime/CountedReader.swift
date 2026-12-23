@@ -26,22 +26,11 @@ extension SpanReader {
     static let markBase: UInt32 = 0xE000
     static func mark(_ i: Int) -> String { String(UnicodeScalar(markBase + UInt32(i))!) }
 
-    /// 센 거리의 단위 — 가는 것이 정밀도를 정한다.
-    enum Unit: Int, Comparable, Sendable {
-        case day, week, month, year
-        static func < (a: Unit, b: Unit) -> Bool { a.rawValue < b.rawValue }
-    }
-    /// 센 거리 — 어림수면 작은 것과 큰 것이 다르다.
-    struct Distance: Sendable {
-        var lo = (months: 0, days: 0), hi = (months: 0, days: 0)
-        var unit = Unit.year
-        var approximate = false
-    }
     enum Way: Sendable { case after, before, within }
     /// 이어 센 거리의 합(「전」은 음수) — 단위는 가장 굵은 토막의 것 · 흐림은 하나라도 흐리면 · 「안에」가 하나라도 있으면 구간.
     struct Total: Sendable {
         var lo = (months: 0, days: 0), hi = (months: 0, days: 0)
-        var unit = Unit.day
+        var unit = DistanceUnit.day
         var soft = false, within = false
 
         mutating func add(_ n: Distance, _ way: Way, soft said: Bool) {
@@ -131,7 +120,7 @@ extension SpanReader {
             let links = chained(s, from: found.whole.upperBound)
             var end = links.last?.whole.upperBound ?? found.whole.upperBound
             let steps = ([found] + links).map { $0.count }
-            guard !steps.contains(where: { Rx.has($0, p.countedFew) }), let first = distance(found.count) else {
+            guard !steps.contains(where: { Rx.has($0, p.countedFew) }), let first = words.distance(found.count) else {
                 // 「몇」으로 센 것은 세지 않는다 — 이어 센 토막이 있으면 그 때도 모르니 함께 가린다(기준 시각에서 세지 않는다)
                 if links.isEmpty { done = past; continue }
                 s.replaceSubrange(pieceStart..<end, with: " " + SpanReader.gap + " ")
@@ -142,23 +131,30 @@ extension SpanReader {
             var total = Total()
             total.add(first, found.way, soft: found.soft)
             var at = found.whole.upperBound
+            // 이어 센 때는 앞 토막이 세기 시작한 때보다 이르지 않다(「전」으로 센 첫 토막은 닿은 때부터)
+            var floor = from.days.first ?? from.said?.from
+            if found.way == .before, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) {
+                floor = floor.map { min($0, reached.from) }
+            }
             for link in links {
-                guard let n = distance(link.count) else { end = at; break }
+                guard let n = words.distance(link.count) else { end = at; break }
                 let between = String(s[at..<link.lead.upperBound])
                 let own = countedEvent(between)
                 let bare = Rx.replacing(between, p.countedGap, with: "")
                 let ownAt = own.map { wordStart(between, $0.at) } ?? eventWord(bare, bare.count)
                 let ownSaid = saidTime(String(between.prefix(ownAt)), now: now)
                 let next = base(own, said: ownSaid?.time, context)
-                if ownSaid != nil || next.key != nil && next.days.count == 1 {
+                if ownSaid != nil || next.key != nil && next.days.count == 1 && floor.map({ next.days[0] >= $0 }) ?? true {
                     from = next
                     total = Total()
+                    floor = from.days.first ?? from.said?.from
                 } else if next.days.count > 1, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) {
                     // 같은 키가 둘 이상이면 앞 토막의 때 안의 것이 하나일 때 그 날에서
                     let inner = next.days.filter { $0 >= reached.from && $0 <= reached.to }
                     if inner.count == 1 {
                         from = Base(key: next.key, days: inner, said: nil)
                         total = Total()
+                        floor = inner[0]
                     }
                 }
                 total.add(n, link.way, soft: link.soft)
@@ -228,45 +224,6 @@ extension SpanReader {
         return (x, first)
     }
 
-    /// 센 수 → 거리(「1년 6개월」 · 「한 달 반」 · 「두세 주」 · 「사흘」).
-    func distance(_ said: String) -> Distance? {
-        var out = Distance(), last: Unit?, at = said.startIndex
-        let add = { (lo: Int, hi: Int, unit: Unit) in
-            switch unit {
-            case .year: out.lo.months += 12 * lo; out.hi.months += 12 * hi
-            case .month: out.lo.months += lo; out.hi.months += hi
-            case .week: out.lo.days += 7 * lo; out.hi.days += 7 * hi
-            case .day: out.lo.days += lo; out.hi.days += hi
-            }
-            out.unit = min(out.unit, unit)
-            last = unit
-        }
-        let unit = { (w: String) -> Unit in
-            words.monthUnits.contains(w) ? .month : words.weekUnits.contains(w) ? .week : w == words.dayUnit ? .day : .year
-        }
-        while let m = Rx.next(said, p.countedParts, from: at), m.g.count == 7 {
-            at = m.range.upperBound
-            let g = m.g.map { $0.map { String(said[$0]) } }
-            if let a = g[0], let u = g[1], let v = words.approxCounts[a], v.count == 2 {
-                add(v[0], v[1], unit(u)); out.approximate = true
-            } else if g[2] != nil {
-                add(6, 6, .month)
-            } else if let d = g[3].flatMap({ w in words.nativeDays.first { $0.word == w } }) {
-                add(d.value, d.value, .day)
-            } else if let n = g[4].map(Rx.strip), let u = g[5], let v = words.number(n) {
-                add(v, v, unit(u))
-            } else if g[6] != nil {
-                switch last {
-                case .year?: add(6, 6, .month)
-                case .month?: out.lo.days += 15; out.hi.days += 15
-                case .week?: out.lo.days += 3; out.hi.days += 3
-                default: return nil
-                }
-            }
-        }
-        return last == nil ? nil : out
-    }
-
     /// 맥락의 날이 말한 때 안인가 — 해를 기준 해로 채운 때(「5월에」)는 해를 따지지 않는다.
     private func inside(_ a: D, _ said: S) -> Bool {
         guard said.bare else { return said.from <= a && a <= said.to }
@@ -287,7 +244,7 @@ extension SpanReader {
     }
 
     /// `x` 가 든 단위 하나의 첫 날 · 끝 날(날 · 월요일부터의 주 · 달 · 해).
-    private func whole(_ x: D, _ unit: Unit) -> (D, D) {
+    private func whole(_ x: D, _ unit: DistanceUnit) -> (D, D) {
         switch unit {
         case .day: (x, x)
         case .week: (x.weekStart, x.weekStart.adding(.day, 6))

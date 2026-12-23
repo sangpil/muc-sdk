@@ -694,7 +694,7 @@ struct Said: Sendable, CustomTestStringConvertible {
     ])
     func daysTogether(_ r: Said) { r.check() }
 
-    /// 해 없는 달 · 날은 바로 앞에 맞닿은 「N년 전 · 뒤 · 후」의 것이다 — 토씨 · 쉼표 · 꾸미는 마디 너머는 아니다.
+    /// 해 없는 달 · 날은 바로 앞에 맞닿은 「N년 · N해 전 · 뒤 · 후」의 것이다 — 토씨 · 쉼표 · 꾸미는 마디 너머는 아니다.
     @Test(arguments: [
         Said("4년 전 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
         Said("4년 전 5월 3일에 우물을 팠다", "2036-05-03..2036-05-03 exact relative none"),
@@ -716,7 +716,7 @@ struct Said: Sendable, CustomTestStringConvertible {
         Said("4년 전에 팠고 5월에 또 팠다", "2040-05-01..2040-05-31 month absolute none"),
         Said("4년 전에 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
         Said("4년 전, 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
-        Said("세 해 전 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("세 해 전 5월에 우물을 팠다", "2037-05-01..2037-05-31 month relative none"),
         Said("4년 전 지난 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
         Said("4년 전 13월에 우물을 팠다", "2036-01-01..2036-12-31 year absolute none"),
         Said("몇 년 전 5월에 우물을 팠다", "ask:unbounded"),
@@ -1167,6 +1167,8 @@ struct Said: Sendable, CustomTestStringConvertible {
             ("countedBefore", p.countedBefore, ["결혼하기 세 달 전", "이사 가기 사흘 전"]),
             ("countedNoun", p.countedNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 만에", "결혼 세 달 안에", "결혼 세 달 이내"]),
             ("weekTouching", p.weekTouching, ["섬 일주 후", "세계 일주 후", "제주로 이주 뒤", "서울 이주 안에"]),
+            ("fromNow", p.fromNow, ["두 달 뒤", "3일 전", "1년 후"]), ("withinNow", p.withinNow, ["두 달 안에", "3일 이내"]),
+            ("agoMonth", p.agoMonth, ["4년 전 5월", "2년 뒤 3월", "1년 후 1월"]),
         ]
         #expect(Set(samples.map(\.0)) == Set(w.gates.keys))
         for (name, pattern, texts) in samples { for s in texts { #expect(Rx.has(s, pattern) && w.may(name, s), "\(name) — \(s)") } }

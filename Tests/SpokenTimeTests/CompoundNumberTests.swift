@@ -92,7 +92,7 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
         ("한두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
         ("한 열 달 전", "2095-12-01..2095-12-31 month relative none"),
         ("열흘 뒤", "2096-10-20..2096-10-20 exact relative none"),
-        ("스무 해 전", "ask:noExpression"),
+        ("스무 해 전", "2076-01-01..2076-12-31 year relative none"),
         ("여남은 날 뒤", "ask:noExpression"),
         ("스물두 살 때", "ask:needsBirth"),
         ("열두 시", "ask:noExpression"),
@@ -134,6 +134,13 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
                 let value = w.nativeCount[one] ?? w.nativeOnes[one]
                 #expect(value != nil && w.number(ten + one) == value.map { w.nativeTens[ten]! + $0 }, "\(ten)\(one)")
             }
+        }
+    }
+
+    /// 끝자리 없는 십 단위도 수다 — 「쉰」은 해 · 년 · 살 앞에서만.
+    @Test func roundTensHaveAValue() {
+        for (word, n) in [("스무", 20), ("스물", 20), ("서른", 30), ("마흔", 40), ("쉰", 50), ("예순", 60), ("일흔", 70), ("여든", 80), ("아흔", 90)] {
+            for unit in ["해 전", "년 뒤"] { #expect(counted("\(word) \(unit)") == counted("\(n)\(unit)"), "\(word) \(unit)") }
         }
     }
 
