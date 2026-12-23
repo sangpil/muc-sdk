@@ -110,8 +110,11 @@ extension SpanReader {
         var s = String(String.UnicodeScalarView(text.unicodeScalars.filter { !(SpanReader.markBase..<0xF900).contains($0.value) }))
         var done = 0   // 이 자리 앞은 다 읽었다
         var touched: [Int] = []   // 센 토막이 선 글자 자리 — 뒤의 바꿈은 늘 그 뒤라 자리가 밀리지 않는다
-        while counted.count < SpanReader.most, let start = s.index(s.startIndex, offsetBy: done, limitedBy: s.endIndex),
+        // 한 토막마다 남은 글을 훑는다 — 답을 내지 않는 토막(앞일 · 흐린 마디 · 사건 없는 거리)도 세어야 시간이 글 길이의 제곱이 되지 않는다
+        var turns = 0
+        while turns < SpanReader.most * 4, counted.count < SpanReader.most, let start = s.index(s.startIndex, offsetBy: done, limitedBy: s.endIndex),
               let found = nextCounted(s, from: start) {
+            turns += 1
             let past = s.distance(from: s.startIndex, to: found.whole.upperBound)
             // 「이 주 안에」는 두 주인지 이번 주인지 갈리지 않아 세지 않는다
             guard !(found.way == .within && Rx.has(found.count, p.countedThisWeek)) else { done = past; continue }

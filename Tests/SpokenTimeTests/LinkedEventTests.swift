@@ -10,6 +10,11 @@ private let kept = SpokenReading.Context(birth: nil, anchors: [
     .init(key: "university", start: day("2080-03-02"), end: day("2084-02-20")),
 ])
 
+private let lived = SpokenReading.Context(birth: nil, anchors: [
+    .init(key: "childbirth", start: day("2090-03-02")),
+    .init(key: "move", start: day("2092-02-29")),
+])
+
 /// 앞 사건 하나 — 지금 꼴(첫째가 기준) · 지난 꼴 · 말한 때 · 센 거리 · 뒤의 일.
 private struct Family: Sendable, CustomTestStringConvertible {
     let present: [String]
@@ -68,15 +73,56 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
     }
 
     /// 지금에서 세는지 그 사건에서 세는지 갈리지 않는 말 — 거리에서 날을 지어내지 않는다.
-    @Test(arguments: ["이사해", "이사한다", "이사하기로 했어", "이사하려고 했어"])
+    @Test(arguments: ["이사해", "이사한다", "이사하기로 했어", "이사하려고 했어", "이사 가려 했다", "이사하려 했어"])
     func unsureDeeds(_ tail: String) {
         #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("이사", context: .empty))
     }
 
     @Test func pinnedDays() {
-        #expect(told("2085년에 결혼식을 올렸고 두 달 뒤에 이사했다", context: .empty).hasPrefix("2085-"))
+        #expect(told("2085년에 결혼식을 올렸고 두 달 뒤에 이사했다", context: .empty) == "2085-03-01..2086-02-28 circa relative soft")
         #expect(told("결혼식을 올렸고 두 달 뒤에 이사했다", context: kept) == "2094-07-01..2094-07-31 month lifeEvent none")
-        #expect(told("2085년에 만나 3년 뒤에 결혼했어", context: .empty).hasPrefix("2088-"))
-        #expect(told("작년에 결혼했고 두 달 뒤에 이사할 거야", context: .empty).hasPrefix("2096-12-"))
+        #expect(told("2085년에 만나 3년 뒤에 결혼했어", context: .empty) == "2088-01-01..2088-12-31 circa relative soft")
+        #expect(told("작년에 결혼했고 두 달 뒤에 이사할 거야", context: .empty) == "2096-12-01..2096-12-31 month relative none")
+    }
+
+    /// 낳음 · 이사의 지난 꼴도 「-고」와 같은 답이다.
+    @Test(arguments: [
+        ("아이가 태어나고", "아이가 태어났는데"), ("아이가 태어나고", "아이가 태어났으며"),
+        ("이사하고", "이사 오고"), ("이사하고", "이사 왔고"), ("이사하고", "이사 왔는데"), ("이사하고", "이사 왔으며"),
+    ])
+    func birthAndMoveLinks(_ present: String, _ link: String) {
+        let tail = " 두 달 뒤에 병원에 갔다"
+        let expected = told(present + tail, context: lived)
+        #expect(expected.hasSuffix("month lifeEvent none"), "\(present) → \(expected)")
+        #expect(told(link + tail, context: lived) == expected, "\(link)")
+    }
+
+    /// 다른 낱말의 끝 글자인 「식」은 혼인이 아니다 — 「사진을 올리다」와 같은 답이다.
+    @Test(arguments: ["소식", "휴식", "양식", "음식"])
+    func otherWordsEndingLikeACeremony(_ noun: String) {
+        for tail in ["을 올렸고 두 달 뒤에 글을 내렸다", "을 올리고 두 달 뒤에 지웠다", "을 올렸을 때", "을 올린 뒤"] {
+            #expect(told(noun + tail, context: kept) == told("사진" + tail, context: kept), "\(noun)\(tail)")
+        }
+    }
+
+    /// 「…기로」는 그 앞의 지난 일까지 흐리지 않고 · 이름씨를 꾸미는 「…기로 한」은 뒤의 일이 아니다.
+    @Test(arguments: ["이사했고 집은 팔기로 했어", "이사했는데 차는 사기로 했다", "팔기로 한 집을 내놨다"])
+    func aPlanAfterAPastDeedKeepsItPast(_ tail: String) {
+        #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("작년에 결혼하고 두 달 뒤에 \(tail)", context: .empty))
+    }
+
+    /// 풀이말 「매달다」는 되풀이가 아니다 — 띄어 쓴 「매달 …」은 되풀이다.
+    @Test func hangingIsNotEveryMonth() {
+        #expect(told("어제 처마에 풍경을 매달았다", context: .empty) == "2096-10-09..2096-10-09 exact relative none")
+        #expect(told("처마에 매달아 둔 풍경", context: .empty) == "ask:noExpression")
+        for sentence in ["매달 고향에 갔다", "매달 아버지를 뵀다", "매달 지방에 갔다"] {
+            #expect(told(sentence, context: .empty) == "recurring", "\(sentence)")
+        }
+    }
+
+    /// 답을 내지 않는 센 토막이 되풀이돼도 읽는 시간은 글 길이의 제곱이 아니다.
+    @Test(.timeLimit(.minutes(1)), arguments: ["결혼했고 두 달 뒤에 이사하기로 했다 ", "씻었고 두 달 뒤에 이사했다 "])
+    func longTextsAreReadInTime(_ unit: String) {
+        _ = told(String(repeating: unit, count: 3000), context: .empty)
     }
 }

@@ -145,11 +145,12 @@ struct SpanReader: Sendable {
         }
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
-            let named = fromStartYear(m.g[1], d(a.from).y), said = named ?? m.g[1]
+            let named = fromStartYear(m.g[1], d(a.from).y), said = named?.text ?? m.g[1]
             let end = inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
-                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + (named == nil ? b.phrase : Rx.strip(m.g[1])) + words.until)))
+                let tail = named.map { b.phrase.replacingOccurrences(of: $0.read, with: $0.said) } ?? b.phrase
+                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + tail + words.until)))
             }
             // 끝이 앞 사건에서 센 때인데 날을 못 정한다 — 시작만으로 정하지 않고 그 물음을 낸다
             if !rangeStart, case .ask(let x) = end, x.reason == .needsAnchor || x.reason == .conflict, m.g[1].unicodeScalars.contains(where: SpanReader.isMark) { return end }
@@ -174,24 +175,6 @@ struct SpanReader: Sendable {
         return day.make(s.anchor, s.precision)
     }
 
-    /// 끝 「M월 D일」 · 「D일」 · 「M월」(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다.
-    func inheritEnd(_ bRaw: String, from a: D) -> S? {
-        let said = bareEnd(bRaw), b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
-        let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
-        if let v = Rx.ints(b, p.endMonthDay), v.count == 2 {
-            var e = D(a.y, v[0], v[1]); if e < a { e = D(a.y + 1, v[0], v[1]) }
-            return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endMonthDay))
-        }
-        if let v = Rx.ints(b, p.endDay), v.count == 1 {
-            var e = D(a.y, a.m, v[0]); if e < a { e = D(a.y, a.m, 1).adding(.month, 1); e = D(e.y, e.m, v[0]) }
-            return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endDay))
-        }
-        if let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]) {
-            let y = v[0] < a.m ? a.y + 1 : a.y
-            return S(from: D(y, v[0], 1), to: D.last(y, v[0]), rule: "absolute", soft: day.isFuzzy(said), phrase: matched(p.endMonth))
-        }
-        return nil
-    }
     /// 빈칸 뺀 글(t)의 범위 → 원문(raw)의 범위.
     static func unstripped(_ raw: String, _ r: Range<String.Index>, in t: String) -> Range<String.Index> {
         let lo = t.distance(from: t.startIndex, to: r.lowerBound), n = t.distance(from: r.lowerBound, to: r.upperBound)

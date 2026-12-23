@@ -169,6 +169,20 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
         #expect(told(s, context: anchored([(key, "2095-01-31")])) == expect, "\(s)")
     }
 
+    /// 자모로 풀린 글(NFD)도 음절 꼴과 같은 답이다 — 읽는 손 다섯 모두.
+    @Test(arguments: ["3년 전에 만났다", "결혼하고 세 달 뒤에 이사했다", "지난주 화요일", "고등학교 2학년 때", "내년 5월 3일부터 6일까지", "3박 4일 동안"])
+    func decomposedTextReadsTheSame(_ sentence: String) {
+        let now = day("2096-10-10"), apart = sentence.decomposedStringWithCanonicalMapping
+        let five = { (s: String) -> [String] in
+            let start = SpokenReading.day(s, now: now, zone: zone)
+            return [told(s, context: anchored([("wedding", "2081-10-10")])), "\(String(describing: start))",
+                    "\(String(describing: SpokenReading.end(s, start: start, now: now, zone: zone)))",
+                    "\(String(describing: SpokenReading.ending(s, start: start, now: now, zone: zone)))", "\(SpokenReading.hasSpanSignal(s))"]
+        }
+        #expect(apart.unicodeScalars.count > sentence.unicodeScalars.count)
+        #expect(five(apart) == five(sentence), "\(sentence)")
+    }
+
     /// 「A부터 B까지」의 B 가 앞 사건에서 센 때면 `end` 도 그 때를 낸다 — 사건의 날을 모르면 시작만으로 정하지 않고 묻는다.
     @Test func rangeEndingInACountedTime() {
         let now = day("2096-10-10")
