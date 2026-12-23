@@ -32,9 +32,11 @@ package struct NumberWords: Decodable, Sendable {
     }
 
     /// 꼴에 끼우는 낱말 고름 — `{nativeCount}` 는 단위 앞의 우리말 수 · `{approx}` 는 어림수. 긴 낱말이 먼저 선다.
-    package var slots: [String: String] {
-        func any(_ words: some Sequence<String>) -> String { "(?:" + words.sorted { ($1.count, $0) < ($0.count, $1) }.joined(separator: "|") + ")" }
-        return ["nativeCount": any(nativeCount.keys), "approx": any(approxCounts.keys)]
+    package var slots: [String: String] { ["nativeCount": Self.any(nativeCount.keys), "approx": Self.any(approxCounts.keys)] }
+
+    /// 낱말 여럿 가운데 하나 — 긴 낱말이 먼저 선다.
+    package static func any(_ words: some Sequence<String>) -> String {
+        "(?:" + words.sorted { ($1.count, $0) < ($0.count, $1) }.joined(separator: "|") + ")"
     }
 
     /// 이 모듈의 자원 자리(번들 `muc-sdk_SpokenBase` 안).

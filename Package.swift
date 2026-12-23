@@ -20,6 +20,8 @@ import PackageDescription
 //                     `hello` 에 실리고 엔진이 안 파일을 재는 잣대). Foundation · SDK `ProjectFormat`(JSON 값) · `DesignTokens`(스케일 종류).
 //   SpokenTime      : 말한 때 읽기(`SpokenReading.read` — 문장 + 기준 시각 + 시간대(+ 생년 · 기준 사건) → 구간 · 앵커 날 · 정밀도 ⟂ 묻기 ⟂ 되풀이). Foundation 만.
 //                     낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(이 패키지의 첫 자원 번들 — 무는 쪽은 번들을 함께 싣는다).
+//   SpokenFacts     : 말한 사실 읽기 — 돈(`SpokenMoney` — 금액 · 되풀이 · 들어왔나 나갔나) · 사람(`SpokenPeople` — 이름 · 관계 낱말) · 수 낱말 하나(`SpokenNumber`). Foundation · SDK `SpokenBase`(수 낱말 표).
+//                     낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(무는 쪽은 번들 둘 — `muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase` — 을 함께 싣는다).
 //   SpokenBase      : 말을 읽는 모듈들이 함께 쓰는 밑(제품 아님 · 공개 이름 0) — 수 낱말 표(자원 `Resources/numbers.json`) · 꼴의 끼움 · 정규식 손. Foundation 만.
 //   SDKPrivacyManifest : 이 SDK 가 쓰는 Apple 필수 사유 API 의 개인정보 매니페스트(`PrivacyInfo.xcprivacy`) 한 장을 싣는 자원 모듈 — 코드는 번들 접근자 한 줄뿐이다.
 //                     필수 사유 API 를 쓰는 모듈(`DesignTokens` · `PreviewProtocol`)이 iOS · tvOS 일 때만 문다 — 그 모듈을 문 앱이 사유를 따로 적지 않아도 자원 번들이 앱에 실린다(macOS 는 싣지 않는다).
@@ -54,6 +56,7 @@ let package = Package(
         .library(name: "LaunchTrace", targets: ["LaunchTrace"]),
         .library(name: "PreviewProtocol", targets: ["PreviewProtocol"]),
         .library(name: "SpokenTime", targets: ["SpokenTime"]),
+        .library(name: "SpokenFacts", targets: ["SpokenFacts"]),
         // 런타임(macOS 전용) — 앱(iOS)이 링크하는 제품과 따로 둔다
         .library(name: "PreviewWire", targets: ["PreviewWire"]),
         .library(name: "PreviewHostKit", targets: ["PreviewHostKit"]),
@@ -76,6 +79,8 @@ let package = Package(
         .target(name: "PreviewProtocol", dependencies: ["ProjectFormat", "DesignTokens", privacyManifest]),
         // 낱말 · 꼴의 정본 `Resources/words.json` 은 자원으로 싣는다(번들 `muc-sdk_SpokenTime` — 소스의 글자 리터럴에는 낱말이 없다)
         .target(name: "SpokenTime", resources: [.process("Resources")]),
+        // 낱말 · 꼴의 정본 `Resources/words.json` 은 자원으로 싣는다(번들 `muc-sdk_SpokenFacts`)
+        .target(name: "SpokenFacts", dependencies: ["SpokenBase"], resources: [.process("Resources")]),
         // 수 낱말 표 `Resources/numbers.json` 은 자원으로 싣는다(번들 `muc-sdk_SpokenBase`) — 이 모듈을 문 제품에 함께 실린다
         .target(name: "SpokenBase", resources: [.process("Resources")]),
         // 개인정보 매니페스트 한 장(`PrivacyInfo.xcprivacy`)을 자원 번들(`muc-sdk_SDKPrivacyManifest`)로 싣는다 — 복사 그대로(`.copy`)라 번들의 바이트가 소스의 것이다
@@ -90,6 +95,7 @@ let package = Package(
         .testTarget(name: "TestScratchTests", dependencies: ["TestScratch"]),
         .testTarget(name: "LaunchTraceTests", dependencies: ["LaunchTrace"]),
         .testTarget(name: "SpokenTimeTests", dependencies: ["SpokenTime"]),
+        .testTarget(name: "SpokenFactsTests", dependencies: ["SpokenFacts", "SpokenBase"]),
         // 매니페스트 ⟂ 번들 ⟂ 소스 — 소스의 필수 사유 API 쓰임을 읽어 적은 범주와 양쪽으로 맞댄다(소스는 시험이 제 자리에서 읽는다)
         .testTarget(name: "SDKPrivacyManifestTests", dependencies: ["SDKPrivacyManifest"]),
         // 표식 시험은 표식의 몸과 같은 조건(macOS ∧ 트레이트)으로 갈린다 — 꺼진 빌드에서만 「빈 모디파이어」를 잰다

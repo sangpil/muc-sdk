@@ -4,7 +4,7 @@
 의존 방향 · SDK 판 · 프로토콜 판 · 형식이 자라는 규칙 · 주 판의 약속 · 공개 표면의 변경 규칙 · SDK 에 들지 않는 것과 그 까닭. 이 저장소는 **공개**다 — `public` 한 줄이 곧 외부 프로젝트와의 약속이다(§6).
 파일 형식의 열기 판정 · 판을 올리는 차례 · 프로젝트 폴더의 꼴(`muc.json`) · SDK 가 디코드하지 않는 형식의 판은 빌더(엔진)가 갖는다 — 이 문서는 SDK 에 든 꼴과 상수만 다룬다.
 
-몸 — 이 저장소 뿌리의 [`Package.swift`](../Package.swift)(SwiftPM 패키지 `muc-sdk`). 시험 — `Tests/ProjectFormatTests` · `ScreenMarksTests` · `DesignTokensTests` · `LaunchTraceTests` · `PreviewProtocolTests` · `SpokenTimeTests` ·
+몸 — 이 저장소 뿌리의 [`Package.swift`](../Package.swift)(SwiftPM 패키지 `muc-sdk`). 시험 — `Tests/ProjectFormatTests` · `ScreenMarksTests` · `DesignTokensTests` · `LaunchTraceTests` · `PreviewProtocolTests` · `SpokenTimeTests` · `SpokenFactsTests` ·
 `PreviewWireTests` · `PreviewHostKitTests` · `TestScratchTests` · `SDKPrivacyManifestTests`(게이트 [`qa/qa-sdk-build.mjs`](../qa/qa-sdk-build.mjs) — 대상마다 0건이면 빨강 · 기기 플랫폼(iOS · tvOS) 빌드 · 잎 · 갈래 · 공개 적합 · 판 꼬리표 · 공개 표면 깨짐 진단 · 공개 이름 = §2 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 · 모델 파일 표본은 [`qa/sample-model.mjs`](../qa/sample-model.mjs) 가 짓고 잰다).
 
 ## 1. 의존 방향 — 하나
@@ -18,7 +18,7 @@
 
   | 갈래 | 모듈 | 무엇을 무나 | 누가 무나 |
   |---|---|---|---|
-  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenBase`(제품 아님) · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
+  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenFacts` · `SpokenBase`(제품 아님) · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
   | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · Observation · ImageIO · UniformTypeIdentifiers · PDFKit) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
   | **시험** — 시험 타깃만 | `TestScratch` | Foundation | 엔진 · 프로젝트의 **시험 타깃** — 제품 타깃(앱 제품 · 실행물 · 도구 라이브러리)이 물면 무는 쪽의 경계 게이트가 빨강 |
 
@@ -34,9 +34,9 @@
 
 | 소비자 | 무는 제품 |
 |---|---|
-| 엔진(빌더 — 앱 · CLI · 도구 패키지 · 렌더 코어 · 편집기) | `ProjectFormat` · `DesignTokens` · `ScreenMarks` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime`(데이터 도구 — 문장에서 레코드 뽑기) · `PreviewWire`(미리보기 클라이언트 · 원격 화면 창) · `PreviewHostKit`(창 없는 렌더 · 커밋 눈금) |
-| 프로젝트의 앱 제품 · 코어 패키지 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `SpokenTime`(기록 입력의 때 칸) |
-| 프로젝트의 미리보기 호스트 · 프로젝트 도구(엔진 내부를 물지 않는다) | 위 다섯 + `PreviewProtocol` · `PreviewHostKit` |
+| 엔진(빌더 — 앱 · CLI · 도구 패키지 · 렌더 코어 · 편집기) | `ProjectFormat` · `DesignTokens` · `ScreenMarks` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenFacts`(데이터 도구 — 문장에서 레코드 뽑기) · `PreviewWire`(미리보기 클라이언트 · 원격 화면 창) · `PreviewHostKit`(창 없는 렌더 · 커밋 눈금) |
+| 프로젝트의 앱 제품 · 코어 패키지 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `SpokenTime`(기록 입력의 때 칸) · `SpokenFacts`(기록 입력의 돈 · 사람 칸) |
+| 프로젝트의 미리보기 호스트 · 프로젝트 도구(엔진 내부를 물지 않는다) | 위 여섯 + `PreviewProtocol` · `PreviewHostKit` |
 | 시험 타깃 — 엔진 · 프로젝트 | `TestScratch`(시험의 임시 자리 한 벌) + 제 대상의 제품 · 호스트 시험은 `PreviewHostKit`(렌더러 · 세션 꼴) |
 
 **앱 제품의 공개 표면은 프로젝트의 것이다** — SDK 의 타입을 앱 타깃(Xcode)의 소스나 그 제품의 생성물이 쓰면 그 제품이 그 이름만 범위를 좁혀 다시 낼 수 있다
@@ -56,6 +56,7 @@
 | **LaunchTrace** | 계약 | 프로젝트의 화면 코드 · 엔진의 도구 · `PreviewHostKit` | `OpenTrace` | `MUC_OPEN_TRACE=1` ∧ DEBUG 일 때만 잰다 — 그 밖엔 몸이 빈 함수 | [OpenTrace.swift](../Sources/LaunchTrace/OpenTrace.swift) | [LaunchTraceTests](../Tests/LaunchTraceTests) |
 | **PreviewProtocol** | 계약 | 엔진의 미리보기 클라이언트 · 미리보기 호스트 · `PreviewWire` · `PreviewHostKit` | `Message` · `Hello` · `ProtocolJudge` · `Framing` · `StyleSchema` | 메시지 꼴이 바뀌면 프로토콜 판을 올린다 · 엔진이 판정자 | [Messages.swift](../Sources/PreviewProtocol/Messages.swift) | [PreviewProtocolTests](../Tests/PreviewProtocolTests) |
 | **SpokenTime** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 때 칸) | `SpokenReading` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 앵커는 구간 첫 날 · 못 읽으면 지어내지 않고 묻는다 | [SpokenReading.swift](../Sources/SpokenTime/SpokenReading.swift) | [SpokenTimeTests](../Tests/SpokenTimeTests) |
+| **SpokenFacts** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 돈 · 사람 칸 · 말로 적은 수) | `SpokenMoney` · `SpokenPeople` · `SpokenNumber` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 원문의 띄어쓰기를 지우지 않는다 · 하나로 읽히지 않으면 지어내지 않고 비운다 | [SpokenMoney.swift](../Sources/SpokenFacts/SpokenMoney.swift) | [SpokenFactsTests](../Tests/SpokenFactsTests) |
 | **SpokenBase** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | 말을 읽는 모듈(앱이 따로 무는 제품이 아니다) | — | 수 낱말은 자원 `numbers.json` 한 표에만 산다 | [NumberWords.swift](../Sources/SpokenBase/NumberWords.swift) | — (말을 읽는 모듈의 시험이 잰다) |
 | **SDKPrivacyManifest** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | `DesignTokens` · `PreviewProtocol` 이 iOS · tvOS 일 때만 문다(앱이 따로 무는 제품이 아니다) | — | 이 SDK 가 쓰는 필수 사유 API 의 범주 = 매니페스트가 적은 범주(양쪽) · 추적 0 · 수집 0 | [SDKPrivacyManifest.swift](../Sources/SDKPrivacyManifest/SDKPrivacyManifest.swift) | [SDKPrivacyManifestTests](../Tests/SDKPrivacyManifestTests) |
 | **CShm** | 런타임 · 제품 아님(C 심) | `PreviewWire` 만 | `cshm_open` | 고정 인자로 감싼 한 줄 밖의 일을 하지 않는다 | [CShm.h](../Sources/CShm/include/CShm.h) | — (`PreviewWireTests` 가 공유 메모리로 잰다) |
@@ -160,6 +161,47 @@
 **알려진 한계** — 되풀이 꾸밈 마디의 왼쪽 끝은 붙은 수 · 해 없는 달 · 날 · 계절까지만 가른다: 그보다 앞의 해가 선 때는 마디 안의 것이어도 문장 때로 읽힌다(「1987년부터 1990년까지 매일 가던 서점이 그저께 닫았다」 = 1987 ~ 1990년 · 「작년 겨울에 매일 타던 썰매를 버렸다」 = 작년) · 받침 ㄴ · ㄹ 관형 마디 안의 되풀이 · 날이 선 때가 없는 「-는」 마디 · 사이 낱말 셋 이상의 꾸밈은 되풀이로 남는다(「어제 매일 다닌 길을 걸었다」 = 되풀이) · 꾸미는 때가 홀로면 사건의 때가 아니어도 문장의 때로 읽힌다(「1930년대에 만든 시계를 샀다」) · 토씨 없는 때와 다른 때(「고등학교 때 동무가 작년에 …」 · 「내년 달력이 어제 …」 · 「4년 전 오늘」)는 어느 쪽이 꾸밈인지 꼴로 갈리지 않아 읽는 차례가 하나를 읽는다.
 **낱말의 자리** — 낱말 · 꼴(정규식) · 표(계절 · 학교급 · 기준 사건 · 사건 뒤 수식)는 자원 [`Sources/SpokenTime/Resources/words.json`](../Sources/SpokenTime/Resources/words.json) 한 파일이 정본이다 — 소스의 주석 밖 코드(리터럴 · 정규식 리터럴 · 식별자)에는 ASCII 밖 글자가 없다(게이트 `qa-sdk-build` ⑩ · 실행물에 낱말이 실리지 않는다).
 자원의 꼴은 모듈 안의 약속이다(공개 표면 밖 — 칸 이름 · 꼴은 [README](../README.md) 의 한 단락). **무는 쪽은 자원 번들을 함께 싣는다** — SwiftPM 이 짓는 `muc-sdk_SpokenTime` 번들이 실행물 곁에 있어야 하고, 빠지면 첫 읽기에서 멈춘다(낱말 없이 읽은 답은 조용히 틀린다).
+
+**`SpokenFacts`** — 말한 사실 읽기(한국어 문장 하나의 돈과 사람). Foundation 만 · 모듈 자원 `Resources/words.json` · 수 낱말은 `SpokenBase` 의 표. 말한 때는 `SpokenTime` 의 몫이고 두 모듈은 서로 물지 않는다.
+
+| 이름 | 약속 | 무엇 |
+|---|---|---|
+| `SpokenMoney` | 프로젝트 | 말한 돈(원) — 손 셋. **금액** `amount(_:)` → `Int?`(처음 말한 금액 · 말하지 않았거나 하나로 읽히지 않으면 nil) · **되풀이** `cadence(_:)` → `Cadence?`(닫힌 열거 — `daily` · `weekly` · `monthly` · `yearly` · 말하지 않았으면 nil) · **방향** `direction(_:)` → `Direction`(닫힌 열거 — `incoming` · `outgoing` · `unknown`). 두 열거의 원문 글(`rawValue`)은 저장 낱말이다(아래 「저장 낱말」) |
+| `SpokenPeople` | 프로젝트 | 말한 사람 — `names(_:)` → 말한 차례 · 겹치지 않게 · 조사와 호칭을 뗀 이름, 이름이 없으면 관계 낱말 · `names(_:model:)` → 모델이 낸 이름을 같은 꼴로 다듬어 문장과 맞댄 것(문장이 사람으로 말한 것만 남고 규칙만 읽은 사람이 뒤에 붙는다) · `kin(_:)` → 낱말 하나가 대는 관계 낱말(「친구랑」 = 「친구」 · 관계 토씨와 「들」만 뗀다 · 아니면 nil) |
+| `SpokenNumber` | 프로젝트 | 수 낱말 하나 → 수. `native(_:)`(세는 말 1 … 99 — 「스무 · 서른한」) · `sino(_:)`(한자어 수 — 「십이 · 이천이십육」 · 자리의 차례가 어긋나면 nil). 문장은 받지 않는다 |
+
+**돈을 읽는 규칙** — 처음 말한 금액이 답이고, 그것이 하나로 읽히지 않으면(「몇 만 원」 · 「5, 6만 원」 · 「3만 원에서 5만 원 사이」) 뒤의 또렷한 금액으로 메우지 않고 nil 이다.
+금액의 꼴은 아라비아 수 · 한자어 수 · 섞은 수 + 「원」이다(「3만 5천 원」 · 「1.5만 원」 · 「1,890,000원」 · 「2억 3천만 원」). 「원」 없이는 아라비아 수로 시작해 만 · 억을 말한 것만 읽고(「월세 95만」 · 「2억 3천에 전세」) 뒤에 다른 단위가 서면 아니다(「3만 명」).
+원문의 띄어쓰기를 지우지 않는다 — 앞말의 끝 글자(「인천」의 천 · 「친구」의 구)와 토씨 「이」는 수가 아니다. 돈이 아닌 말(「만원 버스」)은 건너뛴다.
+값표(「…짜리」 · 「…권」) 뒤에 개수를 말하면 곱한다(「5천원짜리 양말 두 켤레」 = 10,000 · 「3천원짜리 서른한 개」 = 93,000) — 개수를 하나로 읽지 못하면(「몇 개」 · 「한두 개」) nil · 개수를 말하지 않으면 값표 그대로 · 치른 값을 따로 말하면 그것(「3만 원짜리를 2만 원에」) · 「반값」은 절반이다. 개수는 쉼표나 끊는 마디(「…하고 · …는데」) 앞까지만 보고, 수로 끝나는 이름씨(「만두 · 보석 · 진열대」)는 개수가 아니다.
+되풀이는 한 단위마다인 것만이다(「매달 · 달마다 · 한 달에 3만 원씩 · 한 달에 한 번 · 월 3만 원」 · 「주말마다 · 토요일마다」는 매주) — 둘 이상을 세면(「2주마다 · 두 달마다 · 일주일에 세 번」) 틀린 단위를 내지 않고 nil · 「한 달에 36만 원 썼다」는 그 달의 합이라 되풀이가 아니다.
+방향은 `amount` 가 읽은 금액의 것이다 — 그 금액부터 다음 금액까지의 말 → 그 문장 → 글 전체의 차례로 보고, 한자리에 둘 다 있으면 나간 말이 이긴다. 「받았다」는 받은 것이 돈일 때만 들어온 돈이고(「상담을 받았다」 · 「할인받았다」는 아니다), 가까운 사람이 준 돈(「엄마가 5만 원 줬다」)은 들어온 돈이다.
+
+**사람을 읽는 규칙** — 이름은 서는 자리로 안다: 관계 토씨(랑 · 와 · 과 · 하고 · 한테 · 에게 · 께)가 붙은 말(「지훈이랑」) · 호칭 앞(「수빈 언니」 · 「지훈 씨」) · 「이」를 붙여 부른 이름 + 토씨(「지훈이가」) · 일의 임자(「채윤이 생일」 · 「하윤이네 집들이」) · 관계 토씨가 붙은 이름 앞에 쉼표로 벌인 이름들(「가은, 재윤, 시후랑」).
+토씨가 사람을 가리키지 않는 자리에서는 성씨와 끝 글자까지 이름다울 때만 읽는다(자원의 `surnames` · `longSurnames` · `nameEnds`). 이름이 아닌 낱말(곳 · 때 · 사물 · 풀이말)은 자원의 닫힌 목록이 거른다.
+관계 낱말(「엄마 · 팀장님」)은 그 낱말이 사람이고, 곁의 이름을 부르거나 꾸미면 하나만 남는다(「동생 민지랑」 = 민지 · 「사촌 언니」 = 사촌 · 「엄마 친구」 = 친구 · 「엄마 민지랑」은 두 사람).
+
+**저장 낱말** — 앱 · 도구가 글로 주고받는 값과의 짝. 받는 쪽이 쓰지 않는 값은 받는 쪽이 줄인다.
+
+| 말한 것 | 이 모듈의 값 | 글로 주고받는 값 | 받는 쪽이 쓰지 않으면 |
+|---|---|---|---|
+| 매일 · 하루에 …씩 | `Cadence.daily` | `daily` | 되풀이 없음으로 둔다 |
+| 매주 · 주마다 · 요일마다 | `Cadence.weekly` | `weekly` | — |
+| 매달 · 다달이 · 월 …원 | `Cadence.monthly` | `monthly` | — |
+| 매년 · 해마다 | `Cadence.yearly` | `yearly` | — |
+| 되풀이를 말하지 않음 · 한 단위마다가 아님 | nil | 빈 칸 | — |
+| 들어온 돈 | `Direction.incoming` | `in` | — |
+| 나간 돈 | `Direction.outgoing` | `out` | — |
+| 방향을 말하지 않음(「택시비 3만 원」) | `Direction.unknown` | `unknown` | 두 값만 쓰는 쪽은 나간 돈(`out`)으로 센다 |
+
+**알려진 한계** — ① 관계 토씨가 붙은 사물은 사람으로 읽힐 수 있다(「공책이랑」 · 「초코랑」 — 사물 낱말은 자원의 `notName` 이 아는 것뿐이다) ② 받침 없는 이름에 임자 토씨만 붙은 것(「민지가 왔다」)과 토씨 없는 이름(「윤아 생일」)은 읽지 않는다 — 곳 · 때 낱말과 꼴이 같다 ③ 풀이말로만 댄 이름(「상대는 하은이다」)은 읽지 않는다 ④ 두 값으로 읽히는 글(「월급이백만원」 · 「이 만 원으로」)은 고르지 않고 nil ⑤ 원 밖의 돈(달러 · 엔)은 읽지 않는다 ⑥ 준 사람과 받은 사람이 둘 다 남이면(「엄마가 동생한테 5만 원 줬다」) 방향은 `unknown` 이다.
+**낱말의 자리** — 낱말 · 꼴은 자원 [`Sources/SpokenFacts/Resources/words.json`](../Sources/SpokenFacts/Resources/words.json) 이, 수 낱말은 [`Sources/SpokenBase/Resources/numbers.json`](../Sources/SpokenBase/Resources/numbers.json) 이 정본이다 — 소스의 주석 밖 코드에는 ASCII 밖 글자가 없다(게이트 `qa-sdk-build` ⑩). 자원의 꼴은 모듈 안의 약속이다(칸 이름은 [README](../README.md) 의 한 단락).
+**무는 쪽은 자원 번들 둘(`muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase`)을 함께 싣는다** — 빠지면 첫 읽기에서 멈춘다. 배포물의 글을 낱말로 검사하는 앱은 아래 넷을 허용한다 — 읽는 데 쓰는 낱말이지 화면에 보이는 글이 아니다(시험 `FactWordsTests` 가 이 표와 자원을 맞댄다).
+
+| 낱말 | 자리 | 까닭 |
+|---|---|---|
+| 「일곱」 | `muc-sdk_SpokenBase` 의 `numbers.json` | 우리말 수 7 — 없으면 「일곱 개」를 세지 못한다 |
+| 「카페」 · 「병원」 · 「약국」 | `muc-sdk_SpokenFacts` 의 `words.json`(`people.notName`) | 사람이 아닌 곳 — 없으면 「약국이랑」을 사람으로 읽는다 |
 
 **개인정보 매니페스트**(`SDKPrivacyManifest` — 자원 모듈 · 공개 이름 0 · 제품 아님). Apple 의 필수 사유 API 를 쓰는 모듈이 앱 바이너리에 실리면 앱의 매니페스트에 그 사유가 있어야 하고(없으면 App Store Connect 가 올림을 돌려보낸다),
 남의 코드의 사유를 앱마다 손으로 적으면 빠진다 — 그래서 이 SDK 가 쓰는 사유를 이 모듈의 자원 `Sources/SDKPrivacyManifest/PrivacyInfo.xcprivacy` 한 장에 적어 싣는다.
@@ -266,7 +308,7 @@ macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로
 - **파일에 칸을 더하는 것은 형식 판을 올리지 않는다**(빠진 칸 = 옛 뜻 · 모르는 칸 = 보존) — 칸의 뜻을 바꾸거나 빼는 것만 판을 올린다(와이어는 위의 판 규칙). 모델 파일은 칸 더하기(`idNamespace` · `revision` · 표지 `role` · `log` · 필드의 `fill`)를 판 안에서 든다. 데이터 형식은 한 판(`IsoDataFormat.version`)만 읽는다 — 더 옛 판은 지원하지 않는 판이다(`IsoDataError.unsupportedVersion`).
 - **말 이름 표(`model-words.json`)** 는 쓰는 손이 없어 모르는 칸을 무시하기만 한다. 다른 형식과 달리 앞 판도 읽는다 — 판을 올리면 나간 SDK 가 새 표를 거절하므로(파일 호환) 판 올림은 주 판이다. 같은 판 안에서는 같은 표의 답이 바뀌지 않는다 — 맞음의 낱말(`ModelWords.Match` — 날 글자 + 상수 둘 · `known` 목록은 없다) · 거절 코드 · 상한을 더하거나 바꾸는 것도 표의 판을 올리는 일이다. 부르는 쪽은 모르는 낱말을 「그 밖」으로 다룬다(이 판에는 없다 · 정본 [MODEL-WORDS.md](MODEL-WORDS.md#versions-and-compatibility)).
 - **열린 꼴**(`FormFactor` · `ScaleKind` · `DataStatus` · `DataOnDelete` · `DataTraitRole` · `DataLogKind` · `DataFill` · `CompositionField.Kind` · `SharedMemoryInfo.Kind` · `Hub.Kind` · `ScreenEntry.Kind` · `OutsideEntry.Kind` · `StyleEffect` · `SpokenReading.Ask.Reason` · `AppScreenState.Kind` · `AppScreenState.Present`) — 낱말 그대로 드는 `RawRepresentable` 구조체 + 아는 상수 + `known`. 아는 낱말을 더하는 것은 부 판이다(파일 · 와이어의 글자가 그대로라 소비자 소스가 깨지지 않는다 — 소비자는 이 꼴을 `switch` 로 전수하지 않는다 · `default` 를 둔다) — 단 와이어 지문에 드는 낱말 목록(`SharedMemoryInfo.Kind` · `CompositionField.Kind` · `StyleEffect` · `ScaleKind`)에 더하면 프로토콜 판이 올라 주 판이다.
-- **페이로드 열거의 모르는 갈래**(`DataType.unknown` · `DataRuleCheck.other`) — 이 SDK 가 모르는 형 · 규칙을 읽은 그대로 든다(재지 않는다 · 경고). 닫힌 열거(`Message` · `Hello.Role` · `ChangeConflict` · `FramePayload` · `SpokenReading` · `SpokenReading.Precision` · `SpokenReading.Direction` · `ScreenComponent.Kind` · `FieldKind`)에 갈래를 더하거나 갈래의 연관값을 바꾸는 것은 주 판이다 — 소비자의 전수 `switch` 를 깬다(`ScreenComponent.Kind` 는 앱이 그리는 코드와 함께 오는 종류라 닫아 둔다 · 모르는 종류는 관대한 읽기가 건너뛴다). 한 주 판 안에서 새 말이 필요하면 닫힌 열거를 늘리지 않고 있는 갈래의 몸(구조체)에 기본값 있는 새 칸을 더한다 — **와이어를 건드리지 않는 꼴(파일 · 공개 API)에서만**이고 옛 상대가 그 칸을 몰라 무시해도 뜻이 틀리지 않을 때만이다. 메시지 꼴(와이어)에 칸을 더하는 것은 프로토콜 판을 올리므로 주 판이다(아래 표) — 그때도 갈래보다 기본값 있는 칸 · 목록이 낫다(예 — 문구는 `FieldKind` 의 갈래가 아니라 Style 서술의 기본값 있는 목록 `StyleSchema.texts` 다: 서술에 문구가 없는 호스트는 빈 목록과 같고 화면은 기본 글로 선다 · 이미지 자리 `StyleSchema.slots` 도 같은 길이다).
+- **페이로드 열거의 모르는 갈래**(`DataType.unknown` · `DataRuleCheck.other`) — 이 SDK 가 모르는 형 · 규칙을 읽은 그대로 든다(재지 않는다 · 경고). 닫힌 열거(`Message` · `Hello.Role` · `ChangeConflict` · `FramePayload` · `SpokenReading` · `SpokenReading.Precision` · `SpokenReading.Direction` · `SpokenMoney.Cadence` · `SpokenMoney.Direction` · `ScreenComponent.Kind` · `FieldKind`)에 갈래를 더하거나 갈래의 연관값을 바꾸는 것은 주 판이다 — 소비자의 전수 `switch` 를 깬다(`ScreenComponent.Kind` 는 앱이 그리는 코드와 함께 오는 종류라 닫아 둔다 · 모르는 종류는 관대한 읽기가 건너뛴다). 한 주 판 안에서 새 말이 필요하면 닫힌 열거를 늘리지 않고 있는 갈래의 몸(구조체)에 기본값 있는 새 칸을 더한다 — **와이어를 건드리지 않는 꼴(파일 · 공개 API)에서만**이고 옛 상대가 그 칸을 몰라 무시해도 뜻이 틀리지 않을 때만이다. 메시지 꼴(와이어)에 칸을 더하는 것은 프로토콜 판을 올리므로 주 판이다(아래 표) — 그때도 갈래보다 기본값 있는 칸 · 목록이 낫다(예 — 문구는 `FieldKind` 의 갈래가 아니라 Style 서술의 기본값 있는 목록 `StyleSchema.texts` 다: 서술에 문구가 없는 호스트는 빈 목록과 같고 화면은 기본 글로 선다 · 이미지 자리 `StyleSchema.slots` 도 같은 길이다).
 - **공개 오류 열거도 닫힌 열거다**(`IsoDataError` · `ProtocolMismatch` · `StyleSchemaError` · …) — 갈래를 더하면 소비자의 전수 `switch` 가 깨진다(주 판 · 게이트 `qa-sdk-build` ⑦ 이 깨짐으로 센다). 한 주 판 안에서 새 오류는 **새 오류 타입**으로 더한다(부 판 — 예: 문구가 서지 않는 까닭은 `StyleSchemaError` 의 갈래가 아니라 새 타입 `StyleTextError` · 자리는 `StyleSlotError`). 오류 · 문제의 사람 말(`description` · `reason`)은 계약 밖이다(문구를 고치는 것은 수 판).
 
 SDK 판이 오르는 때:
