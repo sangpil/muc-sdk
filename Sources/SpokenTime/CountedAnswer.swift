@@ -118,15 +118,30 @@ extension SpanReader {
         return from.key.map { .ask(.needsAnchor, $0, []) }
     }
 
-    /// 센 답을 바로 뒤에 선 달 · 날 · 계절(「3년 뒤 5월」 · 「이듬해 봄」)로 좁힌 것과 그 글자 수 — 센 구간의 해 가운데 그 때가 구간에 드는 하나로. 없거나 여럿이면 그대로 · 0.
+    /// 센 답을 바로 뒤에 선 때(「3년 뒤 5월」 · 「이듬해 봄」 · 「다음 달 5일 · 초」 · 「다음 주 화요일」)로 좁힌 것과 그 글자 수. 좁힐 것이 없거나 여럿이면 그대로 · 0.
     ///   지난 일인데 좁힌 때가 오늘 뒤면(「재작년에 결혼했고 2년 뒤 12월에」) 묻는다.
     func narrowed(_ found: Counted.Answer, _ t: Total, _ rest: Substring, now: Date) -> (answer: Counted.Answer, length: Int) {
         let after = String(rest.prefix(16))
-        guard t.unit >= .month, case .span(let x) = found, x.to.y - x.from.y < 3, let m = Rx.first(after, p.stepNarrow) else { return (found, 0) }
-        let inside = (x.from.y...x.to.y).compactMap { absRel("\($0)" + words.yearSuffix + " " + m.g[0], now: now, since: false) }.filter { $0.from <= x.to && x.from <= $0.to }
-        guard inside.count == 1, let y = inside.first else { return (found, 0) }
-        let near = S(from: y.from, to: y.to, rule: x.rule, soft: true, phrase: x.phrase + Rx.strip(m.g[0])), past = direction == .past && x.from <= d(now) && y.from > d(now)
-        return (past ? .ask(.conflict, nil, []) : .span(near), after.distance(from: after.startIndex, to: m.range.upperBound))
+        guard case .span(let x) = found, let (from, to, said, end) = part(of: x, t.unit, after, now: now) else { return (found, 0) }
+        let near = S(from: from, to: to, rule: x.rule, soft: true, phrase: x.phrase + Rx.strip(said)), past = direction == .past && x.from <= d(now) && from > d(now)
+        return (past ? .ask(.conflict, nil, []) : .span(near), after.distance(from: after.startIndex, to: end))
+    }
+    /// 센 구간 `x` 에서 뒤 말이 이르는 토막 — 주는 요일 · 달은 그 달의 날과 초 · 중순 · 말 · 달과 해는 달과 계절(해에서 센 계절은 해를 넘긴 겨울도 온전히).
+    private func part(of x: S, _ unit: DistanceUnit, _ after: String, now: Date) -> (from: D, to: D, said: String, end: String.Index)? {
+        let year = { (y: Int) in "\(y)" + self.words.yearSuffix + " " }
+        if unit == .week {
+            guard let m = Rx.first(after, p.stepWeekday), let n = words.weekday[m.g[0]], x.to <= x.from.adding(.day, 6) else { return nil }
+            let day = x.from.weekStart.adding(.day, (n + 5) % 7)
+            return (day, day, String(after[m.range]), m.range.upperBound)
+        }
+        if unit == .month, let m = Rx.first(after, p.stepDay) {
+            guard x.from.y == x.to.y, x.from.m == x.to.m, let y = absRel(year(x.from.y) + "\(x.from.m)" + words.monthUnit + " " + m.g[0], now: now, since: false) else { return nil }
+            return (y.from, y.to, m.g[0], m.range.upperBound)
+        }
+        guard unit >= .month, x.to.y - x.from.y < 3, let m = Rx.first(after, p.stepNarrow) else { return nil }
+        let inside = (x.from.y...x.to.y).compactMap { absRel(year($0) + m.g[0], now: now, since: false) }.filter { $0.from <= x.to && x.from <= $0.to }
+        guard inside.count == 1, let y = inside.first else { return nil }
+        return unit == .year ? (y.from, y.to, m.g[0], m.range.upperBound) : (max(x.from, y.from), min(x.to, y.to), m.g[0], m.range.upperBound)
     }
 
     /// 「A부터 B까지」의 B 에 앞 사건에서 센 때가 있는가 — 말 고침 앞의 글에서 본다(센 때를 고쳐 말한 끝도 센 글에서 고친다).

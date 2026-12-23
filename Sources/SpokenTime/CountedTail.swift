@@ -50,17 +50,17 @@ extension SpanReader {
     /// 거리 뒤의 마디에 지난 풀이말이 있는가.
     func saysPast(after rest: Substring) -> Bool { happened(tail(rest).text[...]) }
 
-    /// 지난 풀이말이 없이 지금 꼴의 풀이말로 끝나는가(「먹는다 · 걷고 싶습니다」) — 이름씨 · 「…함」으로 끝난 글은 아니다.
+    /// 지난 풀이말이 없이 지금 꼴의 풀이말로 끝나는가(「먹는다 · 걷고 싶습니다」) — 이름씨(「첫 휴가 · 제대」) · 「…함」으로 끝난 글은 아니다.
     func endsPresent(_ rest: Substring) -> Bool {
         let s = tail(rest).text
-        return Rx.has(s, p.presentEnd) && !happened(s[...])
+        return Rx.has(s, p.presentEnd) && !Rx.has(s, p.nounLast) && !happened(s[...])
     }
 
     /// 이름씨를 꾸미는 말의 꼴 — 앞일(「태어날」) · 이미 일어난 일(「태어난」) · 지금 꼴(「나오는」).
     enum Adnominal { case coming, done, going }
 
     /// 낱말 `k` 가 바로 뒤의 이름씨를 꾸미면 그 꼴 — 뒤가 매인 이름씨 · 곳과 때의 이름씨(「산 아래」) · 어찌말 · 풀이말(「다릴 다쳤다」의 「다릴」은 목적어다)이거나
-    ///   두루 쓰는 이름씨가 있고 없음을 말하면(「할 일이 생겼다 · 갈 곳이 없었다」) 아니다.
+    ///   두루 쓰는 이름씨가 있고 없음을 말하면(「볼 일이 생겼다 · 갈 곳이 없었다」) 아니다.
     ///   이름씨와 글자가 같은 말(「살 · 산 · 줄」)은 앞이 수면(「세 살 딸」) 꾸밈말이 아니다.
     ///   `timed` = 때를 말한 말 뒤 — 거리 뒤에서는 풀이말의 때와 갈리지 않는 지난 꾸밈말(「작년에 모은 돈」)까지 본다.
     func adnominal(_ said: [String], _ k: Int, timed: Bool = false) -> Adnominal? {
@@ -109,6 +109,7 @@ extension SpanReader {
     ///   꾸밈말은 거리에 걸리는 것만이다 — 이음 풀이말(「이사하고 …」) 뒤의 꾸밈말은 다른 마디의 것이고, 이미 일어난 꾸밈말(「태어난」)은 사이에 목적어 · 부사어가 없을 때,
     ///   앞에 놓인 일의 지금 꼴(「나오는」 · 「문 닫는」)은 바로 뒤에 섰을 때만 본다(「서울에서 온 친구를 만났다」의 거리는 만난 때다).
     ///   이미 일어난 꾸밈말이 뒤의 일이 일어난 자리면(「두 달 뒤에 열린 대회에서 이겼다」) 그 일의 때이기도 하고, 앞 마디 `before` 의 일을 되받거나 뒤가 그 일을 되돌리면 거리는 뒤의 일의 것이다.
+    ///   말이 온 일(「두 달 뒤에 전화가 와서 다시 오라는 말을 들었다」)과 이은 일 뒤의 뉘우침(「두 달 뒤에 결혼하고 나서 더 늦게 할 걸 그랬다고 후회했다」)은 거리가 앞의 일에 걸린다.
     func aside(_ rest: Substring, before: String = "") -> Aside? {
         let s = tail(rest).text
         if Rx.has(s, p.ofNoun) { return .noun }
@@ -116,7 +117,11 @@ extension SpanReader {
         var open = true, near = true   // 이음 풀이말이 아직 없다 · 목적어 · 부사어가 아직 없다
         for (i, word) in said.enumerated() {
             let next = i + 1 < said.count ? said[i + 1] : "", past = SpanReader.pastPredicate(word), coming = SpanReader.coda(word[...]) == 8
-            if unreal(word, next, said[(i + 1)...].prefix(4).joined(separator: " "), past: past, coming: coming) || Rx.has(said[i...].prefix(3).joined(separator: " "), p.unthought) { return .unreal }
+            if i > 0, Rx.has(said[i - 1] + " " + word, p.wordCame) { break }
+            if unreal(word, next, said[(i + 1)...].prefix(4).joined(separator: " "), past: past, coming: coming) || Rx.has(said[i...].prefix(3).joined(separator: " "), p.unthought) {
+                if !open, Rx.has(s, p.regretTold) { break }
+                return .unreal
+            }
             if told(word, next, past: past) && !feels(said[max(0, i - 2)...i].joined(separator: " ")) || (i < 3 && open && Rx.has(word, p.scheduled) && !Rx.has(next, p.callsNext)) { return .told }
             if past, !Rx.has(word + " " + next, p.adnominalPast) { break }
             if Rx.has(word, p.comingWord) || Rx.has(word, p.presentModifier), Rx.has(next, p.asPlanned) { return .told }
@@ -136,7 +141,10 @@ extension SpanReader {
 
     /// 하지 않은 일 · 몰랐던 일 — 「갈 걸 (그랬다)」 · 「올 줄 몰랐다」 · 「갔으면 · 갔더라면 · 갔어야」 · 「가고 싶었다」.
     private func unreal(_ word: String, _ next: String, _ rest: String, past: Bool, coming: Bool) -> Bool {
-        if coming, Rx.has(next, p.regretNext) || Rx.has(rest, p.unknownNext) { return true }
+        if coming, Rx.has(rest, p.unknownNext) { return true }
+        // 「해야 할 걸 끝냈다」의 「걸」은 것을이다
+        let object = { (w: Substring) in SpanReader.pastPredicate(String(w)) && !Rx.has(String(w), p.regretWord) }
+        if coming, Rx.has(next, p.regretNext), !rest.split(separator: " ").dropFirst().prefix(1).contains(where: object) { return true }
         if let r = Rx.first(word, p.regretEnd)?.range, SpanReader.coda(word[..<r.lowerBound]) == 8 { return true }
         return past && Rx.has(word, p.supposed) || Rx.has(word + " " + next, p.wished)
     }

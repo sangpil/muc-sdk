@@ -7,14 +7,14 @@ import SpokenBase
 //   앞에 말한 때에서 세는 차례(`CountedSaid.swift`)도 그 때가 꾸미는 때인지 여기에 묻는다.
 
 extension SpanReader {
-    /// 이름씨에 딸린 말한 때를 가린 글(두 때 문장의 `described` 와 같은 판정).
+    /// 이름씨에 딸린 말한 때를 가린 글.
     func hidingNounTimes(_ s: String, now: Date, context: SpokenReading.Context) -> String {
         let marked = { (c: Character) in c.unicodeScalars.contains(where: SpanReader.isMark) }
         var chars = Array(s), stands = chars.contains(where: marked), hide: [Range<Int>] = []
         guard stands || words.may("fromNow", s) && Rx.has(s, p.fromNow) || Rx.has(s, p.agoUnread) else { return s }
         let all = sentences(s), own = all.filter { chars[$0].contains(where: marked) }
-        // 센 토막이 없는 문장은 짧은 것 몇만 본다 — 문장마다 때를 뽑으면 긴 글을 읽는 시간이 는다
-        let rest = all.filter { !own.contains($0) && $0.count <= SpanReader.originReach * 2 }.prefix(SpanReader.most * 2)
+        // 센 토막이 없는 문장은 때를 말한 짧은 것 몇만 본다 — 문장마다 때를 뽑으면 긴 글을 읽는 시간이 는다
+        let rest = all.lazy.filter { !own.contains($0) && $0.count <= SpanReader.originReach * 2 && Rx.has(String(chars[$0]), self.p.timeSign) }.prefix(SpanReader.most * 2)
         for sentence in own + rest {
             let found = nounTimes(Array(chars[sentence]), now: now, context: context)
             hide += found.spots.map { ($0.lowerBound + sentence.lowerBound)..<($0.upperBound + sentence.lowerBound) }
@@ -36,8 +36,11 @@ extension SpanReader {
         let closed = { (r: Range<Int>) in String(sentence[r]).split(separator: " ").contains { closes($0) } }
         let isAgo = { (m: Mention) in !counts && !m.life && Rx.has(SpanReader.text(body, m.parts), p.fromNow) }
         // 거리가 꾸미는지는 다음 때 앞까지의 말로 가른다 — 「얼마 전에 2080년에 지은 집을 팔았다」의 「지은」은 2080년의 것이다
-        let free = { (end: Int) in !belongsToNoun(String(sentence[end..<(times.map(\.lo).filter { $0 >= end }.min() ?? sentence.count)])) }
-        let unread = Rx.all(body, p.agoUnread).map { body.distance(from: body.startIndex, to: $0.upperBound) }.filter(free)
+        let free = { (end: Int) in
+            let after = String(sentence[end..<min(end + SpanReader.tailReach, times.map(\.lo).filter { $0 >= end }.min() ?? sentence.count)])
+            return !belongsToNoun(after) && !Rx.has(after, p.agoThing)
+        }
+        let unread = SpanReader.ends(body, Rx.all(body, p.agoUnread)).filter(free)
         let agos = unread + times.filter(isAgo).map(\.hi).filter(free)
         let shares = { (m: Mention) in agos.contains { $0 <= m.lo && !closed($0..<m.lo) } }
         var stands = !unread.isEmpty
@@ -45,7 +48,7 @@ extension SpanReader {
             guard let start = time.mask.first?.lowerBound, let end = time.mask.last?.upperBound else { continue }
             // 사건 마디(「이사하고」)는 이름씨에 딸린 때가 아니다
             if !counts, time.life, closes(SpanReader.text(body, time.mask)) { continue }
-            let after = String(chars[end...]), ago = isAgo(time)
+            let after = String(chars[end...]), ago = isAgo(time) && !Rx.has(after, p.agoThing)
             // 안쪽 때가 꾸민 이름씨 앞의 거리는 풀이말의 것이다(「3년 전에 [2080년에 지은] 집을 팔았다」)
             let outer = ago && inner.map { x in end <= x.at && !belongsToNoun(String(chars[end..<x.at])) && time.s.map { !SpanReader.meet($0, x.time) } ?? false } ?? false
             let phrase = Rx.has(after, p.modifiesObject) && (counts || !closed(end..<sentence.count) || shares(time))
@@ -72,8 +75,8 @@ extension SpanReader {
     func describesNoun(_ after: String) -> Bool? {
         guard let m = modifier(after), m.kind != .going, !undoes(m.said, m.k) else { return nil }
         // 간 곳에서 한 일은 간 때의 일이다(「3월에 간 바닷가에서 만났다」 ⟂ 「1990년에 지은 집에서 만났다」)
-        let place = nounEnd(m.said, m.k)
-        if Rx.has(place, p.occasionAt) || Rx.has(m.said[m.k], p.visitWord) && Rx.has(place, p.whereTail) { return nil }
+        let noun = nounEnd(m.said, m.k)
+        if Rx.has(noun, p.occasionAt) || Rx.has(m.said[m.k], p.visitWord) && Rx.has(noun, p.whereTail) { return nil }
         return Rx.replacing(m.said[(m.k + 2)...].joined(separator: " "), p.undone, with: "").split(separator: " ").contains { closes($0) }
     }
     /// 때에 걸린 첫 꾸밈말 — 낱말들 · 그 번호 · 꼴. 지금 꼴(「사는」)은 때 바로 뒤에 섰을 때만 그 때에 걸린다(「6년 전에 옆집 사는 분이 …」).

@@ -10,7 +10,7 @@ import SpokenBase
 //   날을 모른다                              : 그 키를 묻는다(`needsAnchor`). 키가 없는 사건 · 남의 사건은 말한 때가 없으면 날을 내지 않는다.
 //   지난 꼴로 이었다(「결혼했고 두 달 뒤」)    : 뒤 마디가 지난 일이면 위와 같고, 앞일이면 지금에서 센다(`CountedTail.swift`).
 //   말한 때가 있는데 거리가 이 글의 일이 일어난 때가 아니다(「작년에 결혼했는데 두 달 뒤에 있을 시험」) : 거리만 가리고 말한 때 그대로 읽는다(`aside`).
-//   「A로부터 N 뒤」                          : 말한 때 A 에서 센다 — 밝혀 말한 자리라 센 날이 오늘 뒤여도 묻지 않는다.
+//   「A로부터 N 뒤」                          : 말한 때 A 에서 센다 — 뒤에 지난 일이 없으면 밝혀 말한 자리라 센 날이 오늘 뒤여도 묻지 않는다.
 //   사건에 맞닿지 않은 거리                  : 앞에 말한 때에서 센다(`CountedSaid.swift`).
 //   말한 때는 사건 낱말에 맞닿은 것만이다 — 나이 · 학년도 때다(「서른 살에 결혼했고」). 사이에 다른 말이 끼고 그 사건의 날을 모르면
 //     거리만 남겨 `CountedSaid.swift` 의 차례가 센다. 「몇」으로 센 것은 건드리지 않는다.
@@ -114,6 +114,8 @@ extension SpanReader {
             .filter { words.may($0.0, s) }.map { Upcoming($0.1) }
         var start = s.startIndex   // 이 자리 앞은 다 읽었다
         var out = "", kept = s.startIndex   // 바꾼 글 · 원문에서 거기 옮긴 자리
+        var passed: String.Index?   // 앞에 말한 때에서 세게 둔 마지막 거리의 끝
+        lazy var recurring = recurs(s)
         // 토막을 새 글자로 바꾸고 그 뒤부터 읽는다
         func swap(_ piece: Range<String.Index>, _ new: String) {
             out += s[kept..<piece.lowerBound] + new
@@ -130,14 +132,17 @@ extension SpanReader {
             let after = Rx.has(lead, p.pastLinkTail) ? linkedTail(s[past...]) : .past
             // 「…하면」은 셀 날을 알 때만 이 셈이다 · 「작년에 결혼 30주년」의 작년은 돌이 든 때라 말한 때 그대로 읽는다
             let known = front.said != nil || front.school || !Rx.has(lead, p.ifLink) || !base(front.event, said: nil, context).days.isEmpty
-            if found.yearly && front.told || front.said == nil && !front.school && front.event == nil && after == .past || !known {
+            // 아직 오지 않은 돌(「결혼 10주년을 준비했다」)은 이 글의 때가 아니다
+            if found.yearly && (front.told || Rx.has(String(s[past...].prefix(SpanReader.tailReach)), p.yearsAhead)) || front.said == nil && !front.school && front.event == nil && after == .past || !known {
                 start = past
                 continue
             }
             // 사건의 날도 거기 맞닿은 때도 모르면 그 앞에 말한 때에서 센다(「작년 3월에 작은 집으로 이사하고 두 달 뒤」 — `countFromSaid`)
+            //   그렇게 둔 거리에 이어 센 것(「… 두 달 뒤에 취직하고 한 달 뒤에」)도 같다
             if after == .past || after == .ahead, found.way == .after, !found.yearly, front.said == nil, !front.school, base(front.event, said: nil, context).days.isEmpty,
-               !Rx.has(String(s[past...].prefix(8)), p.stepEnd), saysTime(before: s[start..<front.start], now: now, context) {
+               !Rx.has(String(s[past...].prefix(8)), p.stepEnd), !recurring, saysTime(before: s[start..<front.start], now: now, context) || passed == start && !s[start..<front.start].split(separator: " ").contains(where: { closes($0) }) {
                 start = past
+                passed = past
                 continue
             }
             if let piece = hidden(s, found, front, after, now: now) {
@@ -154,14 +159,16 @@ extension SpanReader {
                 if let last = links.last { swap(front.start..<last.whole.upperBound, SpanReader.unknownMark) } else { start = past }
                 continue
             }
-            let (from, total, end) = carried(s, found, first, links, front, now: now, context)
-            guard let reached = outruns(from, s[end...], now: now) ? .ask(.conflict, from.key, []) : answer(from, total, phrase: Rx.strip(String(s[front.start..<end])), now: now) else {
+            var (from, total, end) = carried(s, found, first, links, front, now: now, context)
+            from.stated = from.stated && !saysPast(after: s[end...])
+            let early = outruns(from, s[end...], now: now)
+            guard let reached = early ? .ask(.conflict, from.key, []) : answer(from, total, phrase: Rx.strip(String(s[front.start..<end])), now: now) else {
                 // 남의 사건 · 다시 겪은 사건에 말한 때가 없다 — 날을 내지 않는다
                 swap(front.start..<end, SpanReader.unknownMark)
                 continue
             }
             // 「어제 헤어진 지 1년 만에 봤다」 — 말한 때에서 세면 앞날이니 그 때는 뒤의 일의 때다
-            if found.since, front.told, links.isEmpty, case .ask(.conflict, _, let days) = reached, days.isEmpty {
+            if found.since, front.told, links.isEmpty, !early, case .ask(.conflict, _, let days) = reached, days.isEmpty {
                 swap(front.head..<past, SpanReader.hole)
                 continue
             }
