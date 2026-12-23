@@ -938,7 +938,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         ("어제 퇴원하고 3일 뒤에 다시 갔다", "ask:conflict"),
         ("올해 1월에 이사하기 사흘 전에 아팠다", "2039-12-29..2040-01-28 circa relative soft"),
         ("결혼하고 세 달 뒤인 5월 6일에 떠났다", "2040-05-06..2040-05-06 exact absolute none"),
-        ("결혼하고 세 달 뒤에 작년에 만난 친구를 봤다", "2039-01-01..2039-12-31 year relative none"),
+        ("결혼하고 세 달 뒤에 작년에 만난 친구를 봤다", "ask:needsAnchor:wedding"),
     ])
     func countedFromADatedEvent(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 

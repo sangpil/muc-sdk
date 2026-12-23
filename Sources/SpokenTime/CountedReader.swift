@@ -107,6 +107,9 @@ extension SpanReader {
         guard ["countedAfter", "countedBefore", "countedNoun"].contains(where: { words.may($0, text) }) else { return text }
         var s = String(String.UnicodeScalarView(text.unicodeScalars.filter { !(SpanReader.markBase..<0xF900).contains($0.value) }))
         var done = 0   // 이 자리 앞은 다 읽었다
+        var touched = Set<Int>()   // 센 토막이 든 문장(앞에서부터의 차례)
+        let sentenceEnd = p.sentenceEnd
+        let sentenceOf = { (s: String, i: String.Index) in Rx.all(String(s[..<i]), sentenceEnd).count }
         while counted.count < SpanReader.most, let start = s.index(s.startIndex, offsetBy: done, limitedBy: s.endIndex),
               let found = nextCounted(s, from: start) {
             let past = s.distance(from: s.startIndex, to: found.whole.upperBound)
@@ -131,6 +134,7 @@ extension SpanReader {
             guard !steps.contains(where: { Rx.has($0, p.countedFew) }), let first = words.distance(found.count) else {
                 // 「몇」으로 센 것은 세지 않는다 — 이어 센 토막이 있으면 그 때도 모르니 함께 가린다(기준 시각에서 세지 않는다)
                 if links.isEmpty { done = past; continue }
+                touched.insert(sentenceOf(s, pieceStart))
                 s.replaceSubrange(pieceStart..<end, with: " " + SpanReader.gap + " ")
                 done = cut + 3
                 continue
@@ -169,6 +173,7 @@ extension SpanReader {
                 at = link.whole.upperBound
             }
             let phrase = Rx.strip(String(s[pieceStart..<end]))
+            touched.insert(sentenceOf(s, pieceStart))
             guard let answer = answer(from, total, phrase: phrase, now: now) else {
                 // 남의 사건 · 다시 겪은 사건에 말한 때가 없다 — 날을 내지 않는다
                 s.replaceSubrange(pieceStart..<end, with: " " + SpanReader.gap + " ")
@@ -179,7 +184,44 @@ extension SpanReader {
             counted.append(Counted(answer: answer, phrase: phrase))
             done = cut + 1
         }
-        return s
+        return touched.isEmpty ? s : hidingNounTimes(s, in: touched, now: now, context: context)
+    }
+
+    /// 센 토막이 든 문장에서 이름씨를 꾸미는 말한 때를 가린다 — 그 이름씨의 때이지 사건의 때가 아니다(두 때 문장의 `described` 와 같은 판정).
+    ///   뒤의 때부터 본다 — 때가 둘 겹쳐 꾸며도(「2010년 대학 때 만난 친구」) 둘 다 그 이름씨의 때다.
+    private func hidingNounTimes(_ s: String, in sentences: Set<Int>, now: Date, context: SpokenReading.Context) -> String {
+        var chars = Array(s)
+        let ends = Rx.all(s, p.sentenceEnd).map { s.distance(from: s.startIndex, to: $0.upperBound) }
+        for i in sentences {
+            let lo = i == 0 ? 0 : ends[i - 1], hi = i < ends.count ? ends[i] : chars.count
+            for time in times(in: String(chars[lo..<hi]), now: now, context: context).sorted(by: { $0.last!.upperBound > $1.last!.upperBound }) {
+                let after = String(chars[(lo + time.last!.upperBound)..<hi])
+                let said = SpanReader.afterParticle(after).filter { w in w.contains { String($0) != SpanReader.gap } }
+                guard Rx.has(after, p.bareTime), modifiesNoun(said, closed: false) else { continue }
+                for r in time { for j in r where chars[lo + j] != " " { chars[lo + j] = Character(SpanReader.gap) } }
+            }
+        }
+        return String(chars)
+    }
+
+    /// 문장에 선 말한 때의 자리(낱말마다 앞에서부터) — 연 · 월 · 날 꼴과 생년 · 기준 사건으로 읽는 때 · 자리표 글자는 때가 아니다.
+    private func times(in sentence: String, now: Date, context: SpokenReading.Context) -> [[Range<Int>]] {
+        var found: [[Range<Int>]] = []
+        var body = SpanReader.blanked(SpanReader.splitSino(sentence, p), p.vagueUnit)
+        for _ in 0..<SpanReader.most {
+            guard let x = absRel(body, now: now) else { break }
+            found.append(x.parts)
+            body = SpanReader.gapped(body, x.parts)
+        }
+        var life = String(sentence.map { $0.unicodeScalars.contains(where: SpanReader.isMark) ? Character(SpanReader.gap) : $0 })
+        for _ in 0..<SpanReader.most {
+            let t = Rx.strip(life)
+            guard let x = lifeRead(t, raw: life, context) else { break }
+            let reach = lifeReach(x, raw: life, t: t)
+            found.append([reach])
+            life = SpanReader.gapped(life, [reach])
+        }
+        return found
     }
 
     /// 앞 사건과 말한 때에서 재는 곳 — 다시 겪은 사건은 그 키의 날이 하나뿐이면 그 날이 아니다(둘 이상이면 저마다 센 후보로 묻는다).
