@@ -155,7 +155,7 @@ struct DayReader: Sendable {
             guard let r = t.range(of: words.from) else { return nil }
             let head = String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound])
             guard !Rx.has(joined(String(t[..<r.lowerBound]), head), p.recurring), var s = hit(head, now: now, future: future) else { return nil }
-            if s.day.precision == .month, let m = Rx.first(String(t[r.upperBound...]), p.repeatDay), let d = Int(m.g[0]) {
+            if s.day.precision == .month, let m = Rx.first(String(t[r.upperBound...]), p.repeatDay), let d = Int(m.g[0]), DayReader.isMonthDay(s.day.month, d) {
                 let (y, mm, _) = ymd(s.day.date); s.day = make(noon(y, mm, d), .exact)
             }
             s.dayWord = dayRelative(text, now: now) != nil

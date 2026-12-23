@@ -8,7 +8,8 @@ import SpokenBase
 
 struct Words: Decodable, Sendable {
     /// 이름 붙은 꼴 — 칸 이름이 곧 JSON 의 키다(빠진 키는 읽기 실패 · 남는 키는 시험 `wordsUseEveryPattern` 이 잡는다).
-    struct Patterns: Codable, Sendable {
+    ///   참조다 — 값이면 꼴을 짚을 때마다 표 전체가 스택에 복사돼 뒤 스레드의 작은 스택을 넘긴다.
+    final class Patterns: Codable, Sendable {
         let attachedTail, fuzzyAttached, fuzzyWhen, monthMid, monthLate, recurring, vagueCount: String
         let seasonWord, season, relativeSeason, repeatDay, yearEnd: String
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
@@ -19,7 +20,7 @@ struct Words: Decodable, Sendable {
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others, othersPerson, possessive, familyShared, personOwned, selfSaid: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
         let range, endMonthDay, endDay, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext: String
-        let pastLink, pastLinkTail, unsureTail, futureTail, futureAfterRieul, presentTail: String
+        let pastLink, pastLinkTail, unsureTail, futureTail, futureAfterRieul, presentTail, adnominalPast: String
         let decade, decadeAsTime, twoDigitYear, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
         let monthEarlySpaced, monthMidSpaced, monthLateSpaced, yearEarlySpaced: String
         let gradePre, gradePost, gradeSpaced, universityGrade, seasonAfter: String

@@ -62,18 +62,19 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
         }
     }
 
-    @Test(arguments: ["이사할게", "이사해야 해", "이사할 예정이야", "이사하겠어", "이사할 수도 있어", "이사갈 거예요", "이사하려고"])
+    @Test(arguments: ["이사할게", "이사해야 해", "이사할 예정이야", "이사하겠어", "이사할 수도 있어", "이사갈 거예요", "이사하려고", "살았던 집에서 이사할 거야"])
     func comingDeeds(_ tail: String) {
         #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("두 달 뒤에 \(tail)", context: .empty))
     }
 
-    @Test(arguments: ["이사했어", "이사함", "이사", "이사했겠지", "이사한 거야", "이사했는데 또 갈 거야", "이사할 뻔했어"])
+    @Test(arguments: ["이사했어", "이사함", "이사", "이사했겠지", "이사한 거야", "이사했는데 또 갈 거야", "이사할 뻔했어",
+                      "이사하려 했던 계획을 취소했다", "이사하려고 했던 계획을 취소했다", "이사 예정이었던 집을 내놨다"])
     func pastDeeds(_ tail: String) {
         #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("작년에 결혼하고 두 달 뒤에 \(tail)", context: .empty))
     }
 
     /// 지금에서 세는지 그 사건에서 세는지 갈리지 않는 말 — 거리에서 날을 지어내지 않는다.
-    @Test(arguments: ["이사해", "이사한다", "이사하기로 했어", "이사하려고 했어", "이사 가려 했다", "이사하려 했어"])
+    @Test(arguments: ["이사해", "이사한다", "이사하기로 했어", "이사하려고 했어", "이사 가려 했다", "이사하려 했어", "이사하려 했던 것 같아", "살았던 집을 팔기로 했다"])
     func unsureDeeds(_ tail: String) {
         #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("이사", context: .empty))
     }
@@ -114,10 +115,21 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
     /// 풀이말 「매달다」는 되풀이가 아니다 — 띄어 쓴 「매달 …」은 되풀이다.
     @Test func hangingIsNotEveryMonth() {
         #expect(told("어제 처마에 풍경을 매달았다", context: .empty) == "2096-10-09..2096-10-09 exact relative none")
-        #expect(told("처마에 매달아 둔 풍경", context: .empty) == "ask:noExpression")
-        for sentence in ["매달 고향에 갔다", "매달 아버지를 뵀다", "매달 지방에 갔다"] {
+        for sentence in ["처마에 매달아 둔 풍경", "매달아 버렸다", "메주를 매달아서 말렸다", "풍경이 매달고 있었다", "매달았던 풍경"] {
+            #expect(told(sentence, context: .empty) == "ask:noExpression", "\(sentence)")
+        }
+        for sentence in ["매달 고향에 갔다", "매달 아버지를 뵀다", "매달 지방에 갔다", "매달아침 운동했다", "매달아버지를 뵀다", "매달고기를 먹었다"] {
             #expect(told(sentence, context: .empty) == "recurring", "\(sentence)")
         }
+    }
+
+    /// 날을 얻지 못한 토막은 센 토막 수의 상한에 들지 않는다.
+    @Test(arguments: ["떠나고 이틀 뒤에 웃었다. ", "씻었고 이틀 뒤에 웃었다. "])
+    func piecesWithoutADayDoNotUseUpTheLimit(_ unit: String) {
+        let tail = "결혼하고 하루 뒤에 식사했다"
+        let alone = told(tail, context: kept)
+        #expect(alone.hasSuffix("lifeEvent none"), "\(alone)")
+        #expect(told(String(repeating: unit, count: 40) + tail, context: kept) == told(unit + tail, context: kept))
     }
 
     /// 답을 내지 않는 센 토막이 되풀이돼도 읽는 시간은 글 길이의 제곱이 아니다.

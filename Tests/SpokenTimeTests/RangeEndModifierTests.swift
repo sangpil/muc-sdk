@@ -84,9 +84,24 @@ private func span(_ sentence: String) -> String {
         ("2080년 3월부터 5월 초까지", "2080-03-01..2080-05-10"), ("2080년 3월부터 약속한 5월 중순까지", "2080-03-01..2080-05-20"),
         ("2080년 3월부터 5월 말까지", "2080-03-01..2080-05-31"), ("2080년 3월 2일~6월 초", "2080-03-02..2080-06-10"),
         ("2080년 3월 2일~6월 중순", "2080-03-02..2080-06-20"), ("2080년 11월부터 2월 초까지", "2080-11-01..2081-02-10"),
+        ("2080년 5월 20일부터 5월 초까지", "2080-05-20..2081-05-10"), ("2080년 5월 25일부터 5월 중순까지", "2080-05-25..2081-05-20"),
+        ("2080년 5월 20일~5월 초", "2080-05-20..2081-05-10"), ("2080년 5월 20일부터 5월까지", "2080-05-20..2080-05-31"),
     ])
     func thePartOfTheMonthReachesTheEnd(_ sentence: String, _ expect: String) {
         #expect(span(sentence) == expect, "\(sentence)")
+    }
+
+    /// 시작보다 앞서 끝나는 달의 토막은 끝 날도 이듬해다.
+    @Test func aPartThatEndsBeforeTheStartIsNextYear() {
+        let sentence = "2080년 5월 20일부터 5월 초까지"
+        let start = SpokenReading.day(sentence, now: now, zone: zone)
+        #expect(SpokenReading.end(sentence, start: start, now: now, zone: zone)?.text == "2081-05-01")
+    }
+
+    /// 거리 낱말의 첫 글자로 시작하는 이름씨(간담회)는 거리가 아니다.
+    @Test(arguments: ["간담회", "전시회", "후원회", "만찬"])
+    func aNounStartingLikeADistanceWordKeepsTheEnd(_ noun: String) {
+        #expect(span("2080년 3월 1일부터 약속한 6일 \(noun)가 끝날 때까지") == "2080-03-01..2080-03-06")
     }
 
     /// 달력에 없는 달 · 날은 날이 아니다 — 달이 맞으면 그 달 · 아니면 시작만 · 그 달에 없는 날(2월 30일)은 달력이 굴린다.
@@ -95,6 +110,7 @@ private func span(_ sentence: String) -> String {
         ("2080년 3월부터 5월 99일까지", "2080-03-01..2080-05-31"), ("2080년 3월부터 약속한 5월 0일까지", "2080-03-01..2080-05-31"),
         ("2080년 3월부터 5월 6까지", "2080-03-01..2080-05-31"), ("2080년 99월 1일", "2080-01-01..2080-12-31"),
         ("2080년 2월 30일", "2080-03-01..2080-03-01"), ("2080년부터 2월 30일까지", "2080-01-01..2080-03-01"),
+        ("2080년 5월부터 매달 32일에 모였다", "2080-05-01..2080-05-31"),
     ])
     func daysOutsideTheCalendar(_ sentence: String, _ expect: String) {
         #expect(span(sentence) == expect, "\(sentence)")
