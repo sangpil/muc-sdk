@@ -152,8 +152,8 @@ struct DayReader: Sendable {
         // 되풀이 문장 — 말한 시작(「A부터」의 A)만 푼다 · 시작이 달이고 되풀이 날을 말했으면 그 달의 그 날
         if Rx.has(t, p.recurring) {
             guard let r = t.range(of: words.from) else { return nil }
-            let head = joined(String(t[..<r.lowerBound]), String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound]))
-            guard !Rx.has(head, p.recurring), var s = hit(head, now: now, future: future) else { return nil }
+            let head = String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound])
+            guard !Rx.has(joined(String(t[..<r.lowerBound]), head), p.recurring), var s = hit(head, now: now, future: future) else { return nil }
             if s.day.precision == .month, let m = Rx.first(String(t[r.upperBound...]), p.repeatDay), let d = Int(m.g[0]) {
                 let (y, mm, _) = ymd(s.day.date); s.day = make(noon(y, mm, d), .exact)
             }

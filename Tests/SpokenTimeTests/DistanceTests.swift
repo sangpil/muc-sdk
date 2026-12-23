@@ -21,7 +21,7 @@ private func sino(_ n: Int) -> String { (n >= 20 ? digits[n / 10] : "") + (n >= 
 private func inWords(_ n: Int, _ unit: String) -> [String] {
     var out: [String] = []
     let rested = n == 50 && !["년", "해"].contains(unit)
-    if !rested, !(unit == "일" && n < 5), !(unit == "날" && n < 11) { out.append(native(n)) }
+    if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(native(n)) }
     if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(sino(n)) }
     return out
 }
@@ -107,11 +107,13 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         ("쉰 해 전", "2046-01-01..2046-12-31 year relative none"),
         ("스무 날 뒤", "2096-10-30..2096-10-30 exact relative none"),
         ("열두 날 뒤", "2096-10-22..2096-10-22 exact relative none"),
+        ("열한 날 뒤", "2096-10-21..2096-10-21 exact relative none"),
+        ("다섯 날 뒤", "2096-10-15..2096-10-15 exact relative none"),
     ])
     func fromNow(_ s: String, _ expect: String) { #expect(reading(s) == expect, "\(s)") }
 
     /// 띄어 쓴 수 · 단위는 붙여 쓴 것과 같게 읽는다.
-    @Test(arguments: [("이 십 년 전", "이십 년 전"), ("일 주 일 전", "일주일 전"), ("일주 일 뒤", "일주일 뒤"), ("3 개 월 전", "3개월 전"), ("두 주 일 뒤", "두 주일 뒤"), ("삼 십 일 뒤", "30일 뒤"), ("십일주 뒤", "11주 뒤"), ("이십이 주 뒤", "22주 뒤")])
+    @Test(arguments: [("이 십 년 전", "이십 년 전"), ("일 주 일 전", "일주일 전"), ("일주 일 뒤", "일주일 뒤"), ("3 개 월 전", "3개월 전"), ("두 주 일 뒤", "두 주일 뒤"), ("삼 십 일 뒤", "30일 뒤"), ("십일주 뒤", "11주 뒤"), ("이십이 주 뒤", "22주 뒤"), ("열 두 날 뒤", "12날 뒤"), ("스물 한 날 뒤", "21날 뒤")])
     func spacedWordsReadTheSame(_ spaced: String, _ joined: String) {
         #expect(!reading(joined).hasPrefix("ask:"), "\(joined)")
         #expect(reading(spaced) == reading(joined), "\(spaced)")
@@ -129,6 +131,9 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         #expect(reading("4년 정도 전 3월").hasSuffix("circa relative soft"))
         #expect(reading("1년 두세 달 전 3월").hasSuffix("circa relative soft"))
         #expect(reading("우리는 서른 해 전에 90년대 노래를 들었다") == reading("우리는 30년 전에 90년대 노래를 들었다"))
+        let since = { (s: String) in SpokenReading.day(s, now: day("2096-10-10"), zone: zone)?.text }
+        #expect(since("우리는 30년 전부터 매년 모인다") != nil)
+        #expect(since("우리는 서른 해 전부터 매년 모인다") == since("우리는 30년 전부터 매년 모인다"))
     }
 
     /// 합이 아닌 말 — 횟수 · 기간 · 다른 때에 붙은 수는 더하지 않는다.
@@ -150,7 +155,7 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
     @Test(arguments: [
         "3일 2시간 뒤에", "1년에 두 달", "두 달 동안 사흘씩", "쉰 날 뒤", "쉰 주 뒤", "쉰 달 뒤", "푹 쉰 해 뒤", "모여든 해 뒤",
         "이사 날 전에", "친구 날 뒤", "이 날 뒤", "그 날 전", "3일날 전", "생일 날 전", "서너 달 뒤", "여남은 날 뒤", "3년 만에", "석 달 뒤", "넉 달 전",
-        "약속한 날 전에 갚았다", "도착한 날 뒤에 비가 왔다", "도착한 날 뒤풀이를 했다", "문 열 날 전에", "계약한 날 후회했다", "열두 날 후기를 썼다",
+        "한 날 뒤에", "열 날 뒤에", "약속한 날 전에 갚았다", "도착한 날 뒤에 비가 왔다", "도착한 날 뒤풀이를 했다", "문 열 날 전에", "계약한 날 후회했다", "열두 날 후기를 썼다",
     ])
     func givesNoDay(_ s: String) { #expect(reading(s).hasPrefix("ask:"), "\(s) → \(reading(s))") }
 
