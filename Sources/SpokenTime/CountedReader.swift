@@ -35,7 +35,7 @@ extension SpanReader {
     static func mark(_ i: Int) -> String { String(UnicodeScalar(markBase + UInt32(i))!) }
     static func isMark(_ c: Unicode.Scalar) -> Bool { (markBase..<0xF900).contains(c.value) }
     /// 센 자리도 물을 것도 모르는 토막의 자리표 — 꾸미는 때를 가린 뒤 가름 글자로 바뀐다.
-    static let unknownMark = "\u{F8FE}"
+    static let unknownMark = mark(0x18FE)
     /// 가린 토막의 자리 — 둘레의 낱말이 붙지 않는다.
     static let hole = " " + gap + " "
     /// 말한 글자인가 — 글자 · 수 · 센 토막의 자리표.
