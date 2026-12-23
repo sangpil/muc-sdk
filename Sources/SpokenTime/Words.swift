@@ -28,6 +28,10 @@ struct Words: Decodable, Sendable {
         let bornYear, bornDay, school, examDay, gapYear: String
         let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, olInside, yearPart, gradeMonth, bornInMonth, daysTogether, joinedWordGuard, afterWord, agoUnit, agoWord, approxCount, countedTerm, nFinal, countedSpan, eventNoun, actionNoun, anchorEnd, anchorGap, anchoredOffset, anchoredBefore, lightVerb, farCount, anchoredNoun, anchoredFar, thenNext: String
         let countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedMark, countedTight, countedMarker, countedAgain, chainVerb, chainNext, chainPredicate, chainAdnominal, chainMarker, weekTouching, weekKeeps: String
+        let stepOn, countedYears, countedYearsWay, schoolName, schoolStep, fromWord, ifLink, beforeVerb, sinceLead, timedWord, timedPair, undoing, undone, adverbWord, visitWord, goneSince, anyBefore, knownBefore: String
+        let ofNoun, regretEnd, regretNext, unknownNext, unthought, supposed, wished, asPlanned, scheduled, toldEnd, toldShort, toldOf, toldNow, toldLast, callsNext, plainMark, feltNow, toldState, toldNoun, toldPlan, planNoun, thingAs, haveThing: String
+        let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, twinWord, numberOnly, verbTail, nounIs, whereTail, occasionAt, presentModifier, notThing, objectWord, presentEnd: String
+        let stepAfter, stepBefore, stepNamed, namedStep, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, correctedNext, stepNarrow, reunion, nounTime, madeIn, agoUnread, thatDay: String
         let comparedWith, comparedTail, comparedVague, decadeNoun, ownYearMonth: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
@@ -67,6 +71,19 @@ struct Words: Decodable, Sendable {
         let universityLevel: String
     }
     struct Valued: Decodable, Sendable { let word: String; let value: Int }
+    /// 앞에 말한 때에서 한 걸음 간 말(「이튿날 · 이듬해 · 전날」) — 거꾸로 가면 음수 · `ofNow` 면 지금에서 센 말로도 쓴다(「다음 달」).
+    struct NamedStep: Decodable, Sendable {
+        let pattern: String
+        let days, weeks, months: Int?
+        let ofNow: Bool?
+        var back: Bool { (months ?? weeks ?? days ?? 0) < 0 }
+        var distance: Distance {
+            let (n, unit): (Int, DistanceUnit) = months.map { $0 % 12 == 0 ? ($0 / 12, .year) : ($0, .month) } ?? weeks.map { ($0, .week) } ?? (days ?? 0, .day)
+            var out = Distance()
+            out.add(abs(n), abs(n), unit)
+            return out
+        }
+    }
     struct Shift: Decodable, Sendable { let past: [String]; let future: [String]; let twoBack: String }
     struct Season: Decodable, Sendable { let word: String; let first: Int; let months: Int }
     struct FixedDay: Decodable, Sendable { let word: String; let month: Int; let day: Int }
@@ -80,11 +97,12 @@ struct Words: Decodable, Sendable {
     let school: School
     let weekday, weekOffset, seasonShift: [String: Int]
     let nativeDays, yearOffset, monthOffset, dayOffset: [Valued]
+    let steps: [NamedStep]
     let monthShift: Shift
     let seasons: [Season]
     let parts: [String: [Int]]
     let fixedDays: [FixedDay]
-    let thisTime, from, until, before, dayUnit, dayNoun, monthUnit, weekend, when, yearSuffix: String
+    let thisTime, from, until, before, dayUnit, dayNoun, monthUnit, weekend, when, yearSuffix, andThen: String
     let monthUnits, weekUnits: [String]
     /// 「…부터 지금까지」의 끝 낱말 — 끝이 기준 시각의 날이다.
     let nowWords: [String]

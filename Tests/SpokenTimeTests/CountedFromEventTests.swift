@@ -117,9 +117,9 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         // 이름씨를 꾸미는 때는 그 이름씨의 때다 — 사건의 날을 모르면 묻는다
         ("작년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
         ("작년에 산 집으로 이사하고 세 달 뒤에 팔았다", "ask:needsAnchor:move"),
-        // 목록 밖의 꾸밈 · 매인 말 앞의 꼴은 읽던 대로다
-        ("작년에 친한 친구와 결혼하고 세 달 뒤에 이사했다", "2095-01-01..2095-12-31 year relative none"),
-        ("작년에 만난 지 얼마 안 돼 결혼하고 세 달 뒤에 이사했다", "2095-01-01..2095-12-31 year relative none"),
+        // 때와 사건 사이에 다른 말이 서도 그 때가 꾸미는 이름씨가 없으면 사건의 때다
+        ("작년에 친한 친구와 결혼하고 세 달 뒤에 이사했다", "2095-04-01..2096-03-31 circa relative soft"),
+        ("작년에 만난 지 얼마 안 돼 결혼하고 세 달 뒤에 이사했다", "2095-04-01..2096-03-31 circa relative soft"),
     ])
     func fromASaidTime(_ s: String, _ expect: String) { #expect(told(s) == expect, "\(s)") }
 

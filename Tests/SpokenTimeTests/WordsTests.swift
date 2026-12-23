@@ -20,6 +20,7 @@ import Testing
         all += w.grades.map(\.pattern) + w.atForms.map(\.form.pattern) + w.modifiers.map(\.pattern) + w.afterForms.map(\.form.pattern)
         all += w.monthOffset.map { $0.word + w.patterns.dayAfterWord }
         all += w.dayOffset.map { $0.word + w.patterns.dayWordGuard } + w.joinedDays.map { $0 + w.patterns.joinedWordGuard } + ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
+        all += w.steps.map { "^(?:" + $0.pattern + ")$" }
         for p in all { #expect((try? NSRegularExpression(pattern: p)) != nil, "\(p)") }
         #expect(!all.contains { $0.contains("{") && $0.range(of: #"\{[A-Za-z]+\}"#, options: .regularExpression) != nil }, "풀리지 않은 끼움")
     }
@@ -39,15 +40,15 @@ import Testing
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 275)
-        #expect(w.joinedDays.count == 1 && w.gates.count == 29 && w.thisWords.count == 3)
+        #expect(patterns == 352)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 33 && w.thisWords.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
-        #expect(w.nowWords.count == 5)
+        #expect(w.nowWords.count == 5 && w.steps.count == 11)
         #expect(lists == [3, 11, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
-        #expect(offsets == [11, 6, 6, 6, 8])
+        #expect(offsets == [15, 6, 6, 6, 11])
         #expect(seasons == [6, 6, 5, 1, 2, 2])
-        #expect(shifts == [3, 3, 4, 4])
+        #expect(shifts == [3, 3, 5, 5])
     }
 
     /// 사건 등록부 — 키는 한 번씩 · 행마다 「뒤」 꼴이 있고 「때」 꼴이 없는 행은 대학뿐(학교의 때를 읽는 꼴이 맡는다). 어림수 꼴의 낱말 = 값 표의 낱말.

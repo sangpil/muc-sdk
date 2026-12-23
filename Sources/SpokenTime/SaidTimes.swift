@@ -220,7 +220,7 @@ extension SpanReader {
         if !marked(m, raw) { return false }
         return !m.parts.contains { r in
             let said = SpanReader.text(raw, [r])
-            return !said.contains(where: \.isNumber) && words.dayOffset.contains { r.count > $0.word.count && said.first == $0.word.first && said.last == $0.word.last }
+            return !said.contains(where: \.isNumber) && !words.dayOffset.contains { $0.word == said } && words.dayOffset.contains { r.count > $0.word.count && said.first == $0.word.first && said.last == $0.word.last }
         }
     }
     /// 때 표지가 선 때인가 — 나잇대는 표지가 없으면(「20대는 힘들었다」) 읽는 차례의 것이고 다른 때와 겨루지 않는다.

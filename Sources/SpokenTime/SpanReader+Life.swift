@@ -47,6 +47,20 @@ extension SpanReader {
         return own({ s, _ in self.era(s, c) }) ?? counted
     }
 
+    /// 글에서 생년 · 기록으로 읽는 때들과 그 글자 자리(나온 차례) — 물어야 아는 것(생년을 모르는 나이)은 빠진다.
+    func lifeTimes(_ text: String, _ c: SpokenReading.Context, events: Bool) -> [(time: S, at: Range<Int>)] {
+        var body = text, out: [(time: S, at: Range<Int>)] = []
+        for _ in 0..<SpanReader.most {
+            let t = Rx.strip(body)
+            guard let found = lifeRead(t, raw: body, c) else { break }
+            let at = SpanReader.offsets(body, SpanReader.unstripped(body, found.range, in: t))
+            if case .span(let x, _) = found, events || x.rule != "lifeEvent" { out.append((x, at)) }
+            guard !at.isEmpty else { break }
+            body = SpanReader.gapped(body, [at])
+        }
+        return out.sorted { $0.at.upperBound < $1.at.upperBound }
+    }
+
     struct Birth {
         let day: D
         var y: Int { day.y }
@@ -254,6 +268,11 @@ extension SpanReader {
         return c.anchors.filter { periods.contains($0.key) }.compactMap { a in a.end.map { SpokenReading.Context.Anchor(key: key, start: $0) } }
     }
 
+    /// 학교의 처음(3월) · 끝(2월) — 생년에서 센 달 · 일찍 든 무리는 한 해 앞까지 넓힌다. 표에 없는 학교급이면 nil.
+    func schoolMonth(_ level: String, entry: Bool, _ b: Birth) -> (D, D)? {
+        (entry ? words.school.entry : words.school.graduation)[level].map { b.widen(SpanReader.month(b.y + $0, entry ? 3 : 2)) }
+    }
+
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
     func lifeEvent(_ t: String, _ c: SpokenReading.Context) -> Life? {
         // 기준 사건 — 없으면 지어내지 않고 묻는다
@@ -289,17 +308,13 @@ extension SpanReader {
         let school = words.school
         if let m = Rx.first(t, p.school), mine(m.range), case let (k, r)? = modifier(t, after: m.range) {
             let lv = String(m.g[0].prefix(1)), isEntry = m.g[1] != school.graduationWord
-            guard let off = isEntry ? school.entry[lv] : school.graduation[lv] else { return nil }
+            guard (isEntry ? school.entry : school.graduation)[lv] != nil else { return nil }
             let uni = lv == school.universityLevel ? words.universityKey.flatMap(c.anchor).map { d($0.start).y } : nil
-            guard uni != nil || c.birth != nil, let b = birth(c) ?? uni.map({ Birth(day: D($0 - 19, 6, 1)) }) else {
+            guard uni != nil || c.birth != nil, let e = uni.map({ SpanReader.month($0 + (isEntry ? 0 : 4), isEntry ? 3 : 2) }) ?? birth(c).flatMap({ schoolMonth(lv, entry: isEntry, $0) }) else {
                 return .ask(.needsBirth, nil, "lifeEvent", r)
             }
-            let y = uni.map { $0 + (isEntry ? 0 : 4) } ?? (b.y + off)
-            var e = SpanReader.month(y, isEntry ? 3 : 2)
-            let early = uni == nil && b.early
-            if early { e = (e.0.adding(.year, -1), e.1) }
             let s = SpanReader.apply(k, e)
-            return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: s.2 || early, phrase: String(t[r]), reach: SpanReader.reach(k, e)), r)
+            return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: s.2, phrase: String(t[r]), reach: SpanReader.reach(k, e)), r)
         }
         // 대입 시험 = 고3 학년도의 11월(「끝나고」 = 시험 … 고3 학년도 끝)
         if let m = Rx.first(t, p.examDay), mine(m.range), case let (k, r)? = modifier(t, after: m.range) {

@@ -1,7 +1,7 @@
 import Testing
 @testable import SpokenTime
 
-// 「N 뒤에」를 무엇에서 세는가 — 앞에 말한 때 · 지금 · 세지 않음. 기준 날 2096-10-10 · 맥락 없음 · 날은 합성 값.
+// 「N 뒤에」를 무엇에서 세는가 — 앞에 말한 때 · 지금 · 세지 않음. 기준 날은 `reading` 의 기본값 · 맥락 없음 · 날은 합성 값.
 @Suite struct SaidBaseTests {
     /// 뒤가 일어난 일이면 앞에 말한 때에서 센다 — 뒤의 이름씨를 꾸미는 그림씨 · 사는 곳 · 아는 사람 · 토씨가 달라도 같다.
     @Test(arguments: [
