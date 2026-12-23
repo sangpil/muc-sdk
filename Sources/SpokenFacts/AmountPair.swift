@@ -30,10 +30,17 @@ extension RoleReader {
         return role(k - 1) == .extra ? now > before : now < before
     }
 
-    /// 밀린 돈을 마저 주고받았으면 그 쪽(「받을 돈 7만 원 있었는데 오늘 받았다 · 외상값 3만 원 있었는데 갚았다」) — 남은 돈이 아니라 움직인 돈이다.
-    func paidOff(_ k: Int) -> SpokenMoney.Direction? {
-        guard Rx.has(lead(k), p.debtLead), let got = Rx.groups(after(k), p.paidOff)?.first else { return nil }
-        return got.isEmpty ? .outgoing : .incoming
+    /// 밀린 돈을 마저 주고받은 일의 뜻(「받을 돈 7만 원 있었는데 오늘 받았다 · 외상값 3만 원 있었는데 갚았다」) — 남은 돈이 아니라 움직인 돈이다.
+    func paidOff(_ k: Int) -> Verdict? {
+        let after = after(k), lead = lead(k)
+        guard Rx.has(lead, p.debtLead), let r = Rx.first(after, p.paidOff), !Rx.has(String(after[r.range.upperBound...]), p.unreal) else { return nil }
+        func hasOther(_ s: String) -> Bool { words(s).contains { PeopleReader.subjectWord($0, text.words.people) != nil } }
+        let isTaken = !(r.g.first ?? "").isEmpty, said = String(after[r.range]), isOthers = hasOther(lead)
+        // 「받을 돈 7만 원 있었는데 동생이 갚았다」는 내게 돌아온 돈이고, 「빚이 3만 원 있었는데 형이 갚았다」는 남의 돈이다
+        if hasOther(said) { return !isTaken && !isOthers && Rx.has(lead, p.receivable) ? .mine(.incoming) : .notMine }
+        // 「형이 받을 돈 5만 원 있었는데 오늘 줬다」 — 누가 주고받았는지 갈린다
+        if isOthers, !words(said).contains(where: { Rx.has($0, p.meDoer) }) { return .mine(.unknown) }
+        return .mine(isTaken ? .incoming : .outgoing)
     }
 
     /// 앞 금액을 줄인 값인가 — 빼거나 깎았다고 말했거나(「보조금 빼고 71만 원」) 더 적은 값이다(「2만 8천 원 떨이라고 2만 원에」).

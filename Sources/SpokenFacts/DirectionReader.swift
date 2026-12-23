@@ -77,7 +77,7 @@ struct DirectionReader {
         // 「내가 2만 원 보태고 나머지는 형이 냈다」
         if deal.isShare, roles.isMe(k), roles.isRestOthers(k) { return .mine(.outgoing) }
         if let v = introduced(k) { return v }
-        if let way = roles.paidOff(k) { return .mine(way) }
+        if let v = roles.paidOff(k) { return v }
         // 「통장에 5만 원 있어서 치킨 시켰다」 — 남은 돈은 움직인 돈이 아니다
         if roles.isBalance(k) { return .notMine }
         // 「형이 2만 원 내고 동생이 3만 원 내서 합계 5만 원」 — 남의 돈만 더했다
@@ -113,13 +113,17 @@ struct DirectionReader {
 
     /// 뒤 문장의 일(「저녁값 3만 원. 형이 냈다」) — 딴 물건을 말한 남의 일이나 하지 않은 일(「택시비 3만 원. 친구가 가방을 샀다」)은 이 금액의 일이 아니다.
     private func later(_ k: Int, _ from: Int) -> Verdict? {
-        guard let v = outside(k, from..<text.c.count) else { return nil }
-        // 「택시비 3만 원. 내가 가방을 샀다」 — 제 이름을 가진 금액이면 내가 한 딴 일도 이 금액의 일이 아니다
-        guard v == .notMine || roles.isNamed(k), let d = doers.deed(in: from..<text.c.count) else { return v }
+        let area = from..<text.c.count
+        guard let d = doers.deed(in: area) else { return outside(k, area) }
         let object = text.lead(to: d.range.lowerBound, from: from)
-        guard Rx.has(object, p.ownObject) else { return v }
-        // 「자전거 5만 원. 내가 자전거를 샀다」는 같은 일이다
-        return v != .notMine && roles.isAbout(k, object) ? v : nil
+        let isThing = Rx.has(object, p.ownObject), isSame = isThing && roles.isAbout(k, object)
+        // 「택시비 3만 원. 내가 가방을 샀다」 — 제 이름을 가진 금액이면 내가 한 딴 일도 이 금액의 일이 아니다
+        guard let v = outside(k, area, isSame: isSame) else { return nil }
+        guard v == .notMine || roles.isNamed(k) else { return v }
+        // 「택시비 3만 원. 형이 커피값을 냈다」 — 딴 비용을 치른 일이다
+        if roles.isCost(k), Rx.has(object, p.otherCost), !roles.isAbout(k, object) { return nil }
+        // 「자전거 5만 원. 내가 자전거를 샀다 · 그 자전거를 팔았다」는 같은 일이다
+        return !isThing || v != .notMine && isSame ? v : nil
     }
 
     /// 금액을 여는 말의 일(「내가 낸 건 2만 원 나머지는 주원이가 냈다」) — 갚은 일이 뒤에 서면(「빌린 돈은 5만 원인데 갚았다」) 그 일이 먼저다.
@@ -142,12 +146,18 @@ struct DirectionReader {
     /// `k` 번째 금액을 말하는 자리의 일 — 견적을 받은 것은 돈을 받은 것이 아니다.
     func verdict(in area: Range<Int>, _ k: Int) -> Verdict? {
         guard let d = doers.deed(in: area) else { return nil }
-        if roles.isQuote(k), [.give, .take].contains(d.act) { return nil }
+        if roles.isQuote(k), [.give, .take].contains(d.act) { return afterQuote(d, before: area.upperBound) }
         // 「점심 8천 원 먹고 월급 받았다」 — 제 이름을 가진 들어온 돈은 딴 돈이다
         if d.act == .take, roles.isNamed(k), d.range.lowerBound > said[k].amount.range.upperBound, Rx.has(text[d.range], p.incomeNoun) { return nil }
         // 「카드 할인 5천 원 받고 샀다 · 9만 원 떼이고 들어왔다」 — 할인을 받은 것은 돈을 받은 것이 아니고, 떼인 것은 치른 것이 아니다
         let isCut = d.act == .take || d.act == .pay && Rx.has(text[d.range], p.withheld)
         return doers.verdict(in: isCut && roles.role(k) == .cut ? d.range.upperBound..<area.upperBound : area)
+    }
+
+    /// 견적을 받고 이어서 한 일(「견적 40만 원 받고 바로 입금했다 · 받고 안 했다」) — 이어 말하지 않았으면 nil.
+    private func afterQuote(_ quote: Deed, before end: Int) -> Verdict? {
+        guard quote.act == .take, Rx.has(text.after(quote.range.upperBound), p.andThen), let d = doers.deed(in: quote.range.upperBound..<end) else { return nil }
+        return [.pay, .give, .repay, .buy, .idle].contains(d.act) ? doers.verdict(in: quote.range.upperBound..<end) : nil
     }
 
     /// 남의 돈이거나 움직이지 않은 돈이라고 그 금액의 자리에서 말했나 — 벌여 말한 금액은 함께 받는 풀이말까지 본다(「형은 3만 원, 나는 2만 원 냈다」).
@@ -160,8 +170,8 @@ struct DirectionReader {
         return !s.isJoint && v == .mine(.incoming) && Rx.has(text.lead(to: from, from: 0), p.costLead) ? nil : v
     }
 
-    /// `whole` 에서 다른 금액들을 말하는 자리를 뺀 자리에서 먼저 말한 일의 뜻.
-    private func outside(_ k: Int, _ whole: Range<Int>) -> Verdict? {
+    /// `whole` 에서 다른 금액들을 말하는 자리를 뺀 자리에서 먼저 말한 일의 뜻. `isSame` 은 그 자리가 이 금액의 물건을 다시 말했나.
+    private func outside(_ k: Int, _ whole: Range<Int>, isSame: Bool = false) -> Verdict? {
         var areas: [Range<Int>] = [], at = whole.lowerBound
         for (j, o) in said.enumerated() where j != k && o.span.lowerBound >= at && o.span.lowerBound < whole.upperBound {
             areas.append(at..<o.span.lowerBound)
@@ -169,6 +179,6 @@ struct DirectionReader {
         }
         if at < whole.upperBound { areas.append(at..<whole.upperBound) }
         // 「월급 들어왔다. 저녁 3만 원」 — 치르는 돈 이름을 가진 금액은 딴 자리의 들어온 돈이 아니다
-        return areas.lazy.filter { !$0.isEmpty }.compactMap { verdict(in: $0, k) }.first { $0 != .mine(.incoming) || !(whole.contains(said[k].span.lowerBound) ? roles.isCost(k) : roles.isNamed(k)) }
+        return areas.lazy.filter { !$0.isEmpty }.compactMap { verdict(in: $0, k) }.first { isSame || $0 != .mine(.incoming) || !(whole.contains(said[k].span.lowerBound) ? roles.isCost(k) : roles.isNamed(k)) }
     }
 }

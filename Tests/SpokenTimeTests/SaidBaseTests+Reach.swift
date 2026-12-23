@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SpokenTime
 
@@ -100,6 +101,9 @@ extension SaidBaseTests {
         ("2085년 3월 5일에 출발했다. ", "비가 오고 바람이 불었다. ", "사흘 뒤에 도착했다."),
         ("", "친구를 3년 만에 만났고 ", "눈이 왔다."),
         ("", "2085년 3월 5일에 출국했다. 사흘 뒤에 귀국할 거야. ", "눈이 왔다."),
+        ("2085년 3월에 이사했다. ", "두 달 뒤에 갈 걸 그랬다. ", "눈이 왔다."),
+        ("", "3월에 결혼 10주년을 준비했다. ", "눈이 왔다."),
+        ("", "2085년에 구경했고 여름에 산책했고 ", "이사했고 두 달 뒤에 취직했다."),
     ])
     func longSentencesAreReadInTime(_ head: String, _ unit: String, _ tail: String) {
         let took = { (n: Int) -> Double in
@@ -109,5 +113,17 @@ extension SaidBaseTests {
         }
         let limit = (0..<3).map { _ in took(120) }.min()! * 32
         #expect((0..<3).lazy.map { _ in took(960) }.contains { $0 < limit }, "120 마디의 32배(\(limit)초)를 넘는다")
+    }
+
+    /// 해 없는 때가 거듭 서는 긴 글도 작은 스택(512 KB — 뒤에서 도는 일의 스레드)에서 읽는다.
+    @Test func aLongTextIsReadOnASmallStack() async {
+        let days = (0..<120).map { "\($0 / 28 + 1)월 \($0 % 28 + 1)일에 쉬었다. " + String(repeating: "꽃과 나무를 오래 보며 걸었다. ", count: 12) }
+        let text = days.joined() + "두 달 뒤에 취직했다."
+        let found = await withCheckedContinuation { done in
+            let thread = Thread { done.resume(returning: reading(text)) }
+            thread.stackSize = 512 << 10
+            thread.start()
+        }
+        #expect(found == "2096-07-01..2096-07-31 circa relative soft")
     }
 }

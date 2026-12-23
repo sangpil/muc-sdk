@@ -39,12 +39,26 @@ struct MoneyText {
     let s: String
     let c: [Character]
     let words: FactWords
+    /// 글자마다 그 글자가 든 낱말의 자리 — 낱말의 글자가 아니면 빈 자리다. 한 번 훑어 든다(띄어 쓰지 않은 긴 글에서 자리마다 다시 훑지 않는다).
+    private let runs: [Range<Int>]
     var p: FactWords.Patterns { words.patterns }
 
     init(_ sentence: String, words: FactWords) {
         s = words.slang.reduce(sentence.precomposedStringWithCanonicalMapping) { $0.contains($1.key) ? $0.replacingOccurrences(of: $1.key, with: $1.value) : $0 }
         c = Array(s)
         self.words = words
+        runs = Self.runs(c)
+    }
+
+    private static func runs(_ c: [Character]) -> [Range<Int>] {
+        var out: [Range<Int>] = [], i = 0
+        out.reserveCapacity(c.count)
+        while i < c.count {
+            let to = c[i...].firstIndex { !Hangul.isWord($0) } ?? c.count
+            out += to > i ? [Range<Int>](repeating: i..<to, count: to - i) : [i..<i]
+            i = max(to, i + 1)
+        }
+        return out
     }
 
     subscript(_ r: Range<Int>) -> String { String(c[r]) }
@@ -91,15 +105,20 @@ struct MoneyText {
 
     /// `i` 가 든 낱말.
     func word(_ i: Int) -> Word {
-        var from = i, to = i + 1
-        while from > 0, Hangul.isWord(c[from - 1]) { from -= 1 }
-        while to < c.count, Hangul.isWord(c[to]) { to += 1 }
-        return Word(text: self[from..<to], range: from..<to)
+        let r = wordRange(i)
+        return Word(text: self[r], range: r)
+    }
+
+    /// `i` 가 든 낱말의 자리 — 낱말의 글자가 아니면 앞뒤에 붙은 낱말까지다.
+    func wordRange(_ i: Int) -> Range<Int> {
+        guard runs[i].isEmpty else { return runs[i] }
+        let from = i > 0 && !runs[i - 1].isEmpty ? runs[i - 1].lowerBound : i
+        return from..<(i + 1 < c.count && !runs[i + 1].isEmpty ? runs[i + 1].upperBound : i + 1)
     }
 
     /// `i` 가 든 낱말 앞의 낱말들 — 가까운 것부터 문장의 처음까지(`most` 개 안에서).
     func wordsBefore(_ i: Int, most: Int = 14) -> [Word] {
-        var out: [Word] = [], at = word(i).range.lowerBound
+        var out: [Word] = [], at = wordRange(i).lowerBound
         while out.count < most {
             while at > 0, !Hangul.isWord(c[at - 1]) {
                 if Sentence.ends(c, at - 1) { return out }

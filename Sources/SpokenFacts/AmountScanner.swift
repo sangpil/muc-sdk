@@ -168,10 +168,10 @@ struct AmountScanner {
         guard let first = next.first else { return false }
         switch stack.last {
         case .group(let g):
-            // 「십일조 3만 원」의 십일조는 자리가 아니다 — 조 바로 뒤에는 억을 말하고(「일조 3억」), 한글로 말한 수는 한글로 잇는다
-            if g >= 1e12 {
-                if case .digits = first, !stack.hasArabic, !next.contains(.group(1e8)) { return false }
-                if next.contains(.group(1e4)), !next.contains(.group(1e8)) { return false }
+            // 「십일조 3만 원」의 십일조는 자리가 아니다 — 조 바로 뒤에는 억을 말하고(「일조 3억」), 한글로 말한 수는 한글로 잇는다(「1조 5만 원」은 한 수다)
+            if g >= 1e12, !stack.hasArabic, !next.contains(.group(1e8)) {
+                if case .digits = first { return false }
+                if next.contains(.group(1e4)) { return false }
             }
             guard next.count == 1 else { return true }
             return switch first {
@@ -242,7 +242,7 @@ struct AmountScanner {
     private func isUnclear(before s: Int, after end: Int) -> Bool {
         let head = text.before(s)
         // 「이천에서 3만 원 냈다」 — 한글로만 말한 앞말은 아라비아 수로 말한 금액과 한 범위가 아니다(「십만에서 20만 원」은 범위다)
-        let isPlace = NumeralLetters.isArabic(c[s]) && Rx.has(head, p.placeLeadNumber)
+        let isPlace = NumeralLetters.isArabic(c[s]) && Rx.has(head, p.placeLeadNumber) && !Rx.has(text.after(end), p.amid)
         return Rx.has(head, p.vagueLead) || !isPlace && Rx.has(head, p.rangeLead) || Rx.has(text.after(end), p.rangeTail)
     }
 }

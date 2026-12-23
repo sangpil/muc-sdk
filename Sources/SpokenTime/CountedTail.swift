@@ -122,11 +122,11 @@ extension SpanReader {
                 if !open, Rx.has(s, p.regretTold) { break }
                 return .unreal
             }
-            if told(word, next, past: past) && !feels(said[max(0, i - 2)...i].joined(separator: " ")) || (i < 3 && open && Rx.has(word, p.scheduled) && !Rx.has(next, p.callsNext)) { return .told }
+            if told(word, next, past: past) && !feels(said[max(0, i - 2)...i].joined(separator: " ")) || (i < 3 && open && Rx.has(said[max(0, i - 1)...i].joined(separator: " "), p.scheduled) && !Rx.has(next, p.callsNext)) { return .told }
             if past, !Rx.has(word + " " + next, p.adnominalPast) { break }
             if Rx.has(word, p.comingWord) || Rx.has(word, p.presentModifier), Rx.has(next, p.asPlanned) { return .told }
             if coming, Rx.has(next, p.thingAs) { return .told }
-            if open, i < 2, !next.isEmpty, !Rx.has(next, p.notThing), !Rx.has(said[i...].prefix(4).joined(separator: " "), p.haveThing), Rx.has(said[...i].joined(separator: " "), p.dueWord), !Rx.has(said[(i + 1)...].joined(separator: " "), p.changed) { return .noun }
+            if open, i < 2, !next.isEmpty, !Rx.has(next, p.notThing), !Rx.has(said[i...].prefix(4).joined(separator: " "), p.haveThing), Rx.has(said[...i].joined(separator: " "), p.dueWord) || Rx.has(word + " " + next, p.duePair), !Rx.has(said[(i + 1)...].joined(separator: " "), p.changed) { return .noun }
             if open, let kind = adnominal(said, i), kind == .coming || kind == .done && near && !Rx.has(nounEnd(said, i), p.whereTail) && !undoes(said, i) && !echoes(word, before) { return .noun }
             open = open && !Rx.has(word, p.chainPredicate)
             near = near && !Rx.has(word, p.objectWord)

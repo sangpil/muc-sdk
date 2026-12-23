@@ -11,7 +11,7 @@ enum Role {
     case paid, asked
     /// 치르거나 받은 돈이 아니라 곁에 둔 돈(「예산 30만 원」 · 「12만 원 남았는데」).
     case aside
-    /// 돈이 움직이지 않은 몫 — 다른 값과 견준 차이(「작년보다 5만 원 올라서」)나 받지 못한 할인(「5천 원 할인 못 받고」).
+    /// 따로 움직인 돈이 아닌 몫 — 다른 값과 견준 차이(「작년보다 5만 원 올라서」) · 받지 못한 할인(「5천 원 할인 못 받고」) · 뒤에 말한 값에 든 몫(「배송비 3천 원 포함 2만 3천 원」).
     case unmoved
     /// 뜻을 따로 말하지 않은 금액.
     case plain
@@ -73,7 +73,9 @@ struct RoleReader {
         if Rx.has(lead, p.shareLead) { return .share }
         if Rx.has(after, p.extra) { return .extra }
         if isShare(k, after, lead) { return .share }
-        if Rx.has(lead, p.budgetLead) { return .aside }
+        // 「예산 30만 원을 모두 썼다」의 30만 원은 쓴 돈이다
+        if Rx.has(lead, p.budgetLead), !Rx.has(text[said[k].rest], p.spentAll) { return .aside }
+        if isIncluded(k) { return .unmoved }
         if Rx.has(lead, p.totalLead) && !Rx.has(after, p.leftover) && !isNewTopic(k, lead) || isSum(k) || isSetPrice(k) { return .total }
         if Rx.has(after, p.tag) { return .asked }
         if Rx.has(after, p.balance) || Rx.has(after, p.freed) || k > 0 && Rx.has(after, p.rebate) || isBought(k) { return .aside }
@@ -152,7 +154,9 @@ struct RoleReader {
 
     private func off(in rest: String) -> Double? {
         let cuts = Rx.all(rest, p.percent)
-        guard let first = Rx.first(rest, p.half)?.range ?? cuts.first, !Rx.has(String(rest[first.lowerBound...]), p.missed) else { return 0 }
+        guard let first = Rx.first(rest, p.half)?.range ?? cuts.first else { return 0 }
+        // 「20% 할인받고 추가 10% 할인 못 받고」 — 어느 것을 받지 못했는지 갈린다
+        if Rx.has(String(rest[first.lowerBound...]), p.missed) { return cuts.count > 1 ? nil : 0 }
         guard Rx.has(String(rest[first]), p.percent) else { return 0.5 }
         var kept = 1.0
         for cut in cuts {
@@ -245,12 +249,18 @@ struct RoleReader {
     /// 되판 값 앞에서 말한 산 값인가(「30만 원 주고 산 자전거 20만 원에 팔았다」).
     private func isBought(_ k: Int) -> Bool { k + 1 < said.count && said[k].goesOn && Rx.has(after(k), p.bought) && Rx.has(self.after(k + 1), p.sold) }
 
+    /// 뒤에 말한 값에 든 몫인가(「배송비 3천 원 포함 2만 3천 원 냈다」).
+    private func isIncluded(_ k: Int) -> Bool {
+        guard k + 1 < said.count, said[k].goesOn, Rx.has(text[said[k].rest], p.included), let part = said[k].amount.value, let all = said[k + 1].amount.value else { return false }
+        return part < all
+    }
+
     /// 벌여 놓기만 한 금액인가(「축의금 10만 원에 화환 7만 원까지 해서」) — 사고판 값(「3만 원짜리를 2만 원에 팔았고 5만 원 썼다」)은 더하지 않는다.
     private func isAddend(_ k: Int) -> Bool { ![p.tag, p.landed].contains { Rx.has(after(k), $0) } && !Rx.has(text[said[k].rest], p.settled) }
 
     /// 앞 금액을 말한 사람 수로 나눈 값인가(「총 13만 2천 원 6명이라 2만 2천 원」).
     private func isQuotient(_ k: Int) -> Bool {
-        guard let all = said[k - 1].amount.value, let one = said[k].amount.value, one > 0, all > one, !isEach(k), !Rx.has(lead(k), p.costLead) else { return false }
+        guard let all = said[k - 1].amount.value, let one = said[k].amount.value, one > 0, all > one, !isEach(k), !Rx.has(lead(k), p.costLead), !words(lead(k)).contains(where: { Rx.has($0, p.topic) && !isNeutral($0) }) else { return false }
         let from = said[k - 1].span.lowerBound, near = text.lead(to: from, from: 0) + text[from..<said[k].amount.range.lowerBound]
         return Rx.all(near, p.heads).contains { r in
             guard let n = Rx.groups(String(near[r]), p.head)?.first else { return false }

@@ -56,7 +56,7 @@ final class Deeds {
     private static func read(_ text: MoneyText) -> [Deed] {
         var taken = [Bool](repeating: false, count: text.c.count), out: [Deed] = []
         for row in text.words.acts {
-            for r in text.places(row.pattern) where !r.isEmpty && !taken[max(r.lowerBound, text.word(r.upperBound - 1).range.lowerBound)..<r.upperBound].contains(true) {
+            for r in text.places(row.pattern) where !r.isEmpty && !taken[max(r.lowerBound, text.wordRange(r.upperBound - 1).lowerBound)..<r.upperBound].contains(true) {
                 out.append(Deed(act: row.act, range: r))
                 for i in r { taken[i] = true }
             }

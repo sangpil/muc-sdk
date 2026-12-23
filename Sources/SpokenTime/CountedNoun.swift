@@ -14,7 +14,7 @@ extension SpanReader {
         guard stands || words.may("fromNow", s) && Rx.has(s, p.fromNow) || Rx.has(s, p.agoUnread) else { return s }
         let all = sentences(s), own = all.filter { chars[$0].contains(where: marked) }
         // 센 토막이 없는 문장은 때를 말한 짧은 것 몇만 본다 — 문장마다 때를 뽑으면 긴 글을 읽는 시간이 는다
-        let rest = all.lazy.filter { !own.contains($0) && $0.count <= SpanReader.originReach * 2 && Rx.has(String(chars[$0]), self.p.timeSign) }.prefix(SpanReader.most * 2)
+        let rest = all.lazy.filter { $0.count <= SpanReader.originReach * 2 && !chars[$0].contains(where: marked) && Rx.has(String(chars[$0]), self.p.timeSign) }.prefix(SpanReader.most * 2)
         for sentence in own + rest {
             let found = nounTimes(Array(chars[sentence]), now: now, context: context)
             hide += found.spots.map { ($0.lowerBound + sentence.lowerBound)..<($0.upperBound + sentence.lowerBound) }
@@ -46,9 +46,9 @@ extension SpanReader {
         var stands = !unread.isEmpty
         for time in times.sorted(by: { ($0.mask.last?.upperBound ?? 0) > ($1.mask.last?.upperBound ?? 0) }) {
             guard let start = time.mask.first?.lowerBound, let end = time.mask.last?.upperBound else { continue }
-            // 사건 마디(「이사하고」)는 이름씨에 딸린 때가 아니다
-            if !counts, time.life, closes(SpanReader.text(body, time.mask)) { continue }
             let after = String(chars[end...]), ago = isAgo(time) && !Rx.has(after, p.agoThing)
+            // 사건 마디(「이사하고」)와 일이 일어난 자리를 꾸민 때(「어제 열린 대회에서 우승했다」)는 이름씨에 딸린 때가 아니다
+            if !counts, time.life && closes(SpanReader.text(body, time.mask)) || agos.isEmpty && modifier(after).map(isPlace) ?? false { continue }
             // 안쪽 때가 꾸민 이름씨 앞의 거리는 풀이말의 것이다(「3년 전에 [2080년에 지은] 집을 팔았다」)
             let outer = ago && inner.map { x in end <= x.at && !belongsToNoun(String(chars[end..<x.at])) && time.s.map { !SpanReader.meet($0, x.time) } ?? false } ?? false
             let phrase = Rx.has(after, p.modifiesObject) && (counts || !closed(end..<sentence.count) || shares(time))
@@ -73,11 +73,13 @@ extension SpanReader {
     ///   지금 꼴(「3월에 다니는 회사를 그만뒀다」)과 뒤의 일이 일어난 자리(「3월에 열린 대회에서 이겼다」)를 꾸민 때 · 앞선 일을 되돌린 때(「3월에 잃어버린 우산을 찾았다」)는 뒤의 일의 때이기도 하다.
     ///   하지 않은 일(「2077년에 쓴 편지를 부치지 못하고」)은 다른 일이 아니다.
     func describesNoun(_ after: String) -> Bool? {
-        guard let m = modifier(after), m.kind != .going, !undoes(m.said, m.k) else { return nil }
-        // 간 곳에서 한 일은 간 때의 일이다(「3월에 간 바닷가에서 만났다」 ⟂ 「1990년에 지은 집에서 만났다」)
-        let noun = nounEnd(m.said, m.k)
-        if Rx.has(noun, p.occasionAt) || Rx.has(m.said[m.k], p.visitWord) && Rx.has(noun, p.whereTail) { return nil }
+        guard let m = modifier(after), m.kind != .going, !undoes(m.said, m.k), !isPlace(m) else { return nil }
         return Rx.replacing(m.said[(m.k + 2)...].joined(separator: " "), p.undone, with: "").split(separator: " ").contains { closes($0) }
+    }
+    /// 꾸민 이름씨가 뒤의 일이 일어난 자리인가 — 간 곳에서 한 일은 간 때의 일이다(「3월에 간 바닷가에서 만났다」 ⟂ 「1990년에 지은 집에서 만났다」).
+    private func isPlace(_ m: (said: [String], k: Int, kind: Adnominal)) -> Bool {
+        let noun = nounEnd(m.said, m.k)
+        return Rx.has(noun, p.occasionAt) || Rx.has(m.said[m.k], p.visitWord) && Rx.has(noun, p.whereTail)
     }
     /// 때에 걸린 첫 꾸밈말 — 낱말들 · 그 번호 · 꼴. 지금 꼴(「사는」)은 때 바로 뒤에 섰을 때만 그 때에 걸린다(「6년 전에 옆집 사는 분이 …」).
     ///   오래 한 일 · 옛일(「3월에 10년 다닌 회사를 · 예전에 산 옷을 …」)은 그 때에 일어난 일이 아니다 — 그 때는 뒤의 일의 것이다(「2080년부터 10년 다닌 회사」의 때는 꾸밈말의 것이다).

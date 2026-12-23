@@ -22,20 +22,30 @@ extension RoleReader {
     func times(_ k: Int) -> Int? {
         let after = after(k), lead = lead(k)
         guard Rx.has(after, p.each) || Rx.has(lead, p.eachLead) else { return nil }
-        // 「양가 부모님께 30만 원씩」 — 두 집이다
-        if Rx.has(lead, p.bothHomes) { return 2 }
+        let turns = Rx.groups(after, p.turns)?.first.flatMap(Self.count)
+        // 「양가 부모님께 30만 원씩 · 양가에 30만 원씩 두 번」 — 두 집이다
+        if Rx.has(lead, p.bothHomes) { return Self.product(2, turns ?? 1) }
         // 「천 5백 원씩 왕복 두 번」
-        if let turns = Rx.groups(after, p.bothWays)?.first { return 2 * (NumberWords.shared.native(turns) ?? Int(turns) ?? 1) }
+        if let ways = Rx.groups(after, p.bothWays)?.first { return Self.product(2, Self.count(ways) ?? 1) }
         let said = Rx.groups(after, p.handedAfter) ?? Rx.groups(after, p.turns) ?? Rx.groups(lead, p.handed) ?? Rx.groups(lead, p.piecesLead) ?? Rx.groups(lead, p.piecesThenOne)
         // 「조카들 세뱃돈 2만 원씩 세 명」 — 받은 사람의 수다(「만 원씩 세 명이 냈다」는 낸 사람이다)
         let heads = words(lead).last.map { Rx.has($0, p.giftNoun) } ?? false ? Rx.groups(after, p.headsAfter) : nil
-        guard let n = (said ?? heads)?.first(where: { !$0.isEmpty }).flatMap({ NumberWords.shared.native(Rx.strip($0)) ?? Int($0) }) else {
+        guard let n = (said ?? heads)?.first(where: { !$0.isEmpty }).flatMap(Self.count) else {
             let row = PeopleReader(lead, words: text.words)
             return row.handed() ?? row.owners().flatMap { $0.isJoined ? nil : $0.n }
         }
         // 「친구 3명에게 만 원씩 세 번 보냈다」 — 사람의 수에 번을 거듭한다
-        guard let heads = Rx.groups(lead, p.handed)?.first(where: { !$0.isEmpty }), let turns = Rx.groups(after, p.turns)?.first else { return n }
-        return (NumberWords.shared.native(Rx.strip(heads)) ?? Int(heads) ?? 1) * (NumberWords.shared.native(Rx.strip(turns)) ?? Int(turns) ?? 1)
+        guard let turns, let heads = Rx.groups(lead, p.handed)?.first(where: { !$0.isEmpty }) else { return n }
+        return Self.product(Self.count(heads) ?? 1, turns)
+    }
+
+    /// 말한 수(「세 · 3」) — 수가 아니면 nil.
+    static func count(_ said: String) -> Int? { NumberWords.shared.native(Rx.strip(said)) ?? Int(said) }
+
+    /// 두 수의 곱 — `Int` 를 넘으면 가장 큰 수다. 그 수를 곱한 금액은 읽는 크기를 넘어 비운다.
+    private static func product(_ a: Int, _ b: Int) -> Int {
+        let (n, isOver) = a.multipliedReportingOverflow(by: b)
+        return isOver ? .max : n
     }
 
     /// 저마다의 값을 받는 이들인지 함께 준 이가 낀 것인지 갈리나(「할머니랑 할아버지 용돈 10만 원씩 드렸다 · 언니랑 할머니 용돈 10만 원씩 드렸다」).
@@ -51,7 +61,7 @@ extension RoleReader {
     /// 하루의 값을 말한 뒤에 댄 날의 수(「하루 7만 원인데 이틀 빌렸다 · 하루 5만 원씩 3일」).
     func days(_ k: Int) -> Int? {
         // 「한 달 구독료가 만 원인데 석 달 치 결제했다 · 월세 50만 원 두 달 치」
-        if Rx.has(lead(k), p.monthRate) || isStated(k), let n = Rx.groups(text[said[k].rest], p.monthCount)?.first { return NumberWords.shared.native(n) ?? Int(n) }
+        if Rx.has(lead(k), p.monthRate) || isStated(k) && !Rx.has(lead(k), p.monthCount) && !Rx.has(lead(k), p.totalLead), let n = Rx.groups(text[said[k].rest], p.monthCount)?.first { return Self.count(n) }
         guard Rx.has(lead(k), p.dayRate), let day = Rx.groups(text[said[k].rest], p.dayCount)?.first else { return nil }
         return text.words.days[day] ?? Int(day.dropLast()) ?? NumeralStack(Array(day.dropLast())[...])?.value.map { Int($0) }
     }
@@ -68,18 +78,18 @@ extension RoleReader {
         guard !isEach(k), text[said[k].amount.range].hasSuffix(text.words.won) else { return nil }
         let heads = Rx.has(lead(k), p.perHead) ? Rx.groups(after(k), p.headCount) : nil
         guard let n = (heads ?? (rounds(k) == nil ? Rx.groups(after(k), p.bareCount) : nil))?.first else { return nil }
-        return (NumberWords.shared.native(Rx.strip(n)) ?? Int(n)).flatMap { $0 > 1 ? $0 : nil }
+        return Self.count(n).flatMap { $0 > 1 ? $0 : nil }
     }
 
     /// `rest` 가 `k` 번째 금액의 단위를 다시 센 수 — 다른 단위이면 nil.
     func again(_ k: Int, _ rest: String, _ pattern: String) -> Int? {
         guard let one = Rx.groups(lead(k), p.onceLead)?.first, let g = Rx.groups(rest, pattern), g.count > 1, g[1] == one || Rx.has(one + " " + g[1], p.sameUnit) else { return nil }
-        return NumberWords.shared.native(Rx.strip(g[0])) ?? Int(g[0])
+        return Self.count(g[0])
     }
 
     /// 저마다의 값을 건넨 사람의 수(「한 명당 2만 원씩 셋한테 줬다」) — 말하지 않았으면 nil.
     func handedOut(_ k: Int) -> Int? {
         guard Rx.has(after(k), p.each), let n = Rx.groups(after(k), p.handedAfter)?.first(where: { !$0.isEmpty }) else { return nil }
-        return NumberWords.shared.native(Rx.strip(n)) ?? Int(n)
+        return Self.count(n)
     }
 }

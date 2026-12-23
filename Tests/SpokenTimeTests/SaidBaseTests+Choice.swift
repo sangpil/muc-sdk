@@ -124,13 +124,13 @@ extension SaidBaseTests {
         #expect(reading(sentence, direction: .future) == expect, "\(sentence)")
     }
 
-    /// 지난 일만 말한 글은 묻는 후보까지 오늘을 넘지 않는다 — 앞의 때 · 잇는 말 · 걸음을 어떻게 섞어도 같다.
+    /// 지난 일만 말한 글은 묻는 후보까지 오늘을 넘지 않는다 — 앞의 때 · 잇는 말 · 걸음을 어떻게 섞어도 같다. 날을 내지 않는 글은 묻는다.
     @Test(arguments: ["2085년 3월에 이사했다. ", "2085년 3월 5일에 이사하고 ", "2080년 여름에 만난 친구와 "])
     func pastStoriesNeverReachTheFuture(_ head: String) {
         for join in ["", "사흘 뒤나 ", "두 달 뒤에도 ", "다음 달이나 ", "이튿날, ", "다음 주까지 쉬고 ", "다음 달과 ", "두 달 뒤가 아니라 ", "이듬해에 결혼하고 ", "몇 달 뒤에 앓았고 "] {
             for end in ["열흘 뒤에 취직했다", "그다음 달에 취직했다", "다음 주에 취직했다", "석 달 뒤 전근", "다음 달까지 쉬었다", "이듬해에 취직했다"] {
-                let story = head + join + end, days = told(story, context: .empty).split { !$0.isNumber && $0 != "-" }.map(String.init).filter { $0.count == 10 }
-                #expect(days.allSatisfy { $0 < "2096-10-10" }, "\(story)")
+                let story = head + join + end, found = told(story, context: .empty), days = found.split { !$0.isNumber && $0 != "-" }.map(String.init).filter { $0.count == 10 }
+                #expect(days.isEmpty ? found.hasPrefix("ask:") : days.allSatisfy { $0 < "2096-10-10" }, "\(story)")
             }
         }
     }

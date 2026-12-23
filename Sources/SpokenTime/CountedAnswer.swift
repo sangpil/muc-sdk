@@ -37,9 +37,12 @@ extension SpanReader {
         let days: [D]
         let said: S?
         var stated = false
+        /// 다시 겪은 사건인가(「새 회사에 들어가고」) — 첫 기록은 그 일이 아니다.
+        var again = false
 
-        /// 달력의 걸음(「이튿날 · 이듬해」)을 재는 곳 — 그 때가 든 날 · 주 · 달 · 해로 넓힌다(「작년 12월」의 이듬해는 올해다). 해를 넘긴 계절은 시작한 해의 것이다.
+        /// 달력의 걸음(「이튿날 · 이듬해」)을 재는 곳 — 그 때가 든 날 · 주 · 달 · 해로 넓힌다(「작년 12월」의 이듬해는 올해다). 해를 넘긴 계절은 시작한 해의 것이다(「겨울에 결혼했고」의 1월도 그렇다).
         func opened(_ unit: DistanceUnit) -> Base {
+            let opening = said.flatMap { unit == .year && $0.from.y < $0.to.y && $0.to < $0.from.adding(.month, 6) ? $0.from.m : nil }
             let wide = said.map { x in
                 let (from, to) = SpanReader.whole(x.from, unit)
                 guard x.to <= to || unit == .year && x.to < x.from.adding(.month, 6) else { return x }
@@ -47,7 +50,8 @@ extension SpanReader {
                 (y.from, y.to) = (from, to)
                 return y
             }
-            return Base(key: key, days: days.map { SpanReader.whole($0, unit).0 }, said: wide, stated: stated)
+            let days = days.map { a in SpanReader.whole(opening.map { a.m < $0 } ?? false ? a.adding(.year, -1) : a, unit).0 }
+            return Base(key: key, days: days, said: wide, stated: stated, again: again)
         }
     }
 
@@ -109,7 +113,8 @@ extension SpanReader {
             }
             let possible = (past ? spans.filter { $0.day <= today } : spans).map(\.s)
             if possible.count > 1 { return conflict(possible) }
-            return possible.first.map { .span($0) } ?? conflict([])
+            // 다시 겪은 일인데 뒤의 기록이 모두 오늘을 넘어 첫 기록만 남으면 그 날을 모른다
+            return from.again && possible.count < spans.count ? conflict([]) : possible.first.map { .span($0) } ?? conflict([])
         }
         if let said = from.said {
             return past && t.early(from: said.from) > today ? conflict([]) : .span(shift(said, t, phrase: phrase))
@@ -135,7 +140,7 @@ extension SpanReader {
             return (day, m.g[0].isEmpty ? day.adding(.day, 1) : day, String(after[m.range]), m.range.upperBound)
         }
         if unit == .month, let m = Rx.first(after, p.stepDay) {
-            guard x.from.y == x.to.y, x.from.m == x.to.m, let y = absRel(year(x.from.y) + "\(x.from.m)" + words.monthUnit + " " + m.g[0], now: now, since: false) else { return nil }
+            guard x.from.y == x.to.y, x.from.m == x.to.m, let y = absRel(year(x.from.y) + "\(x.from.m)" + words.monthUnit + " " + m.g[0], now: now, since: false), x.from < y.from || y.to < x.to else { return nil }
             return (y.from, y.to, m.g[0], m.range.upperBound)
         }
         guard unit >= .month, x.to.y - x.from.y < 3, let m = Rx.first(after, p.stepNarrow) else { return nil }
@@ -169,8 +174,8 @@ extension SpanReader {
         if case .span(let s) = counted[i].answer {
             let coming = { (y: S) in self.direction == .past && y.from > self.d(now) }
             if coming(a), !coming(s), from.said != nil { return true }
-            // 넓은 때 뒤로 이어 센 때(「2085년에 이사했다. 12월에 취직했고 두 달 뒤에 …」)는 그 때의 끝에서 자르지 않는다
-            let onward = from.said != nil && a.from <= s.from
+            // 넓은 때 뒤로 이어 센 때(「2085년에 이사했다. 12월에 취직했고 두 달 뒤에 …」)는 그 때의 끝에서 자르지 않는다 — 센 달 안의 날(「두 달 뒤에, 정확히 5월 1일에」)은 그 날이다
+            let onward = from.said != nil && a.from <= s.from && !(s.from <= a.from && a.to < s.to)
             if SpanReader.meet(a, s) && !onward || coming(s) && !coming(a) { return false }
             known.append(s.from)
         }

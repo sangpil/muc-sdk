@@ -36,18 +36,19 @@ extension SpanReader {
 
     /// 글 `r` 에서 가장 뒤에 말한 셀 자리 — 뒤에서부터 `originReach` 글자쯤씩 문장의 처음에서 끊어 본다(때가 잘리지 않는다). `known` = 이 글 앞에서 안 때.
     func lastOrigin(_ s: String, _ r: Range<String.Index>, after known: S?, now: Date, context: SpokenReading.Context) -> Sighting? {
-        var end = r.upperBound
-        while end > r.lowerBound {
+        var end = r.upperBound, bare: [Range<String.Index>] = [], found: Sighting?
+        let look = { (piece: Range<String.Index>, known: S?) in sight(s[piece], touching: piece.upperBound == r.upperBound, after: known, now: now, context: context) }
+        while found == nil, end > r.lowerBound {
             let far = s.index(end, offsetBy: -SpanReader.originReach, limitedBy: r.lowerBound) ?? r.lowerBound
-            let start = far == r.lowerBound ? far : sentenceStart(s, before: far, from: r.lowerBound) ?? far, touching = end == r.upperBound
-            if let found = sight(s[start..<end], touching: touching, after: known, now: now, context: context) {
-                // 해 없는 때의 해는 더 앞에 있다
-                guard start > r.lowerBound, found.origin?.base.said?.bare == true, let year = lastOrigin(s, r.lowerBound..<start, after: known, now: now, context: context)?.origin?.span else { return found }
-                return sight(s[start..<end], touching: touching, after: year, now: now, context: context)
-            }
+            // 문장이 아주 길면 낱말의 처음에서 끊는다(「재작년」이 「작년」으로 잘리지 않는다)
+            let start = far == r.lowerBound ? far : sentenceStart(s, before: far, from: r.lowerBound) ?? s[r.lowerBound..<far].suffix(SpanReader.originReach).lastIndex(of: " ") ?? far
+            // 해 없는 때의 해는 더 앞에 있다
+            if let seen = look(start..<end, known) { if start > r.lowerBound, seen.origin?.base.said?.bare == true { bare.append(start..<end) } else { found = seen } }
             end = start
         }
-        return nil
+        // 앞에서 찾은 해를 뒤의 토막에 차례로 잇는다
+        for piece in bare.reversed() { found = look(piece, found?.origin?.span ?? known) }
+        return found
     }
     /// 자리 `i` 가 든 문장의 처음(`lower` 보다 앞은 보지 않는다) — 앞의 `originReach` 글자 안에 없으면 nil.
     func sentenceStart(_ s: String, before i: String.Index, from lower: String.Index) -> String.Index? {
@@ -187,7 +188,9 @@ extension SpanReader {
     /// 끝 낱말의 말꼬리를 이음 꼴로 바꾼 글(「식을 올렸다 · 이사했어요」 → 「식을 올렸고 · 이사했고」 · 「이사함」 → 「이사」) — 사건의 꼴은 이음 꼴로 적혀 있다.
     private func relinked(_ s: Substring) -> String {
         let bare = s.trimmingCharacters(in: .punctuationCharacters), last = bare.split(separator: " ").last ?? ""
-        guard let k = last.firstIndex(where: { SpanReader.pastPredicate(String($0)) }) else { return Rx.replacing(bare, p.closedNoun, with: "") }
+        // 붙여 쓴 두 풀이말(「갔다왔다」)은 뒤의 것이고, 겹친 지난 꼴(「이사했었다」)은 그 처음이다
+        let past = { (i: Substring.Index) in SpanReader.pastPredicate(String(last[i])) }
+        guard let k = last.indices.last(where: { i in past(i) && (i == last.startIndex || !past(last.index(before: i))) }) else { return Rx.replacing(bare, p.closedNoun, with: "") }
         return String(bare[...k]) + words.andThen
     }
 

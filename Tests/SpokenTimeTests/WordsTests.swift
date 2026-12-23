@@ -41,7 +41,7 @@ import SpokenBase
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 381)
+        #expect(patterns == 383)
         #expect(w.joinedDays.count == 1 && w.gates.count == 33 && w.thisWords.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 11)
@@ -56,7 +56,7 @@ import SpokenBase
     @Test func theTimeSignSeesEveryTimeWord() {
         let w = Words.shared, p = w.patterns
         var said = (w.yearOffset + w.monthOffset + w.dayOffset).map(\.word) + w.seasons.map(\.word) + w.weekOffset.keys.map { $0 + " 주" }
-        said += w.nativeDays.flatMap { [$0.word + " 전에", $0.word + " 뒤에"] }
+        said += w.nativeDays.flatMap { [$0.word, $0.word + " 전에", $0.word + " 뒤에"] }
         said += ["며칠 전에", "얼마 전에", "조금 전에", "몇 달 전에", "세 달 전에", "2년 전에", "스무 살 때", "고3 때", "2085년에", "5월에", "20일에", "지난 금요일에", "대학 때"]
         for text in said { #expect(Rx.has(text, p.timeSign), "\(text)") }
     }

@@ -59,12 +59,12 @@ extension SpanReader {
         return (first == 0 || !chars[first - 1].isLetter) && Rx.has(String(chars[last...].prefix(SpanReader.tailReach)), p.timeCompound)
     }
     /// 앞의 때 `a` 와 한 마디에 이어 선 작은 때 `x`(「3년 전 여름 · 작년 어느 봄날 · 3월 5일 월요일」) — 그 때 안이면 그만큼 좁힌 한 때다. 따로 선 때면 nil.
-    ///   붙어 섰는데 어긋나면(「3월 5일 일요일」) 앞의 때가 또렷하다. 「2주 전 금요일」의 「2주 전」은 오늘과 같은 요일로 읽힌 날이라 그 주의 금요일이다.
+    ///   붙어 섰는데(「3월 5일인 월요일」도 같다) 어긋나면(「3월 5일 일요일 · 7일 전 금요일」) 앞의 때가 또렷하다. 「2주 전 금요일」의 「2주 전」은 오늘과 같은 요일로 읽힌 날이라 그 주의 금요일이다.
     private func narrowed(_ a: S, _ x: S, _ turn: Turn, between: String, owned: Bool, today: D) -> S? {
-        let bare = between.trimmingCharacters(in: CharacterSet(charactersIn: " ,(")), tight = bare.isEmpty
+        let bare = between.trimmingCharacters(in: CharacterSet(charactersIn: " ,(")), tight = bare.isEmpty || Rx.has(bare, p.thatIs)
         guard tight || !owned && between.hasPrefix(" ") && !bare.split(separator: " ").contains(where: { closes($0) || Rx.has(String($0), p.sentenceEnd) }) else { return nil }
         var y = SpanReader.next(x, turn, after: a)
-        if tight, case .week(let k, let days) = turn, a.from == a.to, a.from != today, a.rule == "relative", a.from.weekday == today.weekday {
+        if tight, case .week(let k, let days) = turn, a.from == a.to, a.from != today, a.rule == "relative", a.from.weekday == today.weekday, words.weekUnits.contains(where: { Rx.holds(a.phrase, $0) }) {
             y = x
             y?.from = a.from.weekStart.adding(.day, k)
             y?.to = a.from.weekStart.adding(.day, k + days - 1)
@@ -111,7 +111,8 @@ extension SpanReader {
             if let w = word(0) ?? word(4) {
                 let (from, to) = season(w, in: n.y)
                 turn = .year(from, to)
-            } else if let day = word(1).flatMap({ Int($0) }) {
+            } else if let said = word(1) {
+                guard let day = Int(said) else { continue }
                 turn = .month(day)
             } else if let k = word(2).flatMap({ words.weekday[$0] }) {
                 turn = .week((k + 5) % 7, days: 1)
@@ -134,8 +135,8 @@ extension SpanReader {
         y.bare = known.bare
         switch turn {
         case .year(let from, let to):
-            // 달의 끝 날은 옮겨 간 해에서도 그 달의 끝 날이다
-            let moved = { (a: D, n: Int) in a == D.last(a.y, a.m) ? D.last(a.y + n, a.m) : a.adding(.year, n) }
+            // 구간의 끝인 달의 끝 날은 옮겨 간 해에서도 그 달의 끝 날이다(하루로 말한 「2월 28일」은 그 날이다)
+            let moved = { (a: D, n: Int) in from < to && a == D.last(a.y, a.m) ? D.last(a.y + n, a.m) : a.adding(.year, n) }
             let years = known.from.y - from.y, n = moved(to, years) < known.from ? years + 1 : years
             (y.from, y.to) = (from.adding(.year, n), moved(to, n))
         case .month(let day):

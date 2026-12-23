@@ -175,7 +175,7 @@ extension SpanReader {
         // 앞의 때가 앞날인가 — 앞일의 글에서도 지난 꼴의 말에 붙은 때(「2월에 주문한」)는 지난 때다
         let coming = (first ?? today) > today && !(direction == .future && at.base.said?.bare == true && (deed != nil || saysPast(between)))
         if Rx.has(String(rest.prefix(8)), p.stepEnd) { return coming || linkedTail(rest) != .past ? .unread : closed || at.event || at.mark != nil && !opensRange(between) ? .until : deed != nil ? .said : .unread }
-        if barred(s, at, between, rest, coming: coming) || first == today && !happens && Rx.strip(between).hasSuffix(words.from) { return .unread }
+        if let bar = barred(s, step, at, between, rest, coming: coming) ?? (first == today && !happens && Rx.strip(between).hasSuffix(words.from) ? .unread : nil) { return bar }
         if namesTheDay(s, from: at.piece.upperBound, to: step.spot.upperBound) { return .said }
         // 「두 달 뒤가 아니라 …」의 거리는 이 글의 일의 때가 아니다
         let why = Rx.has(String(rest.prefix(10)), p.stepAgainst) ? .unreal : aside(rest, before: between)
@@ -212,9 +212,11 @@ extension SpanReader {
         step.total.map { $0.late(from: at.span?.to ?? at.base.days.last ?? today) >= today } ?? false
     }
 
-    /// 셀 자리가 아닌가 — 앞 걸음이 지금에서 세게 둔 것 · 앞일의 때와 맞세운 때(「3월 말고 두 달 뒤에 갈래」 — 지난 일이면 그 때에서 센다) · 「A부터 B까지」의 구간.
-    private func barred(_ s: String, _ at: Origin, _ between: String, _ rest: Substring, coming: Bool) -> Bool {
-        between.trimmingCharacters(in: .whitespaces).hasSuffix(SpanReader.gap) || Rx.has(between, p.stepAgainst) && !corrects(at, between) && (coming || direction == .future || !done(rest)) || inRange(s, at, between, rest)
+    /// 셀 자리가 아니면 그 가름 — 앞 걸음이 지금에서 세게 둔 것 · 「A부터 B까지」의 구간은 읽는 차례가 읽고, 맞세워 뺀 때(「3월 말고 두 달 뒤에 갈래」)는 앞일이면 가리고 지금에서 센다(지난 일이면 그 때에서 센다).
+    private func barred(_ s: String, _ step: Step, _ at: Origin, _ between: String, _ rest: Substring, coming: Bool) -> Verdict? {
+        if between.trimmingCharacters(in: .whitespaces).hasSuffix(SpanReader.gap) || inRange(s, at, between, rest) { return .unread }
+        guard Rx.has(between, p.stepAgainst), !corrects(at, between) else { return nil }
+        return direction == .future && !step.pointing ? .now : coming || direction == .future || !done(rest) ? .unread : nil
     }
     /// 거리 뒤가 지난 일인가 — 이름씨로 맺은 일(「두 달 뒤 출국」)도 든다.
     private func done(_ rest: Substring) -> Bool { saysPast(after: rest) || linkedTail(rest) == .past && !endsPresent(rest) && Rx.strip(tail(rest).text).count > 1 }

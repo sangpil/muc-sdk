@@ -83,8 +83,12 @@ public enum SpokenReading: Sendable, Hashable {
         DayReader.spanSignal(DayReader.masked(composed(sentence), words: .shared), words: .shared)
     }
 
-    /// 자모로 풀린 글(NFD)도 음절 꼴로 읽는다 — 낱말과 꼴은 음절 꼴이다.
-    static func composed(_ s: String) -> String { s.precomposedStringWithCanonicalMapping }
+    /// 자모로 풀린 글(NFD)은 음절 꼴로 · 전각 숫자(U+FF10 ~ U+FF19)는 반각으로 읽는다 — 낱말과 꼴은 음절 꼴이고 수는 반각이다.
+    static func composed(_ s: String) -> String {
+        let whole = s.precomposedStringWithCanonicalMapping, wide: ClosedRange<UInt32> = 0xFF10...0xFF19
+        guard whole.unicodeScalars.contains(where: { wide.contains($0.value) }) else { return whole }
+        return String(String.UnicodeScalarView(whole.unicodeScalars.map { wide.contains($0.value) ? UnicodeScalar($0.value - 0xFEE0) ?? $0 : $0 }))
+    }
 
     /// Whether the sentence speaks of something past or something ahead. The caller passes it from its own classification of the sentence;
     /// the reader does not guess it. A modifier the sentence states (last · next · this year …) always wins over the hint.

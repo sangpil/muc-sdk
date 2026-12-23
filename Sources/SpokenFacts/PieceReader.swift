@@ -7,6 +7,8 @@ struct PieceReader {
 
     /// 값표와 개수 사이에 서는 낱말의 수 — 더 멀면 다른 것의 개수다.
     private static let reach = 4
+    /// 행사를 쓰지 않았다는 말이 서는 낱말 수.
+    private static let few = 3
     /// 하나 사면 하나를 더 주는 행사의 표시.
     private static let oneFree = "1+1"
     /// 낱말 끝에서 개수를 찾는 글자 수 — 우리말 · 한자어 수 낱말은 이보다 짧다.
@@ -35,7 +37,8 @@ struct PieceReader {
     func read() -> Pieces {
         guard let found = count(from: 0) else { return .none }
         // 「3개 2+1로 샀다」 — 몇 개 값을 냈는지 갈린다. 「커피 두 잔이랑 1+1 과자」의 덤은 딴 물건의 것이고, 「한 봉지 9천 원 1+1」은 하나의 값이다
-        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }) else { return found.pieces }
+        // 「1+1 쿠폰 없이 샀다」 — 쓰지 않은 행사다
+        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }), !said[bundle...].dropFirst().prefix(Self.few).contains(where: { Rx.has($0, words.patterns.bundleOff) }) else { return found.pieces }
         // 「한 봉지 8,900원 1+1 행사라 두 봉지」 — 하나를 사면 하나를 더 준다
         guard bundle < found.at || bundle == found.at + 1 && !Rx.has(said[found.at], words.patterns.besides) else { return found.pieces }
         return said[bundle].hasPrefix(Self.oneFree) && found.pieces == .count(2) ? .count(1) : .unclear
@@ -45,6 +48,7 @@ struct PieceReader {
     private func count(from: Int) -> (pieces: Pieces, at: Int)? {
         for k in from..<max(from, min(said.count, from + Self.reach + 2)) {
             if let head = pieceHead(said[k], k) {
+                if isOthers(k, head) { return (.unclear, k) }
                 let found = !head.isEmpty ? pieces(head, k) : k > 0 && !Rx.has(said[k - 1] + " " + said[k], words.patterns.notPiece) ? pieces(said[k - 1], k - 1) : .none
                 if found != .none { return isAt(k + 1, words.patterns.amongWord) ? chosen(k + 2) : (found, k) }
             }
@@ -56,10 +60,19 @@ struct PieceReader {
 
     /// 여럿 가운데 고른 개수 — 「두 개 빼고」는 고른 것이 아니다.
     private func chosen(_ from: Int) -> (pieces: Pieces, at: Int) {
-        if isAt(from, words.patterns.oneOf) { return (.count(1), from) }
+        if isAt(from, words.patterns.oneOf) { return (isAt(from + 1, words.patterns.butWord) ? .unclear : .count(1), from) }
         guard let found = count(from: from), !isAt(found.at + 1, words.patterns.butWord) else { return (.unclear, from) }
         return found
     }
+
+    /// 딴 물건을 센 수인가(「커피 한 잔에 5천 원인데 맥주 두 잔이랑 커피 한 잔」의 두 잔) — 값을 매긴 물건은 뒤에서 따로 셌다.
+    private func isOthers(_ k: Int, _ head: String) -> Bool {
+        guard let thingName, said[(k + 1)...].contains(where: { $0.hasPrefix(thingName) }) else { return false }
+        return said[..<max(0, head.isEmpty ? k - 1 : k)].contains { !isOwn($0) }
+    }
+
+    /// 값을 매긴 물건이나 값을 이르는 풀이말 · 수인가 — 딴 물건의 이름이 아니다.
+    private func isOwn(_ word: String) -> Bool { word == thingName || Rx.has(word, words.patterns.pieceLead) || number(word) != nil }
 
     private func isAt(_ k: Int, _ pattern: String) -> Bool { k < said.count && Rx.has(said[k], pattern) }
 
@@ -68,7 +81,7 @@ struct PieceReader {
         guard !Rx.has(word, words.patterns.notPiece), let g = Rx.groups(word, words.patterns.pieceApartWord) ?? Rx.groups(word, words.patterns.pieceWord), let found = g.last else { return nil }
         guard let unit, unit != found, !Rx.has(unit + " " + found, words.patterns.sameUnit) else { return g.count > 1 ? g[0] : "" }
         // 「한 잔에 5천 원인데 두 개 시켰다」 — 「개」는 어느 단위에나 쓴다. 딴 물건을 말했으면(「빵 두 개」) 그 물건의 개수다
-        let isPlain = Rx.has(found, words.patterns.anyUnit) && said[..<max(0, g[0].isEmpty ? k - 1 : k)].allSatisfy { $0 == thingName || Rx.has($0, words.patterns.pieceLead) }
+        let isPlain = Rx.has(found, words.patterns.anyUnit) && said[..<max(0, g[0].isEmpty ? k - 1 : k)].allSatisfy(isOwn)
         return isPlain ? g[0] : nil
     }
 

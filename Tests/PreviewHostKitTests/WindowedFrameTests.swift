@@ -152,6 +152,21 @@ struct WindowedFrameTests {
         }
     }
 
+    @Test("알아보는 손 — 큰 장은 띠로 나눠 세어도 이음매의 줄을 빠뜨리거나 두 번 세지 않는다")
+    func theProbeCountsAcrossBands() {
+        let w = 4096, band = UnrenderablePlaceholder.bandArea / w, h = band * 2 + 7, gap = 12, stride = w * 4 + gap
+        var bytes = [UInt8](repeating: 255, count: stride * h)
+        func paint(_ y: Int, _ columns: Range<Int>, _ c: [UInt8]) {
+            for x in columns { for k in 0..<4 { bytes[y * stride + x * 4 + k] = c[k] } }
+        }
+        for y in [0, band - 1, band, band * 2 - 1, band * 2, h - 1] {
+            paint(y, 0..<30, [255, 204, 0, 255])
+            paint(y, (w - 11)..<w, [255, 56, 60, 255])
+        }
+        let told = bytes.withUnsafeBytes { UnrenderablePlaceholder.measure(rgba: $0.baseAddress!, width: w, height: h, stride: stride) }
+        #expect(told == .init(yellow: 180, red: 66, area: w * h))
+    }
+
     @Test("알아보는 손 — 최적화하지 않은 빌드에서도 화면 한 장에 20 ms 를 넘지 않는다(그림마다 돈다)")
     func theProbeIsCheapInADebugBuild() {
         let w = 780, h = 1688, bytes = [UInt8](repeating: 255, count: w * h * 4)
