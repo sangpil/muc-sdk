@@ -76,7 +76,7 @@ extension SpanReader {
             let n = Int(m.g[0]) ?? 1
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "grade", m.range) }
             let s: (D, D)
-            if let u = c.anchor(words.school.universityKey).map({ d($0.start) }) {
+            if let u = words.universityKey.flatMap(c.anchor).map({ d($0.start) }) {
                 // 입학 사건이 있으면 그 해에서 센다 — 늦은 입학 없음 · 쉼 2 는 2학년부터
                 let y = u.y + n - 1
                 s = (D(y, 3, 1), D.last(y + 1 + (n == 1 ? 0 : 2), 2))
@@ -249,18 +249,18 @@ extension SpanReader {
     func anchors(_ key: String, _ c: SpokenReading.Context) -> [SpokenReading.Context.Anchor] {
         let own = c.anchors.filter { $0.key == key }
         guard own.isEmpty else { return own }
-        let periods = words.anchored.filter { $0.endKey == key }.map(\.key)
+        let periods = words.atForms.filter { $0.form.endKey == key }.map(\.event.key)
         return c.anchors.filter { periods.contains($0.key) }.compactMap { a in a.end.map { SpokenReading.Context.Anchor(key: key, start: $0) } }
     }
 
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
     func lifeEvent(_ t: String, _ c: SpokenReading.Context) -> Life? {
         // 기준 사건 — 없으면 지어내지 않고 묻는다
-        for x in words.anchored {
+        for (event, x) in words.atForms {
             guard let m = Rx.first(t, x.pattern), case let (k, r)? = modifier(t, after: m.range) else { continue }
             let who = String(t[..<m.range.lowerBound])
-            guard !belongsToOther(who, shared: x.shared == true) else { continue }
-            guard let a = anchors(x.key, c).min(by: { $0.start < $1.start }) else { return .ask(.needsAnchor, x.key, "lifeEvent", r) }
+            guard !belongsToOther(who, shared: event.shared == true) else { continue }
+            guard let a = anchors(event.key, c).min(by: { $0.start < $1.start }) else { return .ask(.needsAnchor, event.key, "lifeEvent", r) }
             let e = d(a.start)
             if let years = x.years {
                 return .span(S(from: e, to: e.adding(.year, years).adding(.day, -1), rule: "lifeEvent", soft: true, phrase: String(t[r])), r)
@@ -289,7 +289,7 @@ extension SpanReader {
         if let m = Rx.first(t, p.school), mine(m.range), case let (k, r)? = modifier(t, after: m.range) {
             let lv = String(m.g[0].prefix(1)), isEntry = m.g[1] != school.graduationWord
             guard let off = isEntry ? school.entry[lv] : school.graduation[lv] else { return nil }
-            let uni = lv == school.universityLevel ? c.anchor(school.universityKey).map { d($0.start).y } : nil
+            let uni = lv == school.universityLevel ? words.universityKey.flatMap(c.anchor).map { d($0.start).y } : nil
             guard uni != nil || c.birth != nil, let b = birth(c) ?? uni.map({ Birth(day: D($0 - 19, 6, 1)) }) else {
                 return .ask(.needsBirth, nil, "lifeEvent", r)
             }

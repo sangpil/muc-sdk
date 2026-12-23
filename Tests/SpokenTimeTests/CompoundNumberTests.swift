@@ -4,21 +4,9 @@ import Testing
 
 // 겹수 — 「열두 달 뒤」 · 「스물한 해 전」 · 「십이 년 전」은 온전한 수다(뒤 글자만 읽지 않는다). 기준 날 2096-10-10(수) · 시간대 UTC+9 고정 오프셋.
 // 흐린 겹수(「열두어 달」 · 「수십 년」)는 날을 내지 않는다 · 다른 낱말의 끝 글자 「열」(「진열 두 달 뒤」)은 겹수가 아니다.
-// 기대 글은 `CountedFromEventTests` 와 같은 꼴.
+// 기대 글의 꼴은 `Support.swift` 의 `answer`.
 
-/// 맥락 없이 읽은 답의 글 — `CountedFromEventTests` 와 같은 꼴.
-func reading(_ sentence: String, now: String = "2096-10-10", hour: Int = 12, direction: SpokenReading.Direction = .past, in z: TimeZone = zone) -> String {
-    switch SpokenReading.read(sentence, now: day(now, hour: hour, in: z), zone: z, context: .empty, direction: direction) {
-    case .span(let s): return "\(text(s.from, in: z))..\(text(s.to, in: z)) \(s.precision.rawValue) \(s.rule) \(s.soft ? "soft" : "none")"
-    case .ask(let a): return "ask:\(a.reason.rawValue)"
-    case .recurring: return "recurring"
-    }
-}
-
-private let tens = [10: "열", 20: "스물", 30: "서른"]
-private let ones = [1: "한", 2: "두", 3: "세", 4: "네", 5: "다섯", 6: "여섯", 7: "일곱", 8: "여덟", 9: "아홉"]
 private let wholeNumbers = Array(11...19) + [21, 25, 32, 34, 39]
-private func word(_ n: Int) -> String { tens[n / 10 * 10]! + ones[n % 10]! }
 private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
 
 @Suite struct CompoundNumberTests {
@@ -30,7 +18,7 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
                 let direction: SpokenReading.Direction = way == "안에" ? .future : .past
                 let digits = reading("\(n)\(unit) \(way)", direction: direction)
                 #expect(!digits.hasPrefix("ask:"), "숫자 읽기가 선다 — \(n)\(unit) \(way)")
-                #expect(reading("\(word(n)) \(unit) \(way)", direction: direction) == digits, "\(word(n)) \(unit) \(way)")
+                #expect(reading("\(NumberWords.native(n)) \(unit) \(way)", direction: direction) == digits, "\(NumberWords.native(n)) \(unit) \(way)")
             }
         }
     }

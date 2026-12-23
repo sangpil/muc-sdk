@@ -7,6 +7,7 @@ import Foundation
 //   같은 키가 둘 이상                        : 말한 때로 하나가 가려지면 그것 · 아니면 저마다 센 구간을 후보로 묻는다(`conflict`).
 //   지난 일인데 센 날이 오늘 뒤다            : 묻는다(`conflict`).
 //   날을 모른다                              : 그 키를 묻는다(`needsAnchor`). 키가 없는 사건 · 남의 사건은 말한 때가 없으면 날을 내지 않는다.
+//   지난 꼴로 이었다(「결혼했고 두 달 뒤」)    : 뒤 마디가 지난 일이면 위와 같고, 앞일이면 지금에서 센다(`CountedTail.swift`).
 //   말한 때는 사건 낱말에 맞닿은 것만이다(사이에 풀이말 · 꾸밈말이 끼면 그 사건의 때가 아니다). 「몇」으로 센 것은 건드리지 않는다.
 //   이어 센 때(「결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에」 — 두 토막 사이에 풀이말 하나) : 앞 토막의 때를 뒤 토막 앞 사건의 말한 때로 삼아 거리를 더한다.
 //     뒤 토막의 앞 사건에 제 말한 때가 있거나 맥락에 그 날이 하나 있으면 그것에서 센다. 정밀도는 가장 굵은 단위 · 흐림은 하나라도 흐리면 흐림 · 묻기는 그대로 잇는다.
@@ -120,12 +121,19 @@ extension SpanReader {
             let event = countedEvent(segment)
             let eventAt = event.map { wordStart(segment, $0.at) } ?? eventWord(segment, max(0, s.distance(from: open, to: found.lead.lowerBound)))
             let said = saidTime(String(segment.prefix(eventAt)), now: now)
-            if said == nil, event == nil {
+            let after = Rx.has(String(s[found.lead]), p.pastLinkTail) ? linkedTail(String(s[found.whole.upperBound...])) : .past
+            if said == nil, event == nil, after == .past {
                 done = past
                 continue
             }
             let pieceStart = s.index(open, offsetBy: said?.at ?? eventAt)
             let cut = s.distance(from: s.startIndex, to: pieceStart)
+            // 지난 꼴로 이은 뒤가 앞일이면 앞 마디만 가려 지금에서 읽게 하고, 둘로 읽히면 센 거리까지 가려 때를 내지 않는다
+            guard after == .past else {
+                s.replaceSubrange(pieceStart..<(after == .ahead ? head : found.whole.upperBound), with: " " + SpanReader.gap + " ")
+                done = cut + 3
+                continue
+            }
             let links = chained(s, from: found.whole.upperBound)
             var end = links.last?.whole.upperBound ?? found.whole.upperBound
             let steps = ([found] + links).map { $0.count }
@@ -215,15 +223,15 @@ extension SpanReader {
     /// 앞 말의 끝에 선 사건 — 키(남의 사건이면 nil) · 다시 겪었나 · 끝에서 세는가 · 사건 낱말이 시작하는 글자 자리.
     private func countedEvent(_ segment: String) -> (key: String?, again: Bool, end: Bool, at: Int)? {
         let bare = Rx.replacing(segment, p.countedGap, with: ""), e = Rx.strip(bare)
-        for row in words.countedEvents {
+        for (owner, row) in words.afterForms {
             guard let x = Rx.first(e, row.pattern) else { continue }
             let event = SpanReader.unstripped(bare, x.range, in: e)
             let at = bare.distance(from: bare.startIndex, to: event.lowerBound)
             // 다시 겪은 것을 이르는 말은 이 사건에 걸친 것만이다(「둘째를 낳고 이사하고」의 둘째는 이사의 말이 아니다)
             let again = Rx.all(bare, p.countedAgain).contains { $0.lowerBound <= event.lowerBound && event.lowerBound < $0.upperBound }
             let who = String(e[..<x.range.lowerBound])
-            let others = belongsToOther(who, shared: row.shared == true)
-            return (others ? nil : row.key, again, row.end ?? false, at)
+            let others = belongsToOther(who, shared: owner.shared == true)
+            return (others ? nil : owner.key, again, row.end ?? false, at)
         }
         return nil
     }
