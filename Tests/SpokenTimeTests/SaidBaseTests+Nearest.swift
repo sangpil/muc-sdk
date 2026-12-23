@@ -67,7 +67,7 @@ extension SaidBaseTests {
     @Test(arguments: [
         ("2080년에 산 차를 5월에 팔았다. 두 달 뒤에 새 차를 샀다", "2096-07-01..2096-07-31 circa relative soft"),
         ("2085년 3월에 이사했고 주말에 친구를 만났다. 이틀 뒤에 여행을 갔다", "2085-03-03..2085-04-02 circa relative soft"),
-        ("2085년에 이사했고 20일에 짐을 풀었다. 사흘 뒤에 출근했다", "2085-01-04..2086-01-03 circa relative soft"),
+        ("2085년에 이사했고 20일에 짐을 풀었다. 사흘 뒤에 출근했다", "2085-01-01..2085-12-31 year absolute none"),
     ])
     func aSmallTimeNeedsAClearOneBeforeIt(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
@@ -149,6 +149,29 @@ extension SaidBaseTests {
     ])
     func aLookBackIsNotTheAnswer(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
+    /// 나이 · 해 · 철처럼 두 달이 넘는 때를 한 달에 못 미치게 가면 그 때를 벗어나지 않는다 — 구간을 밀지 않고 말한 때가 답이다.
+    @Test(arguments: [
+        ("2085년에 입원했는데 사흘 뒤에 퇴원했어", "2085-01-01..2085-12-31 year absolute none"),
+        ("2085년 여름에 이사했고 이튿날 취직했다", "2085-06-01..2085-08-31 circa absolute+season soft"),
+        ("2080년대에 이사했고 그 이틀 뒤에 취직했다", "2080-01-01..2089-12-31 period absolute soft"),
+        ("2085년 여름에 이사했다. 이튿날 개업했다. 이틀 뒤에 문을 닫았다", "2085-06-01..2085-08-31 circa absolute+season soft"),
+        ("작년에 입학했는데 일주일 뒤 전학을 갔다", "2095-01-01..2095-12-31 year relative none"),
+        ("2085년에 이사했고 두 달 뒤에 취직했다", "2085-03-01..2086-02-28 circa relative soft"),
+        ("2085년 3월에 이사했고 사흘 뒤에 취직했다", "2085-03-04..2085-04-03 circa relative soft"),
+        ("2085년 여름으로부터 이틀 뒤", "2085-06-03..2085-09-02 circa relative soft"),
+    ])
+    func aShortStepStaysInAWideTime(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence) == expect, "\(sentence)")
+    }
+
+    /// 나이 · 학교 시절 뒤의 걸린 시간은 그 나이 · 시절 그대로다.
+    @Test func aShortStepStaysInTheAge() {
+        let adult = SpokenReading.Context(birth: day("1995-05-20"), anchors: [])
+        #expect(told("열여덟에 가출 시도했는데 하루 만에 돌아옴", context: adult) == "2012-01-01..2013-12-31 period age soft")
+        let pupil = SpokenReading.Context(birth: day("2070-05-20"), anchors: [])
+        #expect(told("고등학교 때 입원했는데 일주일 뒤 퇴원했다", context: pupil) == "2086-03-01..2089-02-28 period schoolStage soft")
     }
 
     /// 걸음에 맞닿은 기록의 사건(「이듬해에 결혼하고」)은 그 때 안의 날에서 세고, 그 때 밖이면 말한 걸음에서 센다.

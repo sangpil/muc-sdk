@@ -29,7 +29,8 @@ extension SpanReader {
         /// 「N 만에」인가 — 다시 만난 일이면 지난번부터 센 길이다.
         var again = false
     }
-    private enum Verdict { case count, said, until, now, unknown, unread }
+    /// `.modifier` = 앞의 때가 이름씨를 꾸밀 뿐이라 가리고 지금에서 센다 — `.now` 와 달리 「다음 …」의 걸음도 앞의 때를 남기지 않는다.
+    private enum Verdict { case count, said, until, now, modifier, unknown, unread }
     private typealias Edit = (at: Range<String.Index>, new: String)
 
     /// 거리를 차례로 보며 드는 것 — 바꿀 자리 · 지금의 셀 자리와 그 앞 마디의 때들 · 읽은 데까지 · 바로 앞의 세지 않은 거리(그 글도 다음 거리의 셀 자리가 된다 — 「다음 달 5일에 … 사흘 뒤」).
@@ -78,7 +79,7 @@ extension SpanReader {
             if walk.lost, verdict == .count || verdict == .unknown { verdict = .said }
             // 「그저께 형은 병원에 다음 주에 갈 거다」 — 앞의 때를 지우지 않고 읽는 차례가 견준다
             if step.loose, verdict == .now { verdict = .unread }
-            walk.left = verdict == .unread || verdict == .now ? step : nil
+            walk.left = [.unread, .now, .modifier].contains(verdict) ? step : nil
             settle(verdict, s, step, at, &walk, now: now, context)
         }
         return walk.written(s)
@@ -113,7 +114,7 @@ extension SpanReader {
             let found = step.total.flatMap { reading(s, step, at, $0, now: now) }
             walk.edits.append((step.spot.lowerBound..<(found?.end ?? step.spot.upperBound), SpanReader.hole))
             if let found, case .span = found.answer { walk.origin = Origin(base: found.base, answer: found.answer, piece: at.piece.lowerBound..<found.end, phrase: found.phrase) }
-        case .now:
+        case .now, .modifier:
             // 앞 마디를 통째로 가린다 — 사건 낱말(「이사했고」)이 남으면 거리가 그 사건에 걸린다
             let open = direction == .past ? sentenceStart(s, before: step.spot.lowerBound, from: s.startIndex) ?? s.startIndex : s.startIndex
             // 지난 일의 글에서 앞 문장에 말한 때가 따로 있으면 그 때가 이 글의 때다 — 이 문장의 때와 거리만 가린다. 이름씨를 꾸미는 때는 이 글의 때가 아니다
@@ -210,7 +211,11 @@ extension SpanReader {
         if present, !coming, !step.pointing { return direction == .future ? .now : .unread }
         // 「다음 주」는 앞의 때에 일어난 일이 따로 있을 때만 거기서 센다(「그저께 형은 편지를 다음 주에 받았다」는 때가 둘이다)
         if step.loose, coming && !happens || present || deed == nil && !closed && !at.event && at.mark == nil && !isChoice(between, after: at.phrase) { return .unread }
-        return beside && !at.event && Rx.has(between, p.restates) || staysSaid(step, at, between, rest) || drifts(step, at, between, context) ? .said : deed == true ? .unknown : .count
+        if beside && !at.event && Rx.has(between, p.restates) || staysSaid(step, at, between, rest) || drifts(step, at, between, context) { return .said }
+        if deed == true { return .unknown }
+        // 앞일의 글에서 지난 때가 이름씨를 꾸미기만 하면(「지난주에 산 우유 사흘 뒤 만료」) 셀 자리가 아니다 — 뒤를 지난 일로 말하지 않았으면 지금에서 센다
+        let memo = direction == .future && !coming && !step.pointing && !closed && !at.event && at.answer == nil && at.base.said?.rule.hasPrefix("relative") == true
+        return memo && belongsToNoun(String(whole.prefix(SpanReader.originReach))) && !saysPast(after: rest) ? .modifier : .count
     }
 
     /// 앞의 때에서 간 걸음이 오늘이나 그 뒤에 닿는가 — 앞일은 지난 때에 닿지 않는다(「재작년에 이사했고 그다음 달에 결혼할 거야」).

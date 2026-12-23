@@ -172,4 +172,24 @@ extension SaidBaseTests {
     func readingAheadCountsAnAsideFromNow(_ sentence: String, _ expect: String) {
         #expect(reading(sentence, direction: .future) == expect, "\(sentence)")
     }
+
+    /// 앞일의 메모에서 지난 상대 때가 이름씨를 꾸미기만 하면 지금에서 센다 — 「다음 …」의 걸음도 같다.
+    @Test(arguments: [
+        ("지난주에 산 우유 사흘 뒤 만료", "2096-10-13..2096-10-13 exact relative none"),
+        ("지난주에 산 우유 다음 주 만료", "2096-10-15..2096-10-21 month relative none"),
+        ("지난달부터 다니는 학원 일주일 뒤 종강", "2096-10-17..2096-10-17 exact relative none"),
+        ("어제 받은 서류 다음 주에 제출", "2096-10-15..2096-10-21 month relative none"),
+        ("지난달에 시작한 공사 다음 달 마무리", "2096-11-01..2096-11-30 month relative none"),
+        ("작년에 빌린 돈 두 달 뒤 갚기로", "2096-12-01..2096-12-31 month relative none"),
+        ("작년 2월 말에 새로 산 차를 다음 달엔 쉬고 며칠 뒤 귀국함", "2096-11-01..2096-11-30 month relative none"),
+    ])
+    func aMemoAheadIsCountedFromNow(_ sentence: String, _ expect: String) {
+        #expect(reading(sentence, direction: .future) == expect, "\(sentence)")
+    }
+
+    /// 뒤를 지난 일로 말했거나 지난 일을 읽으면 꾸민 때에서 센다.
+    @Test func aDoneDeedIsStillCountedFromTheModifyingTime() {
+        #expect(reading("지난주에 산 우유 사흘 뒤에 버렸다", direction: .future) == "2096-10-04..2096-10-10 circa relative soft")
+        #expect(reading("지난주에 산 우유 사흘 뒤 만료") == "2096-10-04..2096-10-10 circa relative soft")
+    }
 }
