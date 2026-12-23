@@ -1,19 +1,80 @@
 import Foundation
 import SpokenBase
 
+/// 말한 금액 하나와 그것을 말하는 자리.
+struct Told {
+    let amount: Amount
+    /// 금액에 딸린 돈 이름부터 그 말이 끝나는 자리까지(「월급 5만 원 받았다」) — 다음 금액의 돈 이름이나 문장 끝 앞에서 끝난다.
+    let span: Range<Int>
+    /// 다음 금액이 같은 문장에 바로 이어진다.
+    let goesOn: Bool
+    /// 금액부터의 자리.
+    var about: Range<Int> { amount.range.lowerBound..<span.upperBound }
+    /// 금액 뒤의 자리.
+    var rest: Range<Int> { amount.range.upperBound..<span.upperBound }
+
+    /// 금액마다 그것을 말하는 자리 — 다음 금액에 딸린 돈 이름은 다음 금액의 것이다(「택시비 3만 원, 월급 5만 원 받았다」).
+    static func read(_ text: MoneyText, _ amounts: [Amount]) -> [Told] {
+        var from = 0
+        let leads = amounts.map { a in
+            defer { from = a.range.upperBound }
+            return text.lead(a.range.lowerBound, from: from)
+        }
+        return amounts.indices.map { k in
+            let isLast = k + 1 == amounts.count, next = isLast ? text.c.count : leads[k + 1]
+            var end = amounts[k].range.upperBound
+            while end < next, !Sentence.ends(text.c, end) { end += 1 }
+            return Told(amount: amounts[k], span: leads[k]..<end, goesOn: !isLast && end == next)
+        }
+    }
+}
+
 /// 돈을 읽는 손들이 함께 보는 글 — 자리는 글자의 차례로 세고, 꼴은 그 자리에서 잘라 낸 짧은 글에 맞춘다.
 struct MoneyText {
+    struct Word { let text: String; let range: Range<Int> }
+
+    /// 금액의 앞뒤를 보는 길이 — 꼴을 맞추기에 넉넉하고, 긴 글에서도 금액마다 드는 품이 같다.
+    static let reach = 40
+
+    let s: String
     let c: [Character]
     let words: FactWords
+    /// 글자마다 그 글자가 든 낱말의 자리 — 낱말의 글자가 아니면 빈 자리다. 한 번 훑어 든다(띄어 쓰지 않은 긴 글에서 자리마다 다시 훑지 않는다).
+    private let runs: [Range<Int>]
     var p: FactWords.Patterns { words.patterns }
+
+    init(_ sentence: String, words: FactWords) {
+        s = words.slang.reduce(Hangul.composed(sentence)) { $0.contains($1.key) ? $0.replacingOccurrences(of: $1.key, with: $1.value) : $0 }
+        c = Array(s)
+        self.words = words
+        runs = Self.runs(c)
+    }
+
+    private static func runs(_ c: [Character]) -> [Range<Int>] {
+        var out: [Range<Int>] = [], i = 0
+        out.reserveCapacity(c.count)
+        while i < c.count {
+            let to = c[i...].firstIndex { !Hangul.isWord($0) } ?? c.count
+            out += to > i ? [Range<Int>](repeating: i..<to, count: to - i) : [i..<i]
+            i = max(to, i + 1)
+        }
+        return out
+    }
 
     subscript(_ r: Range<Int>) -> String { String(c[r]) }
 
-    /// `i` 부터의 글(꼴을 맞추기에 넉넉한 길이까지).
-    func after(_ i: Int) -> String { self[min(i, c.count)..<min(i + 40, c.count)] }
+    /// `i` 부터의 글.
+    func after(_ i: Int) -> String { self[min(i, c.count)..<min(i + Self.reach, c.count)] }
 
-    /// `i` 바로 앞의 글 — `from` 앞으로는 가지 않는다.
+    /// `i` 바로 앞의 짧은 글 — `from` 앞으로는 가지 않는다.
     func before(_ i: Int, from: Int = 0) -> String { self[max(from, i - 12)..<i] }
+
+    /// `i` 앞의 글 — 문장의 처음이나 `from` 부터.
+    func lead(to i: Int, from: Int) -> String {
+        var at = i
+        while at > max(from, i - Self.reach), !Sentence.ends(c, at - 1) { at -= 1 }
+        return self[at..<i]
+    }
 
     /// `i` 가 든 문장.
     func sentence(_ i: Int) -> Range<Int> {
@@ -32,9 +93,41 @@ struct MoneyText {
         return i - (Rx.first(near, p.moneyLead).map { near[$0.range].count } ?? 0)
     }
 
-    /// 말이 이르는 돈의 방향 — 나간 말이 들어온 말을 이긴다 · 말이 없으면 nil.
-    func way(_ s: String) -> SpokenMoney.Direction? {
-        if Rx.has(s, p.outgoing) { return .outgoing }
-        return Rx.has(s, p.incoming) ? .incoming : nil
+    /// 꼴이 맞은 자리 모두 — 앞자리에서 이어 센다(처음부터 다시 세면 긴 글에서 느려진다).
+    func places(_ pattern: String) -> [Range<Int>] {
+        var at = s.startIndex, n = 0
+        return Rx.all(s, pattern).map { r in
+            let from = n + s.distance(from: at, to: r.lowerBound)
+            (at, n) = (r.upperBound, from + s.distance(from: r.lowerBound, to: r.upperBound))
+            return from..<n
+        }
+    }
+
+    /// `i` 가 든 낱말.
+    func word(_ i: Int) -> Word {
+        let r = wordRange(i)
+        return Word(text: self[r], range: r)
+    }
+
+    /// `i` 가 든 낱말의 자리 — 낱말의 글자가 아니면 앞뒤에 붙은 낱말까지다.
+    func wordRange(_ i: Int) -> Range<Int> {
+        guard runs[i].isEmpty else { return runs[i] }
+        let from = i > 0 && !runs[i - 1].isEmpty ? runs[i - 1].lowerBound : i
+        return from..<(i + 1 < c.count && !runs[i + 1].isEmpty ? runs[i + 1].upperBound : i + 1)
+    }
+
+    /// `i` 가 든 낱말 앞의 낱말들 — 가까운 것부터 문장의 처음까지(`most` 개 안에서).
+    func wordsBefore(_ i: Int, most: Int = 14) -> [Word] {
+        var out: [Word] = [], at = wordRange(i).lowerBound
+        while out.count < most {
+            while at > 0, !Hangul.isWord(c[at - 1]) {
+                if Sentence.ends(c, at - 1) { return out }
+                at -= 1
+            }
+            guard at > 0 else { return out }
+            out.append(word(at - 1))
+            at = out[out.count - 1].range.lowerBound
+        }
+        return out
     }
 }

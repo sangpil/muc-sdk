@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpokenTime
 
-// 앞 사건의 이음 꼴 — 지난 꼴(-았고 · -았는데)과 -아 는 -고 · -아서 와 같은 답 · 지난 꼴 뒤가 앞일이면 지금에서 센다 · 둘로 읽히면 때를 내지 않는다.
+// 앞 사건의 이음 꼴 — 지난 꼴(-았고 · -았는데)과 -아 는 -고 · -아서 와 같은 답 · 지난 꼴 뒤가 앞일이면 지금에서 센다 · 지금 꼴이라 둘로 읽히면 때를 내지 않는다 · 계획이면 말한 때다.
 // 기준 날 2096-10-10 · 맥락: none = 기록 없음 · kept = 결혼과 대학 · 날은 합성 값.
 
 private let kept = SpokenReading.Context(birth: nil, anchors: [
@@ -74,9 +74,16 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
     }
 
     /// 지금에서 세는지 그 사건에서 세는지 갈리지 않는 말 — 거리에서 날을 지어내지 않는다.
-    @Test(arguments: ["이사해", "이사한다", "이사하기로 했어", "이사하려고 했어", "이사 가려 했다", "이사하려 했어", "이사하려 했던 것 같아", "살았던 집을 팔기로 했다"])
+    @Test(arguments: ["이사해", "이사한다"])
     func unsureDeeds(_ tail: String) {
         #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("이사", context: .empty))
+    }
+
+    /// 하기로 · 하려고 한 일은 일어난 일이 아니다 — 말한 때 그대로다.
+    @Test(arguments: ["이사하기로 했어", "이사하려고 했어", "이사 가려 했다", "이사하려 했어", "이사하려 했던 것 같아", "살았던 집을 팔기로 했다"])
+    func plannedDeeds(_ tail: String) {
+        #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == "2095-01-01..2095-12-31 year relative none")
+        #expect(told("결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("이사", context: .empty), "말한 때가 없다")
     }
 
     @Test func pinnedDays() {

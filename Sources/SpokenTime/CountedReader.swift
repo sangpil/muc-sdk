@@ -9,7 +9,11 @@ import SpokenBase
 //   지난 일인데 센 날이 오늘 뒤다            : 묻는다(`conflict`).
 //   날을 모른다                              : 그 키를 묻는다(`needsAnchor`). 키가 없는 사건 · 남의 사건은 말한 때가 없으면 날을 내지 않는다.
 //   지난 꼴로 이었다(「결혼했고 두 달 뒤」)    : 뒤 마디가 지난 일이면 위와 같고, 앞일이면 지금에서 센다(`CountedTail.swift`).
-//   말한 때는 사건 낱말에 맞닿은 것만이다(사이에 풀이말 · 꾸밈말이 끼면 그 사건의 때가 아니다). 「몇」으로 센 것은 건드리지 않는다.
+//   말한 때가 있는데 거리가 이 글의 일이 일어난 때가 아니다(「작년에 결혼했는데 두 달 뒤에 있을 시험」) : 거리만 가리고 말한 때 그대로 읽는다(`aside`).
+//   「A로부터 N 뒤」                          : 말한 때 A 에서 센다 — 뒤에 지난 일이 없으면 밝혀 말한 자리라 센 날이 오늘 뒤여도 묻지 않는다.
+//   사건에 맞닿지 않은 거리                  : 앞에 말한 때에서 센다(`CountedSaid.swift`).
+//   말한 때는 사건 낱말에 맞닿은 것만이다 — 나이 · 학년도 때다(「서른 살에 결혼했고」). 사이에 다른 말이 끼고 그 사건의 날을 모르면
+//     거리만 남겨 `CountedSaid.swift` 의 차례가 센다. 「몇」으로 센 것은 건드리지 않는다.
 //   이어 센 때(「결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에」 — 두 토막 사이에 풀이말 하나) : 앞 토막의 때를 뒤 토막 앞 사건의 말한 때로 삼아 거리를 더한다.
 //     뒤 토막의 앞 사건에 제 말한 때가 있거나 맥락에 그 날이 하나 있으면 그것에서 센다. 정밀도는 가장 굵은 단위 · 흐림은 하나라도 흐리면 흐림 · 묻기는 그대로 잇는다.
 
@@ -23,58 +27,35 @@ extension SpanReader {
         let answer: Answer
         /// 토막의 글(빈칸 없이) — `phrase` 에는 자리표 대신 이 글을 낸다.
         let phrase: String
+        /// 센 자리 — 고름으로 이은 뒤 거리(「사흘 뒤인가 열흘 뒤」)도 여기서 센다.
+        let from: Base
     }
     /// 첫 자리표 글자(사용자 정의 영역) — 입력에 있던 것은 걷고 읽는다.
     static let markBase: UInt32 = 0xE000
     static func mark(_ i: Int) -> String { String(UnicodeScalar(markBase + UInt32(i))!) }
     static func isMark(_ c: Unicode.Scalar) -> Bool { (markBase..<0xF900).contains(c.value) }
+    /// 센 자리도 물을 것도 모르는 토막의 자리표 — 꾸미는 때를 가린 뒤 가름 글자로 바뀐다.
+    static let unknownMark = mark(0x18FE)
+    /// 가린 토막의 자리 — 둘레의 낱말이 붙지 않는다.
+    static let hole = " " + gap + " "
     /// 말한 글자인가 — 글자 · 수 · 센 토막의 자리표.
     static func isSaid(_ c: Character) -> Bool { c.isLetter || c.isNumber || c.unicodeScalars.contains(where: isMark) }
 
-    enum Way: Sendable { case after, before, within }
-    /// 이어 센 거리(「전」은 음수) — 단위는 가장 굵은 토막의 것 · 흐림은 하나라도 흐리면 · 「안에」가 하나라도 있으면 구간.
-    ///   토막은 말한 차례로 달력에 더한다(1월 30일의 「하루 뒤 · 한 달 뒤」는 1월 31일에서 한 달이다).
-    struct Total: Sendable {
-        typealias Step = (months: Int, days: Int)
-        private var steps: [(early: Step, late: Step)] = []
-        var unit = DistanceUnit.day
-        var soft = false, within = false
-        /// 「안에」 토막이 열두 달 이상의 달 거리인가 — 끝은 그 날의 전날이다.
-        private(set) var closesYear = false
-
-        mutating func add(_ n: Distance, _ way: Way, soft said: Bool) {
-            switch way {
-            case .after: steps.append((n.lo, n.hi))
-            case .before: steps.append(((-n.hi.months, -n.hi.days), (-n.lo.months, -n.lo.days)))
-            case .within: steps.append(((0, 0), n.hi))
-            }
-            unit = max(unit, n.unit)
-            within = within || way == .within
-            closesYear = closesYear || way == .within && n.hi.months >= 12 && n.hi.days == 0
-            soft = soft || said || n.approximate || way == .within
-        }
-        /// `a` 에서 이른 쪽 · 늦은 쪽으로 센 날.
-        func early(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.early.months).adding(.day, $1.early.days) } }
-        func late(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.late.months).adding(.day, $1.late.days) } }
-    }
-    /// 센 거리를 재는 곳 — 사건의 키 · 맥락의 날(말한 때가 있으면 그 안의 것) · 말한 때.
-    private struct Base {
-        let key: String?
-        let days: [D]
-        let said: S?
-    }
-
-    /// 토막 하나 — 맞은 자리 · 앞 말의 끝(이어 주는 꼴과 빈칸) · 센 수 · 흐림 낱말 · 방향.
+    /// 사건에 맞닿은 토막 하나 — 맞은 자리 · 앞 말의 끝(이어 주는 꼴과 빈칸) · 센 수 · 흐림 낱말 · 방향.
     private struct Found {
         let whole: Range<String.Index>
         let lead: Range<String.Index>
         let count: String
         let soft: Bool
         let way: Way
+        /// 돌(「결혼 10주년」)인가 — 그 앞에 말한 때는 돌이 든 때다.
+        var yearly = false
+        /// 「…한 지 N 만에 · 입사 N 만에」인가 — 그 앞에 말한 때는 이 사건의 때이거나 뒤의 일의 때다.
+        var since = false
     }
 
     /// 센 토막 꼴 하나의 다음 자리 — 글을 바꾸지 않고 앞으로만 가므로, 지나지 않은 자리는 다시 찾지 않는다(긴 글에서 남은 글을 거듭 훑지 않는다).
-    private struct Upcoming {
+    struct Upcoming {
         let pattern: String
         private var hit: (range: Range<String.Index>, g: [Range<String.Index>?])?
         private var spent = false
@@ -94,10 +75,11 @@ extension SpanReader {
         for i in upcoming.indices {
             guard let m = upcoming[i].next(s, from: from), m.g.count >= 4, let lead = m.g[0], let count = m.g[1], let way = m.g[3] else { continue }
             if let b = best, b.whole.lowerBound <= m.range.lowerBound { continue }
-            let said = String(s[way])
-            best = Found(whole: m.range, lead: m.range.lowerBound..<lead.upperBound, count: String(s[count]),
+            let said = String(s[way]), yearly = Rx.has(said, p.countedYearsWay)
+            best = Found(whole: m.range, lead: m.range.lowerBound..<lead.upperBound, count: s[count] + (yearly ? words.yearSuffix : ""),
                          soft: m.g[2] != nil || (m.g.count > 4 && m.g[4] != nil),
-                         way: said == words.before ? .before : Rx.has(said, p.withinTail) ? .within : .after)
+                         way: said == words.before ? .before : Rx.has(said, p.withinTail) ? .within : .after, yearly: yearly,
+                         since: Rx.has(said, p.againWay) && Rx.has(String(s[m.range.lowerBound..<lead.upperBound]), p.sinceLead))
         }
         return best
     }
@@ -109,8 +91,9 @@ extension SpanReader {
             // 끝 낱말(차례 말 「나서 · 지 · 뒤」 밖)은 뒤 토막의 것이고 그 앞에는 풀이말 · 꾸밈말이 없어야 한다
             let said = s[lead].split(separator: " ").map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !Rx.has($0, p.chainMarker) }
             guard !said.dropLast().contains(where: { SpanReader.pastPredicate($0) || Rx.has($0, p.chainPredicate) || Rx.has($0, p.chainAdnominal) }) else { break }
-            let within = Rx.has(String(s[way]), p.withinTail)
-            guard !(within && Rx.has(String(s[count]), p.countedThisWeek)) else { break }
+            // 고쳐 말한 거리(「두 달 뒤 말고 석 달 뒤에」)와 제 걸음이 있는 일(「사흘 뒤에도 열흘 뒤에도 앓았고 두 주 뒤에」) 뒤는 잇지 않는다
+            let within = Rx.has(String(s[way]), p.withinTail), between = String(s[at..<lead.upperBound])
+            guard !(within && Rx.has(String(s[count]), p.countedThisWeek)), !Rx.has(between, p.stepInstead), !Rx.has(between, p.stepAfter), !Rx.has(between, p.stepNamed) else { break }
             out.append(Found(whole: m.range, lead: at..<lead.upperBound, count: String(s[count]),
                              soft: m.g[2] != nil || (m.g.count > 4 && m.g[4] != nil),
                              way: within ? .within : .after))
@@ -119,134 +102,217 @@ extension SpanReader {
         return out
     }
 
-    /// 센 토막을 자리표 글자로 바꾼 글 — 답은 `counted` 에 든다. 사건의 키도 말한 때도 없는 토막은 그대로 둔다(뒤의 가림이 읽는다).
+    /// 센 토막을 자리표 글자로 바꾼 글 — 답은 `counted` 에 든다. 사건에 맞닿은 거리를 먼저 세고, 남은 거리를 앞에 말한 때에서 센다.
     mutating func countFromEvents(_ text: String, now: Date, context: SpokenReading.Context) -> String {
-        guard ["countedAfter", "countedBefore", "countedNoun"].contains(where: { words.may($0, text) }) else { return text }
-        let s = String(String.UnicodeScalarView(text.unicodeScalars.filter { !(SpanReader.markBase..<0xF900).contains($0.value) }))
-        var upcoming = [("countedAfter", p.countedAfter), ("countedBefore", p.countedBefore), ("countedNoun", p.countedNoun)]
+        let s = Rx.oneSpace(String(String.UnicodeScalarView(text.unicodeScalars.filter { !(SpanReader.markBase..<0xF900).contains($0.value) })))
+        let counted = countFromSaid(countFromLinked(s, now: now, context: context), now: now, context: context)
+        return hidingNounTimes(counted, now: now, context: context).replacingOccurrences(of: SpanReader.unknownMark, with: SpanReader.hole)
+    }
+
+    /// 사건에 맞닿은 거리(「결혼하고 세 달 뒤」)를 세어 바꾼 글 — 사건의 키도 말한 때도 없는 토막은 그대로 둔다.
+    private mutating func countFromLinked(_ s: String, now: Date, context: SpokenReading.Context) -> String {
+        var upcoming = [("countedAfter", p.countedAfter), ("countedBefore", p.countedBefore), ("countedNoun", p.countedNoun), ("countedYears", p.countedYears)]
             .filter { words.may($0.0, s) }.map { Upcoming($0.1) }
         var start = s.startIndex   // 이 자리 앞은 다 읽었다
         var out = "", kept = s.startIndex   // 바꾼 글 · 원문에서 거기 옮긴 자리
-        var length = 0   // `out` 의 글자 수
-        var touched: [Int] = []   // 센 토막이 선 글자 자리 — 뒤의 바꿈은 늘 그 뒤라 자리가 밀리지 않는다
-        // 토막을 새 글자로 바꾸고 그 뒤부터 읽는다 — 돌려주는 것은 바꾼 글에서 그 토막의 글자 자리
-        func swap(_ piece: Range<String.Index>, _ new: String) -> Int {
-            let lead = s[kept..<piece.lowerBound]
-            let at = length + lead.count
-            out += lead
-            out += new
-            length = at + new.count
+        var passed: String.Index?   // 앞에 말한 때에서 세게 둔 마지막 거리의 끝
+        var seen: Seen = (s.startIndex, nil)
+        // 토막을 새 글자로 바꾸고 그 뒤부터 읽는다
+        func swap(_ piece: Range<String.Index>, _ new: String) {
+            out += s[kept..<piece.lowerBound] + new
             kept = piece.upperBound
             start = piece.upperBound
-            return at
         }
-        let hole = " " + SpanReader.gap + " "
         while counted.count < SpanReader.most, let found = nextCounted(s, from: start, &upcoming) {
-            let past = found.whole.upperBound
+            let past = found.whole.upperBound, lead = String(s[found.lead])
             // 「이 주 안에」는 두 주인지 이번 주인지 갈리지 않아 세지 않는다
             guard !(found.way == .within && Rx.has(found.count, p.countedThisWeek)) else { start = past; continue }
-            // 앞 말 — 이 문장의 처음부터 센 수 앞까지
-            let head = found.lead.upperBound, before = String(s[start..<head])
-            let open = Rx.all(before, p.sentenceEnd).last.map { s.index(start, offsetBy: before.distance(from: before.startIndex, to: $0.upperBound)) } ?? start
-            let segment = String(s[open..<head])
-            let event = countedEvent(segment)
-            let eventAt = event.map { wordStart(segment, $0.at) } ?? eventWord(segment, max(0, s.distance(from: open, to: found.lead.lowerBound)))
-            let said = saidTime(String(segment.prefix(eventAt)), now: now)
-            let after = Rx.has(String(s[found.lead]), p.pastLinkTail) ? linkedTail(s[found.whole.upperBound...]) : .past
-            if said == nil, event == nil, after == .past {
+            let front = front(s, from: start, found, &seen, now: now, context)
+            // 「…기 N 전」의 모르는 말은 「떠나기」인지 「딸기」인지 갈리지 않는다 — 맞닿아 말한 때가 있을 때만 센다
+            if front.said == nil, Rx.has(lead, p.anyBefore), !Rx.has(lead, p.knownBefore), front.event == nil, !front.school { start = past; continue }
+            let after = Rx.has(lead, p.pastLinkTail) ? linkedTail(s[past...]) : .past
+            // 「…하면」은 셀 날을 알 때만 이 셈이다 · 「작년에 결혼 30주년」의 작년은 돌이 든 때라 말한 때 그대로 읽는다
+            let known = front.said != nil || front.school || !Rx.has(lead, p.ifLink) || !base(front.event, said: nil, context).days.isEmpty
+            // 아직 오지 않은 돌(「결혼 10주년을 준비했다」)은 이 글의 때가 아니다
+            if found.yearly && (front.told || Rx.has(String(s[found.lead.upperBound...].prefix(SpanReader.tailReach)), p.yearsAhead)) || front.said == nil && !front.school && front.event == nil && after == .past || !known {
                 start = past
                 continue
             }
-            let pieceStart = s.index(open, offsetBy: said?.at ?? eventAt)
-            // 지난 꼴로 이은 뒤가 앞일이면 앞 마디만 가려 지금에서 읽게 하고, 둘로 읽히면 센 거리까지 가려 때를 내지 않는다
-            guard after == .past else {
-                _ = swap(pieceStart..<(after == .ahead ? head : past), hole)
+            if after == .past || after == .ahead, found.way == .after, !found.yearly, !Rx.has(String(s[past...].prefix(8)), p.stepEnd), leaves(s, front, from: start, passed: passed == start, now: now, context) {
+                start = past
+                passed = past
                 continue
             }
-            let links = chained(s, from: found.whole.upperBound)
-            var end = links.last?.whole.upperBound ?? found.whole.upperBound
-            let steps = ([found] + links).map { $0.count }
-            guard !steps.contains(where: { Rx.has($0, p.countedFew) }), let first = words.distance(found.count) else {
-                // 「몇」으로 센 것은 세지 않는다 — 이어 센 토막이 있으면 그 때도 모르니 함께 가린다(기준 시각에서 세지 않는다)
-                if links.isEmpty { start = past; continue }
-                touched.append(swap(pieceStart..<end, hole))
+            if let piece = hidden(s, found, front, after, now: now) {
+                swap(piece, SpanReader.hole)
                 continue
             }
-            var from = base(event, said: said?.time, context)
-            var total = Total()
-            total.add(first, found.way, soft: found.soft)
-            var at = found.whole.upperBound
-            // 이어 센 때는 앞 토막이 세기 시작한 때보다 이르지 않다(「전」으로 센 첫 토막은 닿은 때부터)
-            var floor = from.days.first ?? from.said?.from
-            if found.way == .before, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) {
-                floor = floor.map { min($0, reached.from) }
+            if front.said == nil, front.school {
+                swap(front.start..<past, keep(.ask(.needsBirth, nil, []), s[front.start..<past], from: base(nil, said: nil, context)))
+                continue
             }
-            for link in links {
-                guard let n = words.distance(link.count) else { end = at; break }
-                let between = String(s[at..<link.lead.upperBound])
-                let own = countedEvent(between)
-                let bare = Rx.replacing(between, p.countedGap, with: "")
-                let ownAt = own.map { wordStart(between, $0.at) } ?? eventWord(bare, bare.count)
-                let ownSaid = saidTime(String(between.prefix(ownAt)), now: now)
-                let next = base(own, said: ownSaid?.time, context)
-                if ownSaid != nil || next.key != nil && next.days.count == 1 && floor.map({ next.days[0] >= $0 }) ?? true {
-                    from = next
-                    total = Total()
-                    floor = from.days.first ?? from.said?.from
-                } else if next.days.count > 1, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) {
-                    // 같은 키가 둘 이상이면 앞 토막의 때 안의 것이 하나일 때 그 날에서
-                    let inner = next.days.filter { $0 >= reached.from && $0 <= reached.to }
-                    if inner.count == 1 {
-                        from = Base(key: next.key, days: inner, said: nil)
-                        total = Total()
-                        floor = inner[0]
-                    }
-                }
-                total.add(n, link.way, soft: link.soft)
-                at = link.whole.upperBound
+            let links = chained(s, from: past)
+            guard !([found] + links).contains(where: { Rx.has($0.count, p.countedFew) }), let first = words.distance(found.count) else {
+                // 「몇」으로 센 것은 세지 않는다 — 이어 센 토막이 있으면 그 때도 모르니 함께 가린다(기준 시각에서 세지 않는다) · 말한 때가 있으면 `countFromSaid` 가 가른다
+                if let last = links.last, !front.told { swap(front.start..<last.whole.upperBound, SpanReader.unknownMark) } else { start = past }
+                continue
             }
-            let phrase = Rx.strip(String(s[pieceStart..<end]))
-            guard let answer = answer(from, total, phrase: phrase, now: now) else {
+            var (from, total, end) = carried(s, found, first, links, front, now: now, context)
+            let early = outruns(from, s[end...], now: now)
+            from.stated = from.stated && !saysPast(after: s[end...])
+            guard let reached = early ? .ask(.conflict, from.key, []) : answer(from, total, phrase: Rx.strip(String(s[front.start..<end])), now: now) else {
                 // 남의 사건 · 다시 겪은 사건에 말한 때가 없다 — 날을 내지 않는다
-                touched.append(swap(pieceStart..<end, hole))
+                swap(front.start..<end, SpanReader.unknownMark)
                 continue
             }
-            touched.append(swap(pieceStart..<end, SpanReader.mark(counted.count)))
-            counted.append(Counted(answer: answer, phrase: phrase))
+            // 「어제 헤어진 지 1년 만에 봤다」 — 말한 때에서 세면 앞날이니 그 때는 뒤의 일의 때다
+            if found.since, front.told, links.isEmpty, !early, case .ask(.conflict, _, let days) = reached, days.isEmpty {
+                swap(front.head..<past, SpanReader.hole)
+                continue
+            }
+            let (answer, more) = narrowed(reached, total, s[end...], now: now)
+            let piece = front.start..<s.index(end, offsetBy: more)
+            swap(piece, keep(answer, s[piece], from: from))
         }
-        out += s[kept...]
-        return touched.isEmpty ? out : hidingNounTimes(out, at: touched, now: now, context: context)
+        return out + s[kept...]
     }
 
-    /// 센 토막이 든 문장에서 이름씨를 꾸미는 말한 때를 가린다 — 그 이름씨의 때이지 사건의 때가 아니다(두 때 문장의 `described` 와 같은 판정).
-    ///   뒤의 때부터 본다 — 때가 둘 겹쳐 꾸며도(「2010년 대학 때 만난 친구」) 둘 다 그 이름씨의 때다.
-    private func hidingNounTimes(_ s: String, at pieces: [Int], now: Date, context: SpokenReading.Context) -> String {
-        var chars = Array(s)
-        for sentence in sentences(s) where pieces.contains(where: sentence.contains) {
-            // 때를 뽑는 손은 자리표 글자를 때로 읽는다 — 가름 글자로 덮고 뽑는다
-            let body = String(chars[sentence].map { $0.unicodeScalars.contains(where: SpanReader.isMark) ? Character(SpanReader.gap) : $0 })
-            let times = mentions(SpanReader.blanked(SpanReader.splitSino(body, p), p.vagueUnit), now: now, context: context).map(\.mask)
-            for time in times.sorted(by: { ($0.last?.upperBound ?? 0) > ($1.last?.upperBound ?? 0) }) {
-                guard let end = time.last?.upperBound else { continue }
-                let after = String(chars[(sentence.lowerBound + end)..<sentence.upperBound])
-                let said = SpanReader.afterParticle(after).filter { w in w.contains { String($0) != SpanReader.gap } }
-                guard Rx.has(after, p.bareTime), modifiesNoun(said, closed: false) else { continue }
-                for r in time { for j in r where chars[sentence.lowerBound + j] != " " { chars[sentence.lowerBound + j] = Character(SpanReader.gap) } }
-            }
+    /// 이 토막을 앞에 말한 때에서 세게 둘 것인가(`countFromSaid`) — 사건의 날도 거기 맞닿은 때도 모르는데 그 앞에 말한 때가 있거나(「작년 3월에 작은 집으로 이사하고 두 달 뒤」)
+    ///   그렇게 둔 거리에 이어 센 것이다(`passed` — 「… 두 달 뒤에 취직하고 한 달 뒤에」) · 사건의 때가 앞의 때에서 간 것이면(「… 이사했다. 두 달 뒤에 · 이듬해에 취직하고 1년 뒤에」) 그 걸음부터 센다.
+    private func leaves(_ s: String, _ front: Front, from start: String.Index, passed: Bool, now: Date, _ context: SpokenReading.Context) -> Bool {
+        if front.stepped { return true }
+        if let said = front.said { return front.told && (Rx.has(said.phrase, p.stepAfter) || Rx.has(said.phrase, p.stepNamed)) && saysTime(before: s[..<front.start], now: now, context, own: false) }
+        let before = s[start..<front.start]
+        guard !front.school, base(front.event, said: nil, context).days.isEmpty || steps(before) else { return false }
+        return saysTime(before: before, now: now, context) || passed && !passes(before)
+    }
+
+    /// 센 답을 들어 두고 그 자리표를 낸다.
+    mutating func keep(_ answer: Counted.Answer, _ said: some StringProtocol, from: Base) -> String {
+        counted.append(Counted(answer: answer, phrase: Rx.strip(String(said)), from: from))
+        return SpanReader.mark(counted.count - 1)
+    }
+
+    /// 센 토막의 앞 말 — 이 문장의 처음부터 센 수 앞까지에서 읽은 사건과 거기 맞닿은 말한 때.
+    private struct Front {
+        /// 말한 때나 사건 낱말이 시작하는 자리 · 센 수 앞.
+        let start, head: String.Index
+        let event: (key: String?, again: Bool, end: Bool, at: Int)?
+        /// 말한 때 — 없으면 생년에서 센 학교의 때 · 밝혀 말한 때가 끝나는 자리.
+        let said: S?, saidEnd: String.Index?
+        /// 말한 때를 밝혔는가 · 학교의 처음과 끝인가 · 「A로부터」인가 · 그 때가 걸음이 닿은 때인가(「3월에 이사하고 이듬해에 결혼하고」 · 「이듬해 5월에 결혼하고」).
+        let told, school, stated, stepped: Bool
+    }
+    private func front(_ s: String, from start: String.Index, _ found: Found, _ seen: inout Seen, now: Date, _ context: SpokenReading.Context) -> Front {
+        let head = found.lead.upperBound, before = String(s[start..<head])
+        let open = Rx.all(before, p.sentenceEnd).last.map { s.index(start, offsetBy: before.distance(from: before.startIndex, to: $0.upperBound)) } ?? start
+        let segment = String(s[open..<head]), event = countedEvent(segment)
+        // 「A로부터」의 A 는 「로부터」 앞까지다 — 「안에」는 구간이라 앞 낱말의 단위까지만 본다
+        let stated = event == nil && found.way != .within ? Rx.first(segment, p.fromWord).map { segment.distance(from: segment.startIndex, to: $0.range.lowerBound) } : nil
+        let school = event == nil ? schoolTime(segment, context) : nil
+        let at = event.map { wordStart(segment, $0.at) } ?? stated ?? school?.at ?? eventWord(segment, max(0, s.distance(from: open, to: found.lead.lowerBound)))
+        // 문장이 아주 길면 사건에 맞닿은 때가 든 끝의 토막만 본다
+        let far = wordStart(segment, max(0, at - SpanReader.originReach)), lead = String(segment.prefix(at).dropFirst(far)), near = s.index(open, offsetBy: far)
+        var told = saidTime(lead, now: now) ?? (event == nil ? nil : lifeTime(lead, context)), stepped = told?.time.parts.last.map { steps(lead.dropFirst($0.upperBound)) } ?? false
+        if let x = told, x.time.bare {
+            // 해 없이 말한 때의 해는 앞 문장의 때를 잇는다(「3월에 이사했다. 5월에 취직했고 …」) · 바로 앞이 걸음이면(「이듬해 5월에 …」) 그 걸음이 닿은 해다
+            if steps(lead.prefix(x.at)) { stepped = true } else if let year = earlier(s, before: near, &seen, now: now, context) { told = saidTime(lead, now: now, after: year) }
         }
-        return String(chars)
+        let first = told.map { s.index(near, offsetBy: $0.at) } ?? s.index(open, offsetBy: school.flatMap { $0.time == nil ? nil : $0.at } ?? at)
+        return Front(start: first, head: head, event: event, said: told?.time ?? school?.time, saidEnd: told?.time.parts.last.map { s.index(near, offsetBy: $0.upperBound) }, told: told != nil, school: school != nil, stated: stated != nil, stepped: stepped)
+    }
+
+    /// 자리 `to` 앞에 말한 가장 가까운 때.
+    private typealias Seen = (to: String.Index, time: S?)
+    /// 자리 `i` 앞에 말한 가장 가까운 때 — 이미 본 데의 답은 들고 가고 그 뒤만 본다(긴 글을 거듭 훑지 않는다).
+    private func earlier(_ s: String, before i: String.Index, _ seen: inout Seen, now: Date, _ context: SpokenReading.Context) -> S? {
+        if seen.to < i {
+            if let found = lastOrigin(s, seen.to..<i, after: seen.time, now: now, context: context) { seen.time = found.origin?.span }
+            seen.to = i
+        }
+        return seen.time
+    }
+
+    /// 세지 않고 가릴 토막 — 셀 것이면 nil.
+    ///   말한 때가 곧 「N 되는 날」이면(`namesTheDay`) 거리만 가린다.
+    ///   말한 때가 있는데 거리가 이 글의 일이 일어난 때가 아니면(`aside`) 거리만 가린다 — 앞일의 글이면 지난 때를 가려 지금에서 읽게 한다.
+    ///   앞날의 때에서 센 계획 · 맞닿아 센 날이 앞날인 것(「졸업한 지 50년 되는 해에 … 파내기로 했다」)은 그 때에서 센다.
+    ///   지난 꼴로 이은 뒤가 앞일이면 앞 마디만 가려 지금에서 읽게 하고, 둘로 읽히면 센 거리까지 가려 때를 내지 않는다.
+    private func hidden(_ s: String, _ found: Found, _ front: Front, _ after: LinkedTail, now: Date) -> Range<String.Index>? {
+        let past = found.whole.upperBound
+        if let end = front.saidEnd, namesTheDay(s, from: end, to: past) { return front.head..<past }
+        if let said = front.said, let why = aside(s[past...], before: String(s[front.start..<front.head])) {
+            let coming = said.from > d(now), ahead = direction == .future && !coming && why != .unreal
+            let counts = coming && why == .told || ahead && !Rx.has(String(s[found.lead]), p.pastLinkTail) && reaches(found, from: said, now: now)
+            if !counts { return ahead ? front.start..<front.head : front.head..<past }
+        }
+        return after == .past ? nil : front.start..<(after == .ahead ? front.head : past)
+    }
+
+    /// 첫 토막에 이어 센 토막들의 거리를 더한 것 — 재는 곳 · 거리 · 센 데까지의 끝. 뒤 토막의 앞 사건에 제 때가 있으면 그것에서 새로 센다.
+    private func carried(_ s: String, _ found: Found, _ first: Distance, _ links: [Found], _ front: Front, now: Date, _ context: SpokenReading.Context) -> (from: Base, total: Total, end: String.Index) {
+        var from = base(front.event, said: front.said, context), total = Total(), at = found.whole.upperBound
+        from.stated = front.stated
+        total.add(first, found.way, soft: found.soft)
+        // 이어 센 때는 앞 토막이 세기 시작한 때보다 이르지 않다(「전」으로 센 첫 토막은 닿은 때부터)
+        var floor = from.days.first ?? from.said?.from
+        if found.way == .before, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) {
+            floor = floor.map { min($0, reached.from) }
+        }
+        for link in links {
+            guard let n = words.distance(link.count) else { break }
+            let between = String(s[at..<link.lead.upperBound]), own = countedEvent(between)
+            let bare = Rx.replacing(between, p.countedGap, with: "")
+            let ownAt = own.map { wordStart(between, $0.at) } ?? eventWord(bare, bare.count)
+            let head = String(between.prefix(ownAt))
+            var ownSaid = saidTime(head, now: now)
+            // 해 없이 말한 때(「두 달이 지나, 5월에 결혼하고」)는 여기까지 센 때를 잇는다
+            if ownSaid?.time.bare == true, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) { ownSaid = saidTime(head, now: now, after: reached) }
+            let next = base(own, said: ownSaid?.time, context)
+            if ownSaid != nil || next.key != nil && next.days.count == 1 && floor.map({ next.days[0] >= $0 }) ?? true {
+                (from, total) = (next, Total())
+                floor = from.days.first ?? from.said?.from
+            } else if next.days.count > 1, case .span(let reached)? = answer(from, total, phrase: "", now: now, direct: true) {
+                // 같은 키가 둘 이상이면 앞 토막의 때 안의 것이 하나일 때 그 날에서
+                let inner = next.days.filter { $0 >= reached.from && $0 <= reached.to }
+                if inner.count == 1 {
+                    (from, total) = (Base(key: next.key, days: inner, said: nil), Total())
+                    floor = inner[0]
+                }
+            }
+            total.add(n, link.way, soft: link.soft)
+            at = link.whole.upperBound
+        }
+        return (from, total, at)
+    }
+
+    /// 글의 끝 마디가 앞의 때에서 간 걸음(「이듬해에 · 다음 날」)을 말했는가 — 뒤의 사건은 그 때의 일이다.
+    func steps(_ s: Substring) -> Bool {
+        let text = String(s)
+        return Rx.all(text, p.stepNamed).last.map { !passes(text[$0.upperBound...]) } ?? false
+    }
+    /// 글이 다른 일이나 다른 문장을 지나는가.
+    func passes(_ s: Substring) -> Bool { s.split(separator: " ").contains { closes($0) } || Rx.has(String(s), p.sentenceEnd) }
+
+    /// 말한 때에서 센 날이 오늘 뒤인가.
+    private func reaches(_ found: Found, from said: S, now: Date) -> Bool {
+        guard let n = words.distance(found.count) else { return false }
+        var t = Total()
+        t.add(n, found.way, soft: false)
+        return t.early(from: said.from) > d(now)
     }
 
     /// 앞 사건과 말한 때에서 재는 곳 — 다시 겪은 사건은 그 키의 날이 하나뿐이면 그 날이 아니다(둘 이상이면 저마다 센 후보로 묻는다).
-    private func base(_ event: (key: String?, again: Bool, end: Bool, at: Int)?, said: S?, _ context: SpokenReading.Context) -> Base {
+    func base(_ event: (key: String?, again: Bool, end: Bool, at: Int)?, said: S?, _ context: SpokenReading.Context) -> Base {
         let key = event.flatMap { e in e.again && e.key.map({ anchors($0, context).count }) ?? 0 < 2 ? nil : e.key }
         let end = event?.end ?? false
         let days = (key.map { anchors($0, context) } ?? []).compactMap { end ? $0.end : $0.start }.map(d).sorted()
-        return Base(key: key, days: said.map { s in days.filter { inside($0, s) } } ?? days, said: said)
+        let near = said.map { s in days.filter { inside($0, s) } } ?? days
+        return Base(key: key, days: near, said: said, again: event?.again ?? false && near.first == days.first)
     }
 
     /// 앞 말의 끝에 선 사건 — 키(남의 사건이면 nil) · 다시 겪었나 · 끝에서 세는가 · 사건 낱말이 시작하는 글자 자리.
-    private func countedEvent(_ segment: String) -> (key: String?, again: Bool, end: Bool, at: Int)? {
+    func countedEvent(_ segment: String) -> (key: String?, again: Bool, end: Bool, at: Int)? {
         let bare = Rx.replacing(segment, p.countedGap, with: ""), e = Rx.strip(bare)
         for (owner, row) in words.afterForms {
             guard let x = Rx.first(e, row.pattern) else { continue }
@@ -270,102 +336,22 @@ extension SpanReader {
     private func eventWord(_ s: String, _ i: Int) -> Int {
         let at = wordStart(s, i)
         guard at > 1, Rx.has(String(s.dropFirst(at)), p.countedMarker) else { return at }
-        return wordStart(s, at - 1)
+        let before = wordStart(s, at - 1)
+        // 「입사 한 지」의 「한」은 앞 낱말에 붙고 「3월에 간 지」의 「간」은 홀로 선 일이다
+        let own = Rx.has(String(s.dropFirst(at)), p.goneSince) && Rx.has(Rx.strip(String(s.prefix(at).dropFirst(before))), p.objectWord)
+        return own ? at : before
     }
 
-    /// 사건 낱말 앞의 말한 때 — 마지막 것이 사건에 맞닿았을 때만(상한 「N년 안에」는 때가 아니다).
-    private func saidTime(_ head: String, now: Date) -> (time: S, at: Int)? {
-        // 읽개는 빈칸을 뺀 글을 본다 · 흐린 겹수는 뒤 글자만 읽지 않는다 — 글자 수가 같은 가름이라 자리는 그대로다
-        let head = SpanReader.blanked(SpanReader.splitSino(head, p), p.vagueUnit)
-        var body = head, best: (S, Int, Int)?
-        for _ in 0..<SpanReader.most {
-            guard let x = absRel(body, now: now), let first = x.parts.first?.lowerBound, let end = x.parts.last?.upperBound else { break }
-            if best.map({ end > $0.2 }) ?? true { best = (x, first, end) }
-            body = SpanReader.gapped(body, x.parts)
-        }
-        guard let (x, first, end) = best, !x.bound, Rx.has(String(head.dropFirst(end)), p.countedTight) else { return nil }
+    /// 사건 낱말 앞의 나이 · 학년(「서른 살에 · 고3 때」) — 마지막 것이 사건에 맞닿았을 때만.
+    func lifeTime(_ head: String, _ context: SpokenReading.Context) -> (time: S, at: Int)? {
+        let near = String(head.suffix(SpanReader.originReach))
+        guard let x = lifeTimes(near, context, events: false).last, Rx.has(String(near.dropFirst(x.at.upperBound)), p.countedTight) else { return nil }
+        return (x.time, head.count - near.count + x.at.lowerBound)
+    }
+
+    /// 사건 낱말 앞의 말한 때 — 마지막 것이 사건에 맞닿았을 때만. `known` = 이 글 앞에서 안 때(해를 잇는다).
+    private func saidTime(_ head: String, now: Date, after known: S? = nil) -> (time: S, at: Int)? {
+        guard let x = saidTimes(head, now: now, after: known).last, let first = x.parts.first?.lowerBound, let end = x.parts.last?.upperBound, Rx.has(String(head.dropFirst(end)), p.countedTight) else { return nil }
         return (x, first)
-    }
-
-    /// 맥락의 날이 말한 때 안인가 — 해를 기준 해로 채운 때(「5월에」)는 해를 따지지 않는다.
-    private func inside(_ a: D, _ said: S) -> Bool {
-        guard said.bare else { return said.from <= a && a <= said.to }
-        let x = (a.m, a.d), from = (said.from.m, said.from.d), to = (said.to.m, said.to.d)
-        return from <= to ? (from <= x && x <= to) : (x >= from || x <= to)
-    }
-
-    /// 날 `a` 에서 센 구간.
-    private func count(from a: D, _ t: Total, phrase: String) -> S {
-        if t.within {
-            var to = t.late(from: a)
-            if t.closesYear { to = to.adding(.day, -1) }
-            return S(from: t.early(from: a), to: to, rule: "lifeEvent", soft: true, phrase: phrase)
-        }
-        let x = t.early(from: a), y = t.late(from: a)
-        return S(from: SpanReader.whole(min(x, y), t.unit).0, to: SpanReader.whole(max(x, y), t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
-    }
-
-    /// 말한 때의 구간을 센 거리만큼 민 것(늘 흐림).
-    private func shift(_ said: S, _ t: Total, phrase: String) -> S {
-        let past = said.to.adding(.day, 1)
-        let from = t.early(from: said.from)
-        // 옮겨 간 달에 그날이 없으면 끝이 처음에 선다
-        let end = max(from, t.late(from: past).adding(.day, -1))
-        // 말한 때가 센 단위보다 좁으면(하루에서 달을 셈) 구간은 센 단위를 따른다
-        let next = switch t.unit {
-        case .day: said.from.adding(.day, 1)
-        case .week: said.from.adding(.day, 7)
-        case .month: said.from.adding(.month, 1)
-        case .year: said.from.adding(.year, 1)
-        }
-        guard !t.within, past < next else { return S(from: from, to: end, rule: "relative", soft: true, phrase: phrase) }
-        return S(from: SpanReader.whole(from, t.unit).0, to: SpanReader.whole(end, t.unit).1, rule: "relative", soft: true, phrase: phrase)
-    }
-
-    /// 토막의 답 — nil 이면 날을 내지도 묻지도 않는다(키도 말한 때도 없다). `direct` = 구간만(묻기는 nil).
-    private func answer(_ from: Base, _ t: Total, phrase: String, now: Date, direct: Bool = false) -> Counted.Answer? {
-        let today = d(now)
-        // 해까지 밝힌 앞일(「내년 5월에」)을 말했으면 센 날이 앞인 것이 맞다. 해를 채운 때(「12월에」)는 지난 일이면 묻는다
-        let past = direction == .past && !(from.said.map { !$0.bare && $0.from > today } ?? false)
-        let conflict = { (candidates: [S]) in direct ? nil : Counted.Answer.ask(.conflict, from.key, candidates.map(finish)) }
-        // 지난 일인지는 넓힌 구간이 아니라 센 날로 가린다(9월 20일의 「한 달 뒤」는 10월 1일이 아니라 10월 20일이다)
-        if !from.days.isEmpty {
-            var spans: [(s: S, day: D)] = []
-            for a in from.days {
-                let s = count(from: a, t, phrase: phrase)
-                if !spans.contains(where: { $0.s.from == s.from && $0.s.to == s.to }) { spans.append((s, t.early(from: a))) }
-            }
-            let possible = (past ? spans.filter { $0.day <= today } : spans).map(\.s)
-            if possible.count > 1 { return conflict(possible) }
-            return possible.first.map { .span($0) } ?? conflict([])
-        }
-        if let said = from.said {
-            return past && t.early(from: said.from) > today ? conflict([]) : .span(shift(said, t, phrase: phrase))
-        }
-        if direct { return nil }
-        return from.key.map { .ask(.needsAnchor, $0, []) }
-    }
-
-    /// 「A부터 B까지」의 B 에 앞 사건에서 센 때가 있는가 — 말 고침 앞의 글에서 본다(센 때를 고쳐 말한 끝도 센 글에서 고친다).
-    func endsCounted(_ text: String) -> Bool {
-        Rx.groups(Rx.strip(text), p.fromUntil)?.first?.unicodeScalars.contains(where: SpanReader.isMark) ?? false
-    }
-
-    /// 읽는 글에 선 자리표의 답.
-    func countedRead(_ t: String) -> Life? {
-        guard !counted.isEmpty, let i = t.unicodeScalars.firstIndex(where: { (SpanReader.markBase..<SpanReader.markBase + UInt32(counted.count)).contains($0.value) }) else { return nil }
-        let x = counted[Int(t.unicodeScalars[i].value - SpanReader.markBase)]
-        let r = i..<t.unicodeScalars.index(after: i)
-        switch x.answer {
-        case .span(let s): return .span(s, r)
-        case .ask(let why, let key, _): return .ask(why, key, why == .conflict ? "conflict" : "lifeEvent", r)
-        }
-    }
-    /// 그 토막이 묻는 후보.
-    func countedCandidates(_ said: Substring) -> [SpokenReading.Span] {
-        for (i, x) in counted.enumerated() where said.contains(SpanReader.mark(i)) {
-            if case .ask(_, _, let candidates) = x.answer { return candidates }
-        }
-        return []
     }
 }

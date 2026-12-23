@@ -1,4 +1,5 @@
 #if os(macOS)
+import Accelerate
 import CoreGraphics
 import Foundation
 
@@ -28,21 +29,40 @@ package enum UnrenderablePlaceholder {
     /// 그림의 넓이(픽셀)에 따른 문턱 — 넓이에 비례하되 바닥이 있다.
     package static func threshold(area: Int) -> (yellow: Int, red: Int) { (max(6, area / 20_000), max(1, area / 160_000)) }
 
+    /// 채널(R · G · B · A)마다 값 → 표시 — 노랑에 드는 값은 1 · 금지 표시의 빨강에 드는 값은 8. 한 픽셀의 네 표시를 더해 아래 세 비트가 4 면 노랑, 그 위가 4 면 빨강이다.
+    private static let marks: [[UInt8]] = {
+        func table(yellow: ClosedRange<Int>, red: ClosedRange<Int>) -> [UInt8] { (0...255).map { (yellow.contains($0) ? 1 : 0) + (red.contains($0) ? 8 : 0) } }
+        return [table(yellow: 255...255, red: 250...255), table(yellow: 204...204, red: 40...70), table(yellow: 0...0, red: 40...70), table(yellow: 255...255, red: 255...255)]
+    }()
+
+    /// 한 번에 옮겨 세는 넓이(픽셀) — 더 큰 장은 가로 띠로 나눠 센다. 따로 쓰는 메모리는 이 넓이의 다섯 배 바이트(10 MB)까지다.
+    static let bandArea = 1 << 21
+
     /// RGBA8 앞곱 한 장을 재다(줄 간격 `stride` 바이트 · 줄 맨 앞부터 폭×4 바이트가 픽셀이다).
+    /// 그림 한 장마다 돌므로 픽셀을 Swift 의 반복문으로 읽지 않는다 — 호스트는 debug(`-Onone`)로 지어 쓰고, 그 빌드의 반복문은 780×1688 한 장에 100 ms 가 든다(vImage 는 어느 빌드에서나 1 ms 안팎).
     package static func measure(rgba base: UnsafeRawPointer, width: Int, height: Int, stride: Int) -> Measure {
-        var yellow = 0, red = 0
         guard width > 0, height > 0, stride >= width * 4 else { return Measure(yellow: 0, red: 0, area: 0) }
-        for y in 0..<height {
-            let row = base.advanced(by: y * stride).assumingMemoryBound(to: UInt8.self)
-            for x in 0..<width {
-                let p = row + x * 4
-                guard p[3] == 255 else { continue }
-                let r = p[0], g = p[1], b = p[2]
-                if r == 255 && g == 204 && b == 0 { yellow += 1 }
-                else if r >= 250 && g >= 40 && g <= 70 && b >= 40 && b <= 70 { red += 1 }
+        let none = Measure(yellow: 0, red: 0, area: width * height), band = min(height, max(1, bandArea / width))
+        let room = UnsafeMutableRawPointer.allocate(byteCount: width * band * 5, alignment: 16)
+        defer { room.deallocate() }
+        var found = none
+        for top in Swift.stride(from: 0, to: height, by: band) {
+            func plane(_ data: UnsafeMutableRawPointer, rowBytes: Int) -> vImage_Buffer {
+                vImage_Buffer(data: data, height: vImagePixelCount(min(band, height - top)), width: vImagePixelCount(width), rowBytes: rowBytes)
+            }
+            var pixels = plane(UnsafeMutableRawPointer(mutating: base + top * stride), rowBytes: stride)
+            var marked = plane(room, rowBytes: width * 4), sums = plane(room + width * band * 4, rowBytes: width)
+            var counts = [vImagePixelCount](repeating: 0, count: 256)
+            // 이름의 ARGB 는 채널 넷이라는 뜻일 뿐이다 — 첫 표가 첫 바이트(R)에 닿는다
+            guard vImageTableLookUp_ARGB8888(&pixels, &marked, marks[0], marks[1], marks[2], marks[3], 0) == kvImageNoError,
+                  vImageMatrixMultiply_ARGB8888ToPlanar8(&marked, &sums, [1, 1, 1, 1], 1, nil, 0, 0) == kvImageNoError,
+                  vImageHistogramCalculation_Planar8(&sums, &counts, 0) == kvImageNoError else { return none }
+            for (sum, count) in counts.enumerated() {
+                if sum & 7 == 4 { found.yellow += Int(count) }
+                if sum >> 3 == 4 { found.red += Int(count) }
             }
         }
-        return Measure(yellow: yellow, red: red, area: width * height)
+        return found
     }
 
     package static func measure(_ frame: FrameRenderer.Frame) -> Measure {

@@ -95,7 +95,7 @@ let package = Package(
         .testTarget(name: "TestScratchTests", dependencies: ["TestScratch"]),
         .testTarget(name: "LaunchTraceTests", dependencies: ["LaunchTrace"]),
         .testTarget(name: "SpokenTimeTests", dependencies: ["SpokenTime", "SpokenBase"]),
-        .testTarget(name: "SpokenFactsTests", dependencies: ["SpokenFacts", "SpokenBase"]),
+        .testTarget(name: "SpokenFactsTests", dependencies: ["SpokenFacts"]),
         .testTarget(name: "SpokenBaseTests", dependencies: ["SpokenBase"]),
         // 매니페스트 ⟂ 번들 ⟂ 소스 — 소스의 필수 사유 API 쓰임을 읽어 적은 범주와 양쪽으로 맞댄다(소스는 시험이 제 자리에서 읽는다)
         .testTarget(name: "SDKPrivacyManifestTests", dependencies: ["SDKPrivacyManifest"]),

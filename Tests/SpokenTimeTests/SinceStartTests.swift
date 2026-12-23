@@ -58,10 +58,10 @@ struct SinceStartTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 길이(「동안」)는 거리가 아니고, 「부터」에서 떨어진 거리 · 「뒤 · 후」로 시작하는 다른 낱말은 이 셈이 아니다.
+    /// 길이(「동안」)는 거리가 아니고, 「뒤 · 후」로 시작하는 다른 낱말은 이 셈이 아니다 · 「부터」에서 떨어진 거리는 앞에 말한 때에서 센다(흐림).
     @Test(arguments: [
         ("2080년 3월 20일부터 사흘 동안", "2080-03-20..2080-03-20 exact absolute none"),
-        ("2080년 3월 20일부터 아팠고 사흘 뒤에 나았다", "2096-10-13..2096-10-13 exact relative none"),
+        ("2080년 3월 20일부터 아팠고 사흘 뒤에 나았다", "2080-03-23..2080-03-23 exact relative soft"),
         ("2080년부터 3년 후임을 맡았다", "2080-01-01..2080-12-31 year absolute none"),
     ])
     func onlyADistanceRightAfterTheStartCounts(_ sentence: String, _ expect: String) {

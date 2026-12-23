@@ -56,7 +56,8 @@ const RUNTIME = ["CShm", "PreviewWire", "PreviewHostKit"];
 const TEST = ["TestScratch"];
 const CONTRACT_IMPORTS = new Set(["Foundation", "CryptoKit", "CoreGraphics", "SwiftUI", "Testing", ...CONTRACT]);
 // PDFKit — 호스트가 청한 장을 벡터 한 쪽으로 다시 그려 글의 문자열을 글꼴의 문자표로 푼다(그린 글줄 읽기 · `PreviewHostKit` 의 `DrawnMarks`)
-const PLATFORM = ["Darwin", "AppKit", "Observation", "ImageIO", "UniformTypeIdentifiers", "PDFKit"];
+// Accelerate — 호스트가 그림 한 장마다 자리표시의 색을 센다(`UnrenderablePlaceholder` — 최적화하지 않은 빌드에서도 빨라야 한다)
+const PLATFORM = ["Darwin", "AppKit", "Observation", "ImageIO", "UniformTypeIdentifiers", "PDFKit", "Accelerate"];
 const RUNTIME_IMPORTS = new Set([...CONTRACT_IMPORTS, ...PLATFORM, ...RUNTIME]);
 const TEST_IMPORTS = new Set(["Foundation"]);
 

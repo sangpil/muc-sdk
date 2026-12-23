@@ -75,8 +75,17 @@ extension SpanReader {
     /// 글의 문장들 — 끝 표지로 가른다(수 뒤 마침표는 아니다).
     func sentences(_ raw: String) -> [Range<Int>] {
         var out: [Range<Int>] = [], lo = 0
-        for end in Rx.all(raw, p.sentenceEnd).map({ SpanReader.offsets(raw, $0).upperBound }) + [raw.count] where end > lo { out.append(lo..<end); lo = end }
+        for end in SpanReader.ends(raw, Rx.all(raw, p.sentenceEnd)) + [raw.count] where end > lo { out.append(lo..<end); lo = end }
         return out
+    }
+    /// 앞에서부터 선 자리들의 끝(글자 수) — 앞자리에서 이어 세어 글을 한 번만 지난다.
+    static func ends(_ s: String, _ rs: [Range<String.Index>]) -> [Int] {
+        var at = s.startIndex, n = 0
+        return rs.map { r in
+            n += s.distance(from: at, to: r.upperBound)
+            at = r.upperBound
+            return n
+        }
     }
 
     // ── 때 표현 뽑기
@@ -220,7 +229,7 @@ extension SpanReader {
         if !marked(m, raw) { return false }
         return !m.parts.contains { r in
             let said = SpanReader.text(raw, [r])
-            return !said.contains(where: \.isNumber) && words.dayOffset.contains { r.count > $0.word.count && said.first == $0.word.first && said.last == $0.word.last }
+            return !said.contains(where: \.isNumber) && !words.dayOffset.contains { $0.word == said } && words.dayOffset.contains { r.count > $0.word.count && said.first == $0.word.first && said.last == $0.word.last }
         }
     }
     /// 때 표지가 선 때인가 — 나잇대는 표지가 없으면(「20대는 힘들었다」) 읽는 차례의 것이고 다른 때와 겨루지 않는다.

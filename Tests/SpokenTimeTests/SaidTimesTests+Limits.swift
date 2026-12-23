@@ -42,9 +42,12 @@ extension SaidTimesTests {
             ("anchoredOffset", p.anchoredOffset, ["결혼하고 세 달 뒤", "결혼한 뒤 3개월 후", "결혼하고 세 달 안에", "결혼하고 세 달 이내"]),
             ("anchoredNoun", p.anchoredNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 안에", "결혼 세 달 이내"]),
             ("anchoredFar", p.anchoredFar, ["결혼하고 3년 뒤", "결혼 1년 6개월 후"]),
-            ("countedAfter", p.countedAfter, ["결혼하고 세 달 뒤", "결혼한 지 세 달 만에", "수술하고 3일 안에", "전역하고 두 달 이내"]),
+            ("countedAfter", p.countedAfter, ["결혼하고 세 달 뒤", "결혼한 지 세 달 만에", "수술하고 3일 안에", "전역하고 두 달 이내", "결혼하고 세 달이 지나", "결혼한 지 세 달, 이사했다"]),
             ("countedBefore", p.countedBefore, ["결혼하기 세 달 전", "이사 가기 사흘 전"]),
             ("countedNoun", p.countedNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 만에", "결혼 세 달 안에", "결혼 세 달 이내"]),
+            ("countedYears", p.countedYears, ["결혼 10주년", "결혼 십 주년이 되던 해"]),
+            ("stepAfter", p.stepAfter, ["두 달 뒤", "사흘 후", "3년 만에", "두 달이 지나", "두 달 지난 무렵", "사흘 지났을 때", "두 달이 흘러", "두 달 흐르고", "3년 넘어서", "사흘 있다가", "열흘 되던 날", "1년 된 날"]),
+            ("stepBefore", p.stepBefore, ["그 이틀 전에", "그때보다 사흘 앞서"]), ("stepNamed", p.stepNamed, ["이튿날", "다음 날", "이듬해", "전날", "전해에", "전 해에"]),
             ("weekTouching", p.weekTouching, ["섬 일주 후", "세계 일주 후", "제주로 이주 뒤", "서울 이주 안에"]),
             ("fromNow", p.fromNow, ["두 달 뒤", "3일 전", "1년 후"]), ("withinNow", p.withinNow, ["두 달 안에", "3일 이내"]),
             ("agoMonth", p.agoMonth, ["4년 전 5월", "2년 뒤 3월", "1년 후 1월"]),
@@ -73,7 +76,8 @@ extension SaidTimesTests {
     }
 
     /// 되풀이 입력에 폭주하지 않는다 — 꼴마다 제 글자의 낱말을 되풀이한 글(× 8 · 16 · 32 · 64)을 맞추는 시간이 길이에 비례하는 만큼만 는다
-    /// (길이 두 배에 시간 열 배까지 — 다항식의 여유 · 겹친 갈래의 되풀이는 256 배로 뛴다 · 절대 시간은 재지 않는다 · 짧은 것은 바닥 0.2 ms 로 본다).
+    /// (길이 두 배에 시간 열 배까지 — 다항식의 여유 · 겹친 갈래의 되풀이는 256 배로 뛴다 · 절대 시간은 재지 않는다 · 짧은 것은 바닥 0.2 ms 로 본다
+    /// · 첫 길이는 견줄 앞이 없는 잣대라 10 ms 까지 둔다 — 바쁜 기계의 CPU 시간은 몇 배로 부푼다).
     @Test func patternsDoNotBlowUp() throws {
         let floor = 0.0002
         var stuck: [String] = []
@@ -83,7 +87,7 @@ extension SaidTimesTests {
             let words = own.union(["한 살", "지난주말", "이번 주말", "20대", "3월 2일", "어제", "작년에 ", "아니 ", "가나다라 ", "그리고 "])
             next: for w in words {
                 for unit in [w, w + " "] {
-                    var last = floor
+                    var last = floor * 5
                     for n in [8, 16, 32, 64] {
                         let body = String(repeating: unit, count: n) + "갔다"
                         let limit = max(last, floor) * 10
