@@ -57,6 +57,13 @@ struct SpanReader: Sendable {
             case .span(_, let r), .ask(_, _, _, let r): r
             }
         }
+        /// 같은 읽음을 다른 자리로.
+        func moved(to r: Range<String.Index>) -> Life {
+            switch self {
+            case .span(let s, _): .span(s, r)
+            case .ask(let why, let key, let rule, _): .ask(why, key, rule, r)
+            }
+        }
     }
 
     func d(_ date: Date) -> D { let c = day.ymd(date); return D(c.0, c.1, c.2) }
@@ -73,6 +80,14 @@ struct SpanReader: Sendable {
     }
     static func year(_ y: Int) -> (D, D) { (D(y, 1, 1), D(y, 12, 31)) }
     static func month(_ y: Int, _ m: Int) -> (D, D) { (D(y, m, 1), D.last(y, m)) }
+    /// 달의 초 · 중순 · 말(붙은 자리만) — 없으면 그 달 전체.
+    static func monthPart(_ y: Int, _ m: Int, in near: String, _ p: Words.Patterns) -> (D, D) {
+        let (f, e) = month(y, m)
+        if Rx.has(near, p.monthEarlySpaced) { return (f, D(y, m, 10)) }
+        if Rx.has(near, p.monthMidSpaced) { return (D(y, m, 11), D(y, m, 20)) }
+        if Rx.has(near, p.monthLateSpaced) { return (D(y, m, 21), e) }
+        return (f, e)
+    }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
     /// 계절 구간 — 해(또는 학년도) y 안에서 · 겨울은 이듬해 2월까지.
     func season(_ word: String, in y: Int) -> (D, D) {
@@ -128,11 +143,14 @@ struct SpanReader: Sendable {
             }
         }
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
-        if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context),
-           case .span(let b) = (inheritEnd(m.g[1], from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(m.g[1], now: now, context: context)),
-           a.from <= b.to {
-            if rangeStart { return .span(a) }
-            return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + b.phrase + words.until)))
+        if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
+            let end = inheritEnd(m.g[1], from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(m.g[1], now: now, context: context)
+            if case .span(let b) = end, a.from <= b.to {
+                if rangeStart { return .span(a) }
+                return .span(finish(S(from: d(a.from), to: d(b.to), rule: a.rule, soft: a.soft || b.soft, phrase: a.phrase + words.from + b.phrase + words.until)))
+            }
+            // 끝이 앞 사건에서 센 때인데 날을 못 정한다 — 시작만으로 정하지 않고 그 물음을 낸다
+            if !rangeStart, case .ask(let x) = end, x.reason == .needsAnchor || x.reason == .conflict, m.g[1].unicodeScalars.contains(where: SpanReader.isMark) { return end }
         }
         // 달력 물결(「3월 2일~9일」) = 「A부터 B까지」
         if let x = tilde(raw, now: now, context: context) {
@@ -245,8 +263,7 @@ struct SpanReader: Sendable {
 
     /// 생년 · 기준 사건으로 읽은 토막 + 바로 뒤 「때」의 자리(원문의 글자 자리).
     func lifeReach(_ x: Life, raw: String, t: String) -> Range<Int> {
-        let r: Range<String.Index>
-        switch x { case .span(_, let x): r = x; case .ask(_, _, _, let x): r = x }
+        let r = x.range
         var e = r.upperBound
         if t[e...].hasPrefix(words.when) { e = t.index(e, offsetBy: words.when.count) }
         return SpanReader.offsets(raw, SpanReader.unstripped(raw, r.lowerBound..<e, in: t))
@@ -369,11 +386,7 @@ struct SpanReader: Sendable {
                 span = SpanReader.month(x.y, x.m)
             } else if Rx.has(t, p.monthOrPart) {
                 // 달의 초 · 중순 · 말 — 붙은 자리만
-                let (f, e) = SpanReader.month(x.y, x.m)
-                if Rx.has(near, p.monthEarlySpaced) { span = (f, D(x.y, x.m, 10)) }
-                else if Rx.has(near, p.monthMidSpaced) { span = (D(x.y, x.m, 11), D(x.y, x.m, 20)) }
-                else if Rx.has(near, p.monthLateSpaced) { span = (D(x.y, x.m, 21), e) }
-                else { span = (f, e) }
+                span = SpanReader.monthPart(x.y, x.m, in: near, p)
             } else if Rx.has(raw, p.yearEarlySpaced) { span = (D(x.y, 1, 1), D.last(x.y, 3)) }
             else if Rx.has(raw, p.yearEnd) { span = (D(x.y, 10, 1), D(x.y, 12, 31)) }
             else { span = SpanReader.year(x.y) }

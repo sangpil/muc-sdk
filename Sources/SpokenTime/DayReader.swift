@@ -211,10 +211,20 @@ struct DayReader: Sendable {
             let spot = DayReader.at(x.range, in: months)
             // 바로 앞에 맞닿은 해 센 거리(「N년 전 · 뒤 · 후」 · 「1년 2개월 전」)의 달은 그 거리가 닿는 해의 달
             if g[0].isEmpty, let a = words.reach(text, "agoMonth", p.agoMonth, where: { $0.month == spot.lowerBound && $0.distance.yearly }) {
-                let y = moved(a.distance.lo, back: a.way == words.before, from: now).y
+                let back = a.way == words.before
+                let x = moved(a.distance.lo, back: back, from: now).y, z = moved(a.distance.hi, back: back, from: now).y
+                let y = min(x, z), last = max(x, z)
                 let blurred = a.soft || a.distance.approximate
                 parts = [a.spot.lowerBound..<spot.upperBound]
                 var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy || blurred ? .circa : .month)
+                // 어림수 거리가 두 해에 닿으면(「두세 해 전 3월」) 이른 해의 첫 날 … 늦은 해의 끝 날 · 초 · 중순 · 말은 해마다 같은 몫
+                if y != last {
+                    let near = tail ?? t
+                    let early = Int(g[2]).map { SpanReader.D(y, m, $0) } ?? SpanReader.monthPart(y, m, in: near, p).0
+                    let late = Int(g[2]).map { SpanReader.D(last, m, $0) } ?? SpanReader.monthPart(last, m, in: near, p).1
+                    h.day = make(noon(early.y, early.m, early.d), .circa)
+                    h.span = (noon(early.y, early.m, early.d), noon(late.y, late.m, late.d))
+                }
                 h.ago = true
                 h.fuzzy = blurred
                 return h

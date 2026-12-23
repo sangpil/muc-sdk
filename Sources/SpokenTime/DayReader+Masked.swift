@@ -22,7 +22,7 @@ extension DayReader {
         s = Rx.replacing(s, p.splitTens, with: "$1$2$3$4 " + SpanReader.gap + " ")
         // 붙여 쓴 「친구십년」 · 「입사십년」은 낱말과 수를 띄운다(맨 뒤에서 그 빈칸을 가른다)
         s = Rx.replacing(s, p.splitGlued, with: " ")
-        s = Rx.replacing(Rx.replacing(s, p.joinNative, with: "$1"), p.joinSino, with: "$1$2")
+        s = Rx.replacing(Rx.replacing(s, p.joinNative, with: "$1"), p.joinSino, with: "$1$2$3")
         for (name, pattern) in [("quoted", p.quoted), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("weekTouching", s) { s = touchingWeek(s, p) }

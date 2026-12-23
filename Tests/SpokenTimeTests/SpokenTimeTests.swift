@@ -530,7 +530,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
                       ("어제 운동 안 했다", false)])   // 낱말 사이 빈칸이 뜻을 가른다 — 「동안」이 아니다
     func spanSignal(_ s: String, _ expect: Bool) { #expect(SpokenReading.hasSpanSignal(s) == expect, "\(s)") }
 
-    /// 「석 · 넉」은 셋 · 넷이다 — 「안에 · 이내」(앞일)와 「동안」에서 읽는다. 네 자리 수의 「안에」도 읽는다.
+    /// 「석 · 넉」은 셋 · 넷이다 — 「안에 · 이내」(앞일)에서도. 네 자리 수의 「안에」도 읽는다.
     @Test(arguments: [
         ("석 달 안에 끝낸다", SpokenReading.Direction.future, "2041-01-01..2041-01-31 circa relative soft"),
         ("넉 달 이내에 갚는다", .future, "2041-02-01..2041-02-28 circa relative soft"),
@@ -539,22 +539,37 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     ])
     func threeAndFourWithin(_ s: String, _ direction: SpokenReading.Direction, _ expect: String) { #expect(said(s, direction: direction) == expect, "\(s)") }
 
-    /// 「석 · 넉」은 「전 · 뒤 · 후」의 수가 아니다 — 곁의 닻 사건 · 연대 · 낱말 읽기를 바꾸지 않는다(「전시 · 뒤뜰」 · 낱말 끝 글자 「출석 달력」).
+    /// 「석 · 넉」은 「전 · 뒤 · 후」에서도 「세 · 네」와 같다(앞 사건 · 말한 때에서 세는 것까지) — 다른 낱말의 글자(「전시 · 후기 · 출석 달력 · 좌석 일」)는 때가 아니다.
     @Test(arguments: [
-        ("석 달 전에 이사했다", "none", "ask:noExpression"),
+        ("석 달 전에 이사했다", "none", "2040-07-01..2040-07-31 month relative none"),
         ("석 달 전시를 봤다", "none", "ask:noExpression"),
         ("보석 달 전시를 봤다", "none", "ask:noExpression"),
         ("결혼하고 석 달 뒤에 이사했다", "none", "ask:needsAnchor:wedding"),
         ("90년대에 입원했다가 석 달 뒤에 퇴원했다", "none", "1990-04-01..2000-03-31 period relative soft"),
+        ("90년대에 입원했다가 세 달 뒤에 퇴원했다", "none", "1990-04-01..2000-03-31 period relative soft"),
         ("작년 출석 달력을 지난달에 버렸다", "none", "2040-09-01..2040-09-30 month relative none"),
         ("석 달 후기를 남겼다", "none", "ask:noExpression"),
         ("「석 달 전」이라는 노래를 들었다", "none", "ask:noExpression"),
         ("참석일 전까지 알린다", "none", "ask:noExpression"),
         ("좌석 일 전부 팔렸다", "none", "ask:noExpression"),
-        ("넉 달 뒤에 본다", "none", "ask:noExpression"),
-        ("석 달 후에 다시 온다", "none", "ask:noExpression"),
+        ("넉 달 뒤에 본다", "none", "2041-02-01..2041-02-28 month relative none"),
+        ("석 달 후에 다시 온다", "none", "2041-01-01..2041-01-31 month relative none"),
     ])
     func threeAndFourKeepOtherReadings(_ s: String, _ context: String, _ expect: String) { #expect(said(s, context) == expect, "\(s)") }
+
+    /// 낱말 속의 글자는 수가 아니다 — 「석 · 넉」과 「해」 앞의 「한 · 두 · 세 · 네 · 열」은 앞이 띄었거나 셈을 잇는 말일 때만 수이고, 홀로 선 한자 수는 해를 세지 않는다.
+    @Test(arguments: [
+        "참석해 뒤에 앉았다", "분석해 전에 끝냈다", "넉넉해 뒤에 말렸다", "보석 달 뒤에 판다", "출석 주 전에 냈다", "수석 년 전에 뽑혔다",
+        "자세해 뒤에 설명했다", "제한해 뒤에 풀었다", "치열해 뒤에 쉬었다", "오해 뒤에 화해했다", "벽을 칠해 뒤에 말렸다", "방을 구해 전에 옮겼다",
+    ])
+    func lettersInsideAWordAreNotCounts(_ s: String) { #expect(said(s) == "ask:noExpression", "\(s)") }
+
+    /// 셈을 잇는 말 · 겹수 뒤에 붙어 쓴 수는 띄어 쓴 것과 같다.
+    @Test(arguments: [("지금부터석달뒤", "지금부터 석 달 뒤"), ("지금부터세해뒤", "지금부터 세 해 뒤"), ("열세해 전", "13년 전"), ("스물두해 전", "22년 전")])
+    func gluedAfterAConnectorIsACount(_ glued: String, _ spaced: String) {
+        #expect(!said(spaced).hasPrefix("ask:"), "\(spaced)")
+        #expect(said(glued) == said(spaced), "\(glued)")
+    }
 
     /// 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해 안에」다 — 「이」는 수 2 가 아니다. 맞은 토막에는 말한 글자가 남는다.
     @Test(arguments: [("이 달", "이번 달"), ("이달", "이번 달"), ("이 주", "이번 주"), ("이 해", "올해")])
@@ -861,7 +876,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
     @Test(arguments: [
         ("세 달 전에", "2040-07-01..2040-07-31 month relative none"),
         ("세달전", "2040-07-01..2040-07-31 month relative none"),
-        ("석 달 전쯤", "ask:noExpression"),
+        ("석 달 전쯤", "2040-07-01..2040-07-31 circa relative soft"),
         ("이주 전에", "2040-09-26..2040-09-26 exact relative none"),
         ("이 주 전", "2040-09-26..2040-09-26 exact relative none"),
         ("사흘 전부터", "2040-10-07..2040-10-07 exact relative none"),
@@ -923,7 +938,7 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         ("어제 퇴원하고 3일 뒤에 다시 갔다", "ask:conflict"),
         ("올해 1월에 이사하기 사흘 전에 아팠다", "2039-12-29..2040-01-28 circa relative soft"),
         ("결혼하고 세 달 뒤인 5월 6일에 떠났다", "2040-05-06..2040-05-06 exact absolute none"),
-        ("결혼하고 세 달 뒤에 작년에 만난 친구를 봤다", "2039-01-01..2039-12-31 year relative none"),
+        ("결혼하고 세 달 뒤에 작년에 만난 친구를 봤다", "ask:needsAnchor:wedding"),
     ])
     func countedFromADatedEvent(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 
@@ -993,11 +1008,11 @@ func said(_ sentence: String, _ context: String = "none", now: String = "2040-10
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 249)
+        #expect(patterns == 252)
         #expect(w.joinedDays.count == 1 && w.gates.count == 27 && w.thisWords.count == 3)
         #expect(w.countedEvents.count == 12 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5)
-        #expect(lists == [3, 10, 9, 6])
+        #expect(lists == [3, 11, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
         #expect(offsets == [11, 6, 6, 6, 8])
         #expect(seasons == [6, 6, 5, 1, 2, 2])

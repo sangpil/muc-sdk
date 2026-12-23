@@ -214,7 +214,8 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
         let w = Words.shared, p = w.patterns
         func parts(_ f: String) -> Set<String> { Set(f.split(separator: "|").map(String.init)) }
         #expect(parts(p.lengthNative) == Set(w.nativeDays.map(\.word)))
-        // 겹수 꼴은 낱말 하나가 아니다 — 빼고 잰다
+        // 겹수 꼴은 낱말 하나가 아니다 — 있는지 보고 빼고 잰다
+        #expect(p.lengthNumber.contains(p.compoundNumber + "|"))
         #expect(parts(p.lengthNumber.replacingOccurrences(of: p.compoundNumber + "|", with: "")).subtracting(["\\d{1,3}"]) == Set(w.nativeCount.keys).union(w.sinoCount.keys))
     }
 

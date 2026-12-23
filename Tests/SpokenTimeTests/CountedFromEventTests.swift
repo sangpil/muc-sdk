@@ -128,10 +128,23 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
         ("작년에 지연이랑 결혼하고 세 달 뒤에 이사했다", "2095-04-01..2096-03-31 circa relative soft"),
         ("작년 5월에 첫 직장에 입사하고 두 달 뒤에 이사했다", "2095-07-01..2095-07-31 circa relative soft"),
         // 말한 때가 앞 사건에 맞닿지 않으면 그 사건의 때가 아니다
-        ("작년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "2095-01-01..2095-12-31 year relative none"),
-        ("작년에 산 집으로 이사하고 세 달 뒤에 팔았다", "2095-01-01..2095-12-31 year relative none"),
+        // 이름씨를 꾸미는 때는 그 이름씨의 때다 — 사건의 날을 모르면 묻는다
+        ("작년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
+        ("작년에 산 집으로 이사하고 세 달 뒤에 팔았다", "ask:needsAnchor:move"),
+        // 목록 밖의 꾸밈 · 매인 말 앞의 꼴은 읽던 대로다
+        ("작년에 친한 친구와 결혼하고 세 달 뒤에 이사했다", "2095-01-01..2095-12-31 year relative none"),
+        ("작년에 만난 지 얼마 안 돼 결혼하고 세 달 뒤에 이사했다", "2095-01-01..2095-12-31 year relative none"),
     ])
     func fromASaidTime(_ s: String, _ expect: String) { #expect(told(s) == expect, "\(s)") }
+
+    /// 이름씨를 꾸미는 때가 있어도 사건의 날(맥락)을 알면 거기서 센다.
+    @Test(arguments: [
+        ("작년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("2086년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("결혼하고 세 달 뒤에 작년에 만난 친구를 봤다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("작년에 타던 차를 팔고 결혼하고 세 달 뒤에 이사했다", "2094-08-01..2094-08-31 month lifeEvent none"),
+    ])
+    func timesOfANounStayOut(_ s: String, _ expect: String) { #expect(told(s, "kept") == expect, "\(s)") }
 
     /// 맥락에도 있고 그 날이 말한 때 안이면 그 날에서 — 밖이면 다른 사건으로 보고 말한 때를 민다(해 없는 달은 해를 따지지 않는다).
     @Test(arguments: [

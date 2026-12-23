@@ -59,12 +59,20 @@ public enum SpokenReading: Sendable, Hashable {
     /// 문장이 말한 끝 날 — 말한 끝만(지어내지 않는다): 「A부터 B까지」 = B(빠진 해 · 달은 시작에서 잇고, 이은 끝이 시작보다 앞이면 빠진 쪽의 윗 단위를
     /// 하나 올린다 — 「10월 25일부터 3일까지」 = 다음 달 3일 · 「12월 28일부터 1월 3일까지」 = 다음 해 · 그 밖의 B 는 B 만의 `day` 와 같은 읽음 —
     /// 두 자리 해도 그 해 · 연대 끝은 그 연대 첫 날 `period` · 주 · 최근 같은 구간의 끝도 그 첫 날이다 — 끝 날로 쓰면 짧다) · 「N박」 = 시작 + N일(시작이 `exact` 일 때만 ·
-    /// 「박」 뒤가 낱말 경계일 때만) · 그 밖(「동안」만 · 「부터」만)은 nil.
+    /// 「박」 뒤가 낱말 경계일 때만) · 그 밖(「동안」만 · 「부터」만)은 nil. B 가 앞 사건에서 센 때(「결혼하고 세 달 뒤까지」)면 빈 맥락의 `day` 와 같은 셈이고 날을 못 정하면 nil.
     /// - Parameters:
     ///   - start: 시작 날(보통 같은 문장의 `day`) — 그 연 · 월 · 일로 센다(다른 시간대에서 지은 날이어도 날이 어긋나지 않는다).
     ///   - direction: 방향 — 끝을 문장 그대로 읽을 때(시작이 없거나 끝에 해 · 달이 있을 때) `day` 와 같은 뜻.
     public static func end(_ sentence: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        DayReader(zone: zone, words: .shared).resolveEnd(DayReader.masked(sentence, words: .shared), start: start, now: now, future: direction == .future)
+        let read = endText(sentence, now: now, zone: zone, direction: direction)
+        return DayReader(zone: zone, words: .shared).resolveEnd(read.text, start: start, now: now, future: direction == .future, counted: read.counted)
+    }
+
+    /// 끝 날 손이 읽는 글 — 「A부터 B까지」의 B 가 앞 사건에서 센 때면 센 토막을 자리표로 바꾼 글과 그 답을 든 손(`day` 와 같은 셈 · 빈 맥락) · 그 밖은 말한 글 그대로.
+    static func endText(_ sentence: String, now: Date, zone: TimeZone, direction: Direction) -> (text: String, counted: SpanReader?) {
+        var reader = SpanReader(zone: zone, words: .shared, direction: direction)
+        let marked = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
+        return reader.endsCounted(marked) ? (marked, reader) : (DayReader.masked(sentence, words: .shared), nil)
     }
 
     /// 문장에 기간 신호가 있는가 — 「N박」(낱말 경계 · 빈칸을 뺀 글에서) · 「동안」 · 「…부터 …까지」(빈칸이 있는 글에서 — 「운동 안 했다」는 아니다) ·
@@ -179,9 +187,10 @@ public enum SpokenReading: Sendable, Hashable {
         /// 읽은 규칙의 이름(`Span.rule` 과 같은 낱말 · 때 표현이 없으면 `none` · 끝 없는 때는 `vague` · 때가 둘이면 `conflict`).
         public let rule: String
         /// `conflict` 면 겹치지 않는 때들 — 문장에 나온 차례(읽는 차례 · 이른 차례가 아니다) · 그 밖의 까닭은 빈 목록.
-        /// 앞 사건에서 센 때의 `conflict` 는 같은 키의 사건마다 센 구간(이른 차례) · 센 날이 오늘 뒤뿐이면 빈 목록.
+        /// 앞 사건에서 센 때의 `conflict` 는 같은 키의 사건마다 센 구간(이른 차례 · 같은 구간은 하나 · 지난 일이면 센 날이 지난 것만 — 하나만 남으면 묻지 않는다) · 센 날이 오늘 뒤뿐이면 빈 목록.
         /// The spans that do not overlap when the reason is `conflict`, in the order the sentence says them; empty for every other reason.
-        /// For a time counted from an anchor they are one span per event of that key, earliest first, and empty when the counted day is after today.
+        /// For a time counted from an anchor they are the distinct spans over the events of that key, earliest first — only those already past when looking back
+        /// (a single one is returned as the reading, not asked) — and empty when every counted day is after today.
         public let candidates: [Span]
         /// `unbounded` 에서 낱말이 품은 방향(「미래에 · 나중에 · 훗날」 = 앞일 ⟂ 「과거에 · 예전에 · 옛날에」 = 지난 일) — 「언젠가 · 그때」처럼 품지 않거나 둘이 함께 서면 nil
         /// (방향은 부르는 쪽의 힌트로). 날은 짓지 않는다.

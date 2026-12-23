@@ -52,7 +52,8 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
                 }
                 let after = span("결혼하고 \(distance) 뒤에 이사했다", now: "2096-10-10", anchor: base)
                 for way in ["후에", "만에"] {
-                    #expect(span("결혼하고 \(distance) \(way) 이사했다", now: "2096-10-10", anchor: base)?.from == after?.from, "\(distance) \(way)")
+                    let same = span("결혼하고 \(distance) \(way) 이사했다", now: "2096-10-10", anchor: base)
+                    #expect(after != nil && same?.from == after?.from && same?.to == after?.to, "\(distance) \(way)")
                 }
             }
         }
@@ -109,6 +110,16 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         ("열두 날 뒤", "2096-10-22..2096-10-22 exact relative none"),
         ("열한 날 뒤", "2096-10-21..2096-10-21 exact relative none"),
         ("다섯 날 뒤", "2096-10-15..2096-10-15 exact relative none"),
+        ("석 달 뒤", "2097-01-01..2097-01-31 month relative none"),
+        ("넉 달 전", "2096-06-01..2096-06-30 month relative none"),
+        ("석 주 전", "2096-09-19..2096-09-19 exact relative none"),
+        ("한두 달 뒤", "2096-11-01..2096-12-31 circa relative soft"),
+        ("서너 달 뒤", "2097-01-01..2097-02-28 circa relative soft"),
+        ("두세 주 전", "2096-09-19..2096-09-26 circa relative soft"),
+        ("여남은 날 뒤", "2096-10-20..2096-10-22 circa relative soft"),
+        ("두어 해 전", "2093-01-01..2094-12-31 period relative soft"),
+        ("한두 해 전", "2094-01-01..2095-12-31 period relative soft"),
+        ("두세 해 뒤", "2098-01-01..2099-12-31 period relative soft"),
     ])
     func fromNow(_ s: String, _ expect: String) { #expect(reading(s) == expect, "\(s)") }
 
@@ -130,6 +141,7 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
         #expect(reading("4년 정도 전 3월") == reading("4년쯤 전 3월"))
         #expect(reading("4년 정도 전 3월").hasSuffix("circa relative soft"))
         #expect(reading("1년 두세 달 전 3월").hasSuffix("circa relative soft"))
+        #expect(reading("우리는 30년 전에 90년대 노래를 들었다").hasSuffix("year relative none"))
         #expect(reading("우리는 서른 해 전에 90년대 노래를 들었다") == reading("우리는 30년 전에 90년대 노래를 들었다"))
         let since = { (s: String) in SpokenReading.day(s, now: day("2096-10-10"), zone: zone)?.text }
         #expect(since("우리는 30년 전부터 매년 모인다") != nil)
@@ -154,10 +166,24 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
     /// 거리가 아닌 말 — 날을 내지 않는다.
     @Test(arguments: [
         "3일 2시간 뒤에", "1년에 두 달", "두 달 동안 사흘씩", "쉰 날 뒤", "쉰 주 뒤", "쉰 달 뒤", "푹 쉰 해 뒤", "모여든 해 뒤",
-        "이사 날 전에", "친구 날 뒤", "이 날 뒤", "그 날 전", "3일날 전", "생일 날 전", "서너 달 뒤", "여남은 날 뒤", "3년 만에", "석 달 뒤", "넉 달 전",
+        "이사 날 전에", "친구 날 뒤", "이 날 뒤", "그 날 전", "3일날 전", "생일 날 전", "3년 만에", "열두어 달 뒤", "수십 년 전",
         "한 날 뒤에", "열 날 뒤에", "약속한 날 전에 갚았다", "도착한 날 뒤에 비가 왔다", "도착한 날 뒤풀이를 했다", "문 열 날 전에", "계약한 날 후회했다", "열두 날 후기를 썼다",
     ])
     func givesNoDay(_ s: String) { #expect(reading(s).hasPrefix("ask:"), "\(s) → \(reading(s))") }
+
+    /// 「석 · 넉」은 「세 · 네」와 같은 답이다 — 지금에서 센 때와 앞 사건에서 센 때 모두.
+    @Test(arguments: ["날", "주", "주일", "달", "개월", "년", "해"])
+    func threeAndFourReadAsTheOtherForms(_ unit: String) {
+        for (short, plain) in [("석", "세"), ("넉", "네")] {
+            for tail in ["뒤", "전", "전쯤", "후에", "안에"] {
+                let direction: SpokenReading.Direction = tail == "안에" ? .future : .past
+                #expect(!reading("\(plain) \(unit) \(tail)", direction: direction).hasPrefix("ask:"), "\(plain) \(unit) \(tail)")
+                #expect(reading("\(short) \(unit) \(tail)", direction: direction) == reading("\(plain) \(unit) \(tail)", direction: direction), "\(short) \(unit) \(tail)")
+            }
+            let event = { (n: String) in span("결혼하고 \(n) \(unit) 뒤에 이사했다", now: "2096-10-10", anchor: "1950-06-15")?.from }
+            #expect(event(short) != nil && event(short) == event(plain), "\(short) \(unit)")
+        }
+    }
 
     /// 「안에」의 합은 상한이다.
     @Test func withinTakesTheSum() {

@@ -25,7 +25,7 @@ extension SpanReader {
         for mark in Rx.all(raw, p.correction) {
             let at = SpanReader.offsets(raw, mark)
             guard let i = all.firstIndex(where: { $0.contains(at.lowerBound) }) else { continue }
-            let own = all[i], silent = { (r: Range<Int>) in SpanReader.text(raw, [r]).allSatisfy { !$0.isLetter && !$0.isNumber } }
+            let own = all[i], silent = { (r: Range<Int>) in SpanReader.text(raw, [r]).allSatisfy { !SpanReader.isSaid($0) } }
             let open = silent(own.lowerBound..<at.lowerBound), shut = silent(at.upperBound..<own.upperBound)
             let from = open && i > 0 ? all[i - 1].lowerBound : own.lowerBound
             let to = shut && open && i + 1 < all.count ? all[i + 1].upperBound : own.upperBound
@@ -37,7 +37,7 @@ extension SpanReader {
             guard Rx.has(between, p.correctionAfter) || (!bound && Rx.has(between, p.correctionClause)) else { continue }
             // 나중 때는 표지 바로 뒤에 선다
             let body = Array(raw)
-            guard let head = (at.upperBound..<max(at.upperBound, to)).first(where: { body[$0].isLetter || body[$0].isNumber }) else { continue }
+            guard let head = (at.upperBound..<max(at.upperBound, to)).first(where: { SpanReader.isSaid(body[$0]) }) else { continue }
             let later = mentions(right, now: now, context: context).min { $0.lo < $1.lo }
             // 뒤가 작은 단위만이면 앞의 큰 단위를 잇는다
             if later == nil || later?.s?.bare == true, let joined = inherited(former, at: head, raw) { return joined }

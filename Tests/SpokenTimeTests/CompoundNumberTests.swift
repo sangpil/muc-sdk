@@ -90,11 +90,11 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
     @Test(arguments: [
         ("열 달 뒤", "2097-08-01..2097-08-31 month relative none"),
         ("두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
-        ("한두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
+        ("한두 달 뒤", "2096-11-01..2096-12-31 circa relative soft"),
         ("한 열 달 전", "2095-12-01..2095-12-31 month relative none"),
         ("열흘 뒤", "2096-10-20..2096-10-20 exact relative none"),
         ("스무 해 전", "2076-01-01..2076-12-31 year relative none"),
-        ("여남은 날 뒤", "ask:noExpression"),
+        ("여남은 날 뒤", "2096-10-20..2096-10-22 circa relative soft"),
         ("스물두 살 때", "ask:needsBirth"),
         ("열두 시", "ask:noExpression"),
         ("12개월 뒤", "2097-10-01..2097-10-31 month relative none"),
@@ -119,7 +119,7 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
         ("공백 십 년 전", "2086-01-01..2086-12-31 year relative none"),
         ("휴일 이십 년 전", "2076-01-01..2076-12-31 year relative none"),
         ("직장인 십일 년 전", "2085-01-01..2085-12-31 year relative none"),
-        ("진열 한두 달 뒤", "2096-12-01..2096-12-31 month relative none"),
+        ("진열 한두 달 뒤", "2096-11-01..2096-12-31 circa relative soft"),
         ("이백 이십 년 전", "ask:noExpression"),
         ("오륙십 년 전", "ask:noExpression"),
     ])
@@ -141,7 +141,10 @@ private let units = ["일", "주", "주일", "달", "개월", "년", "해"]
     /// 끝자리 없는 십 단위도 수다 — 「쉰」은 해 · 년 · 살 앞에서만.
     @Test func roundTensHaveAValue() {
         for (word, n) in [("스무", 20), ("스물", 20), ("서른", 30), ("마흔", 40), ("쉰", 50), ("예순", 60), ("일흔", 70), ("여든", 80), ("아흔", 90)] {
-            for unit in ["해 전", "년 뒤"] { #expect(reading("\(word) \(unit)") == reading("\(n)\(unit)"), "\(word) \(unit)") }
+            for unit in ["해 전", "년 뒤"] {
+                #expect(!reading("\(n)\(unit)").hasPrefix("ask:"), "\(n)\(unit)")
+                #expect(reading("\(word) \(unit)") == reading("\(n)\(unit)"), "\(word) \(unit)")
+            }
         }
     }
 

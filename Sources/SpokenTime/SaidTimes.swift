@@ -43,9 +43,9 @@ extension SpanReader {
         for r in Rx.all(s, pattern).reversed() { out.replaceSubrange(r, with: String(repeating: gap, count: s[r].count)) }
         return out
     }
-    /// 끝 네 글자에 받침 ㅆ 이 있다 — 지난 일 · 있음을 말하는 풀이말이다(이름씨에는 서지 않는다).
+    /// 끝 네 글자에 받침 ㅆ 이 있다 — 지난 일을 말하는 풀이말이다(이름씨에는 서지 않는다). 「있 · 겠」(U+C788 · U+ACA0)은 세지 않는다 — 「재미있게」는 지난 꼴이 아니다.
     static func pastPredicate(_ word: String) -> Bool {
-        word.unicodeScalars.suffix(4).contains { (0xAC00...0xD7A3).contains($0.value) && ($0.value - 0xAC00) % 28 == 20 }
+        word.unicodeScalars.suffix(4).contains { (0xAC00...0xD7A3).contains($0.value) && ($0.value - 0xAC00) % 28 == 20 && $0.value != 0xC788 && $0.value != 0xACA0 }
     }
     /// 자리 범위들을 가른 글 — 범위마다 첫 자리는 가름 글자 · 나머지는 빈칸(자리 수는 그대로).
     static func gapped(_ raw: String, _ rs: [Range<Int>]) -> String {
@@ -278,12 +278,17 @@ extension SpanReader {
         guard m.hi <= other.lo else { return false }
         let between = SpanReader.slice(raw, m.hi..<other.lo)
         guard Rx.has(between, p.bareTime) else { return false }
-        let said = SpanReader.afterParticle(between)
-        return said.indices.prefix(2).contains { k in
-            let chunk = said[(k + 1)...]
-            guard Rx.has(String(said[k]), p.adnominal), said[..<k].allSatisfy({ Rx.has(String($0), p.doer) }), (1...2).contains(chunk.count), let last = chunk.last,
-                  !Rx.has(String(chunk.first!), p.notDescribed) else { return false }
-            return Rx.has(String(last), p.withParticle)   // 덩이 안의 풀이말은 `level` 이 거른다
+        return modifiesNoun(SpanReader.afterParticle(between), closed: true)   // 덩이 안의 풀이말은 `level` 이 거른다
+    }
+    /// 낱말들이 「(임자말) + 관형 풀이말 + 이름씨 덩이(낱말 둘까지 · 토씨로 끝남)」로 서는가 — `closed` 면 덩이가 낱말의 끝까지다(뒤에 다른 때) ·
+    ///   아니면 덩이 뒤에 말이 이어진다(센 때가 든 문장 — 덩이는 자리표 글자 앞까지). 첫 낱말이 매인 이름씨 · 「뒤 · 다음」 · 하루 중 낱말이면 아니다.
+    func modifiesNoun(_ said: [Substring], closed: Bool) -> Bool {
+        said.indices.prefix(2).contains { k in
+            let rest = said[(k + 1)...]
+            guard Rx.has(String(said[k]), p.adnominal), said[..<k].allSatisfy({ Rx.has(String($0), p.doer) }),
+                  let first = rest.first, !Rx.has(String(first), p.notDescribed) else { return false }
+            if closed { return rest.count <= 2 && Rx.has(String(rest.last!), p.withParticle) }
+            return rest.prefix(2).prefix { !$0.unicodeScalars.contains(where: SpanReader.isMark) }.contains { Rx.has(String($0), p.withParticle) }
         }
     }
     /// 낱말들 — 앞의 때에 붙은 토씨는 낱말이 아니다.

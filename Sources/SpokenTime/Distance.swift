@@ -72,8 +72,7 @@ extension Words {
     }
 
     /// 거리를 품은 꼴(`pattern` — 묶음 1 = 거리 · 2 = 흐림 낱말 · 3 = 방향 · 4 = 달)이 맞은 자리를 앞에서부터 `take` 에 건넨다 — 거짓을 내면 멈춘다. `name` = 그 꼴의 문 낱말 이름.
-    ///   `within` = 「안에」의 거리. 토막 하나뿐일 때 — 전 · 뒤 · 후는 어림수를 끝의 셈 낱말로 읽고(「한두 달」 = 두 달 · 그 낱말이 없으면 읽지 않는다) 「석 · 넉」은 읽지 않는다.
-    ///   「안에」는 「석 · 넉」을 읽고 어림수 하나는 읽지 않는다. 전 · 뒤 · 후는 띄어 쓴 수 · 단위(`spacedUnit`)를 붙여 맞춘다(빈칸 뺀 글의 자리는 같다).
+    ///   `within` = 「안에」의 거리 — 어림수 하나만으로는 읽지 않는다. 전 · 뒤 · 후는 띄어 쓴 수 · 단위(`spacedUnit`)를 붙여 맞춘다(빈칸 뺀 글의 자리는 같다).
     private func eachReach(_ raw: String, _ name: String, _ pattern: String, within: Bool, _ take: (Reach) -> Bool) {
         guard may(name, raw) else { return }
         // 다시 읽는 글은 지운 자리가 빈칸 여럿이다 — 하나로 모은다(빈칸 뺀 글의 자리는 같다)
@@ -92,17 +91,8 @@ extension Words {
             let terms = terms(said)
             guard !terms.isEmpty else { continue }
             let first = start(terms, in: said, head: String(text[..<chain.lowerBound].suffix(8)))
-            var found: Distance?
-            if terms.count - first == 1, let unit = terms[first].unit, let approx = terms[first].approx {
-                if !within, let n = lastCount(approx) {
-                    var one = Distance()
-                    one.add(n, n, unit)
-                    found = one
-                }
-            } else if within || terms.count - first > 1 || !Rx.has(String(said[terms[first].range]), "^(?:" + patterns.monthCountWord + ")") {
-                found = sum(terms[first...])
-            }
-            guard let distance = found else { continue }
+            if within, terms.count - first == 1, terms[first].approx != nil { continue }
+            guard let distance = sum(terms[first...]) else { continue }
             let lower = offset(text.index(chain.lowerBound, offsetBy: said.distance(from: said.startIndex, to: terms[first].range.lowerBound)))
             let month = m.g.count > 3 ? m.g[3].map { offset($0.lowerBound) } : nil
             let reach = Reach(spot: lower..<offset(m.range.upperBound), distance: distance, way: String(text[way]), soft: m.g[1] != nil, month: month)
@@ -186,11 +176,6 @@ extension Words {
             }
         }
         return last == nil ? nil : out
-    }
-
-    /// 어림수 낱말 끝의 셈 낱말(「대여섯」의 「여섯」)의 수.
-    private func lastCount(_ approx: String) -> Int? {
-        (1..<approx.count).lazy.compactMap { nativeCount[String(approx.dropFirst($0))] }.first
     }
 }
 

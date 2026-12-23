@@ -45,6 +45,7 @@ extension SpokenReading {
     ///   - now: 기준 시각 — 「지금까지」가 이 시각의 날(기준 시간대)이다.
     ///   - direction: 방향 — `end` 와 같은 뜻.
     public static func ending(_ sentence: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Ending? {
-        DayReader(zone: zone, words: .shared).resolveEnding(DayReader.masked(sentence, words: .shared), start: start, now: now, future: direction == .future)
+        let read = endText(sentence, now: now, zone: zone, direction: direction)
+        return DayReader(zone: zone, words: .shared).resolveEnding(read.text, start: start, now: now, future: direction == .future, counted: read.counted)
     }
 }
