@@ -212,8 +212,8 @@ import Testing
     ])
     func oneDay(_ s: String, _ expect: String) {
         let d = SpokenReading.day(s, now: day("2040-10-10"), zone: zone)
-        #expect((d.map { "\($0.text) \($0.precision.rawValue)" } ?? "nil") == expect, "\(s)")
-        #expect(d.map { "\($0.text) \($0.precision.rawValue)" } == stored(s, now: day("2040-10-10"), .past), "\(s) · 구간 읽기와 같은 답")
+        #expect((d.map(shown) ?? "nil") == expect, "\(s)")
+        #expect(d.map(shown) == stored(s, now: day("2040-10-10"), .past), "\(s) · 구간 읽기와 같은 답")
         if let d { #expect(calendar().component(.hour, from: d.date) == 12 && text(d.date) == d.text) }
     }
 }

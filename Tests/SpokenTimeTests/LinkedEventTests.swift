@@ -109,7 +109,9 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
     /// 「…기로」는 그 앞의 지난 일까지 흐리지 않고 · 이름씨를 꾸미는 「…기로 한」은 뒤의 일이 아니다.
     @Test(arguments: ["이사했고 집은 팔기로 했어", "이사했는데 차는 사기로 했다", "팔기로 한 집을 내놨다"])
     func aPlanAfterAPastDeedKeepsItPast(_ tail: String) {
-        #expect(told("작년에 결혼했고 두 달 뒤에 \(tail)", context: .empty) == told("작년에 결혼하고 두 달 뒤에 \(tail)", context: .empty))
+        for link in ["결혼했고", "결혼하고"] {
+            #expect(told("작년에 \(link) 두 달 뒤에 \(tail)", context: .empty) == "2095-03-01..2096-02-29 circa relative soft", "\(link)")
+        }
     }
 
     /// 풀이말 「매달다」는 되풀이가 아니다 — 띄어 쓴 「매달 …」은 되풀이다.
@@ -132,9 +134,11 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
         #expect(told(String(repeating: unit, count: 40) + tail, context: kept) == told(unit + tail, context: kept))
     }
 
-    /// 답을 내지 않는 센 토막이 되풀이돼도 읽는 시간은 글 길이의 제곱이 아니다.
+    /// 답을 내지 않는 센 토막이 되풀이돼도 읽는 시간은 글 길이의 제곱이 아니다 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배).
     @Test(.timeLimit(.minutes(1)), arguments: ["결혼했고 두 달 뒤에 이사하기로 했다 ", "씻었고 두 달 뒤에 이사했다 "])
     func longTextsAreReadInTime(_ unit: String) {
-        _ = told(String(repeating: unit, count: 3000), context: .empty)
+        let took = { (n: Int) in ContinuousClock().measure { _ = told(String(repeating: unit, count: n), context: .empty) } }
+        let short = (0..<3).map { _ in took(240) }.min()!, long = took(1920)
+        #expect(long < short * 32, "240 마디 \(short) · 1920 마디 \(long)")
     }
 }

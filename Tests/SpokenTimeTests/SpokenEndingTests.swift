@@ -11,7 +11,7 @@ private let nowDay = day("2040-10-10")
 private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zone, direction: SpokenReading.Direction = .past) -> String {
     let start = SpokenReading.day(sentence, now: now, zone: z, direction: direction)
     return SpokenReading.ending(sentence, start: start, now: now, zone: z, direction: direction)
-        .map { "\($0.day.text) \($0.day.precision.rawValue) \($0.basis.rawValue)" } ?? "nil"
+        .map { "\(shown($0.day)) \($0.basis.rawValue)" } ?? "nil"
 }
 
 @Suite struct SpokenEndingTests {

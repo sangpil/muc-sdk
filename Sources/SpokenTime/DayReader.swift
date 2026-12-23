@@ -128,6 +128,14 @@ struct DayReader: Sendable {
         let t = Rx.strip(text)
         var parts: [Range<Int>] = []
         // 맞은 꼴 · 낱말의 자리를 적으며 읽는다
+        // 달력의 수일 때만 맞은 자리다 — 달력 밖의 수(「99월 5일」)는 낸 글에 싣지 않는다
+        let dated = { (pattern: String, source: String, valid: ([Int]) -> Bool) -> [Int]? in
+            guard let m = Rx.first(source, pattern) else { return nil }
+            let v = m.g.compactMap { Int($0) }
+            guard valid(v) else { return nil }
+            parts.append(DayReader.at(m.range, in: source))
+            return v
+        }
         let ints = { (pattern: String) -> [Int]? in
             guard let m = Rx.first(t, pattern) else { return nil }
             parts.append(DayReader.at(m.range, in: t))
@@ -190,14 +198,9 @@ struct DayReader: Sendable {
             let shifted = Rx.all(u, p.ownYearMonth).filter { $0.lowerBound > end && !($0.lowerBound <= close && linked(u[end..<$0.lowerBound], u[$0], year: ny + o.value, now: (ny, nm))) }
             let linkedMonths = words.reaches(spaced, "agoMonth", p.agoMonth).filter(\.distance.yearly).map { u.index(u.startIndex, offsetBy: $0.spot.lowerBound)..<u.index(u.startIndex, offsetBy: $0.spot.upperBound) }
             let open = DayReader.covered(u, linkedMonths + shifted)
-            let opened = { (pattern: String) -> [Int]? in
-                guard let m = Rx.first(open, pattern) else { return nil }
-                parts.append(DayReader.at(m.range, in: open))
-                return m.g.compactMap { Int($0) }
-            }
             if let f = words.fixedDays.first(where: { word($0.word) }) { return done(noon(ny + o.value, f.month, f.day), .exact) }
-            if let v = opened(p.monthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) { return done(noon(ny + o.value, v[0], v[1]), .exact) }
-            if let v = opened(p.month), v.count == 1, DayReader.isMonthDay(v[0]) { return done(noon(ny + o.value, v[0], part(t, fuzzy)), fuzzy ? .circa : .month) }
+            if let v = dated(p.monthDay, open, { $0.count == 2 && DayReader.isMonthDay($0[0], $0[1]) }) { return done(noon(ny + o.value, v[0], v[1]), .exact) }
+            if let v = dated(p.month, open, { $0.count == 1 && DayReader.isMonthDay($0[0]) }) { return done(noon(ny + o.value, v[0], part(t, fuzzy)), fuzzy ? .circa : .month) }
             guard let own = shifted.first else {
                 if word(words.thisTime) { return done(noon(ny + o.value, nm, 1), .circa) }
                 if let s = seasonHit() { return done(noon(ny + o.value, s.first, 1), .circa) }
@@ -212,15 +215,16 @@ struct DayReader: Sendable {
         // 해 없는 달 · 날 — 달 바로 앞 수식이 정한다 · 날까지 말하면 같은 셈으로 exact
         if let x = Rx.first(months, p.shiftedMonth), case let g = x.g, g.count == 3, let m = Int(g[1]), (1...12).contains(m) {
             let spot = DayReader.at(x.range, in: months)
-            // 달력 밖의 날(「5월 99일」)은 날이 아니다 — 그 달로 읽는다
+            // 달력 밖의 날(「5월 99일」)은 날이 아니다 — 그 달로 읽고 낸 글에도 달까지만 싣는다
             let dayNumber = Int(g[2]).flatMap { DayReader.isMonthDay(m, $0) ? $0 : nil }
+            let read = dayNumber == nil && !g[2].isEmpty ? spot.lowerBound..<(spot.upperBound - g[2].count - 1) : spot
             // 바로 앞에 맞닿은 해 센 거리(「N년 전 · 뒤 · 후」 · 「1년 2개월 전」)의 달은 그 거리가 닿는 해의 달
             if g[0].isEmpty, let a = words.reach(text, "agoMonth", p.agoMonth, where: { $0.month == spot.lowerBound && $0.distance.yearly }) {
                 let back = a.way == words.before
                 let x = moved(a.distance.lo, back: back, from: now).y, z = moved(a.distance.hi, back: back, from: now).y
                 let y = min(x, z), last = max(x, z)
                 let blurred = a.soft || a.distance.approximate
-                parts = [a.spot.lowerBound..<spot.upperBound]
+                parts = [a.spot.lowerBound..<read.upperBound]
                 var h = dayNumber.map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy || blurred ? .circa : .month)
                 // 어림수 거리가 두 해에 닿으면(「두세 해 전 3월」) 이른 해의 첫 날 … 늦은 해의 끝 날 · 초 · 중순 · 말은 해마다 같은 몫
                 if y != last {
@@ -234,7 +238,7 @@ struct DayReader: Sendable {
                 h.fuzzy = blurred
                 return h
             }
-            parts.append(spot)
+            parts.append(read)
             let past = words.monthShift.past.contains(g[0]), next = words.monthShift.future.contains(g[0])
             let twoBack = g[0] == words.monthShift.twoBack
             // 앞일 + 수식 없음 = 오늘 이후(오늘 · 이번 달 포함) 가장 가까운 그 날 · 그 달
@@ -264,7 +268,7 @@ struct DayReader: Sendable {
         for o in words.monthOffset where word(o.word) {
             guard let at = add(.month, o.value) else { return nil }
             let (y, m, _) = ymd(at)
-            if let v = ints(o.word + p.dayAfterWord), v.count == 1, DayReader.isMonthDay(m, v[0]) { return done(noon(y, m, v[0]), .exact) }
+            if let v = dated(o.word + p.dayAfterWord, t, { $0.count == 1 && DayReader.isMonthDay(m, $0[0]) }) { return done(noon(y, m, v[0]), .exact) }
             return done(noon(y, m, part(t, fuzzy)), fuzzy && Rx.has(t, o.word + p.partAfterWord) ? .circa : .month)
         }
         if let d = relativeSeason(t, now: now) { _ = groups(p.relativeSeason); return done(d, .circa) }

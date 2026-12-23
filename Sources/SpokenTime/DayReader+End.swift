@@ -30,6 +30,10 @@ extension DayReader {
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
             var b = end.replacingOccurrences(of: SpanReader.gap, with: "")
             if let s = start, let named = reader.fromStartYear(end, s.year) { b = named.text.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: " ", with: "") }
+            if let s = start, let r = reader.distanceEnd(b, from: SpanReader.D(s.year, s.month, s.day), exact: s.precision == .exact, now: now, context: .empty) {
+                guard case .span(let x) = r else { return nil }
+                return (make(x.anchor, x.precision), false)
+            }
             if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1, DayReader.isMonthDay(s.month, v[0]) {
                 var e = make(noon(s.year, s.month, v[0]), .exact)
                 if before(e, s) { e = make(noon(s.year, s.month + 1, v[0]), .exact) }
@@ -79,7 +83,8 @@ extension SpanReader {
         let said = bareEnd(bRaw), b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
         let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
         if let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
-            var e = D(a.y, v[0], v[1]); if e < a { e = D(a.y + 1, v[0], v[1]) }
+            // 그 달에 없는 날은 굴린 뒤의 날로 시작과 견준다 — `end` 와 같은 판정
+            var e = D(a.y, v[0], v[1]).adding(.day, 0); if e < a { e = D(a.y + 1, v[0], v[1]).adding(.day, 0) }
             return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endMonthDay))
         }
         if let v = Rx.ints(b, p.endDay), v.count == 1, DayReader.isMonthDay(a.m, v[0]) {
@@ -90,21 +95,36 @@ extension SpanReader {
             // 「M월 초 · 중순 · 말」의 끝은 그 토막의 끝 날이다 · 시작보다 앞서 끝나면 이듬해다
             let y = SpanReader.monthPart(a.y, v[0], in: said, p).1 < a ? a.y + 1 : a.y
             let (first, last) = SpanReader.monthPart(y, v[0], in: said, p)
-            let part = [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].lazy.compactMap { Rx.first(b, $0)?.range.upperBound }.first
+            let part = SpanReader.monthPartSaid(b, p)?.end
             return S(from: first, to: last, rule: "absolute", soft: day.isFuzzy(said), phrase: part.map { String(b[..<$0]) } ?? matched(p.endMonth))
         }
         return nil
     }
-    /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」는 오늘이 아니라 시작의 해에서 센다 — 그 낱말을 네 자리 해로 바꾼 글(`text`) ·
-    /// 바꾼 해(`read`)와 말한 낱말(`said` · 빈칸 없이 — `phrase` 에 되돌린다). 그 낱말로 열지 않으면 nil.
-    func fromStartYear(_ b: String, _ year: Int) -> (text: String, read: String, said: String)? {
-        for (pattern, shift) in [(p.endYearSame, 0), (p.endYearNext, 1)] {
-            if let m = Rx.first(b, pattern) {
-                let read = String(format: "%04d", year + shift) + words.yearSuffix
-                return (read + String(b[m.range.upperBound...]), read, Rx.strip(String(b[m.range])))
-            }
+    /// 끝이 거리뿐인 말이면 그 읽음(달의 날이 아니다) — 「N 뒤」 · 「N일째」는 날까지 선 시작(`exact`)에서 세고,
+    /// 「N 전」과 날이 없는 시작의 「N 뒤」는 지금에서 센다. 거리뿐인 말이 아니면 nil.
+    func distanceEnd(_ said: String, from a: D, exact: Bool, now: Date, context: SpokenReading.Context) -> SpokenReading? {
+        let b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
+        if exact, let g = Rx.groups(b, p.endNthDay), let n = words.distance(g[0]), n.unit == .day {
+            let nth = a.adding(.day, n.hi.days - 1)
+            return .span(finish(S(from: nth, to: nth, rule: "absolute", soft: false, phrase: b)))
         }
-        return nil
+        let since = Rx.has(b, p.endSince)
+        guard since || Rx.has(b, p.endAgo) else { return nil }
+        return readOne(said, now: since && exact ? day.noon(a.y, a.m, a.d) : now, context: context)
+    }
+    /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」와 달 · 계절 앞의 「N년 뒤(인)」는 오늘이 아니라 시작의 해에서 센다 — 그 말을 네 자리 해로 바꾼 글(`text`) ·
+    /// 바꾼 해(`read`)와 말한 낱말(`said` · 빈칸 없이 — `phrase` 에 되돌린다). 그 말로 열지 않으면 nil.
+    func fromStartYear(_ b: String, _ year: Int) -> (text: String, read: String, said: String)? {
+        let named = { (m: Range<String.Index>, shift: Int) -> (text: String, read: String, said: String) in
+            let read = String(format: "%04d", year + shift) + words.yearSuffix
+            return (read + String(b[m.upperBound...]), read, Rx.strip(String(b[m])))
+        }
+        for (pattern, shift) in [(p.endYearSame, 0), (p.endYearNext, 1)] {
+            if let m = Rx.first(b, pattern) { return named(m.range, shift) }
+        }
+        // 어림수(「두세 해 뒤」)는 한 해로 정해지지 않는다
+        guard let m = Rx.first(b, p.endYearCounted), let n = words.distance(m.g[0]), n.unit == .year, !n.approximate, n.lo == n.hi else { return nil }
+        return named(m.range, n.hi.months / 12)
     }
 
     /// 끝 「… M월 D일」 · 「… D일」 · 「… M월」의 앞말이 날을 꾸미기만 하면 날부터의 글, 아니면 그대로 — 앞말에 때 낱말 · 수 · 센 토막이 없고

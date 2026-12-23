@@ -81,13 +81,21 @@ struct SpanReader: Sendable {
     }
     static func year(_ y: Int) -> (D, D) { (D(y, 1, 1), D(y, 12, 31)) }
     static func month(_ y: Int, _ m: Int) -> (D, D) { (D(y, m, 1), D.last(y, m)) }
-    /// 달의 초 · 중순 · 말(붙은 자리만) — 없으면 그 달 전체.
+    /// 「M월 초 · 중순 · 말」을 말했으면 몇째 토막(0 초 · 1 중순 · 2 말)과 그 낱말의 끝 자리 — 붙은 자리만 · 없으면 nil.
+    static func monthPartSaid(_ near: String, _ p: Words.Patterns) -> (part: Int, end: String.Index)? {
+        [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].enumerated().lazy.compactMap { i, pattern in
+            Rx.first(near, pattern).map { (i, $0.range.upperBound) }
+        }.first
+    }
+    /// 달의 초 · 중순 · 말 — 없으면 그 달 전체.
     static func monthPart(_ y: Int, _ m: Int, in near: String, _ p: Words.Patterns) -> (D, D) {
         let (f, e) = month(y, m)
-        if Rx.has(near, p.monthEarlySpaced) { return (f, D(y, m, 10)) }
-        if Rx.has(near, p.monthMidSpaced) { return (D(y, m, 11), D(y, m, 20)) }
-        if Rx.has(near, p.monthLateSpaced) { return (D(y, m, 21), e) }
-        return (f, e)
+        switch monthPartSaid(near, p)?.part {
+        case 0: return (f, D(y, m, 10))
+        case 1: return (D(y, m, 11), D(y, m, 20))
+        case 2: return (D(y, m, 21), e)
+        default: return (f, e)
+        }
     }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
     /// 계절 구간 — 해(또는 학년도) y 안에서 · 겨울은 이듬해 2월까지.
@@ -146,7 +154,8 @@ struct SpanReader: Sendable {
         // 「A부터 B까지」 = A 의 처음 … B 의 끝(끝에 해 · 달이 없으면 시작의 것을 물려받는다)
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
             let named = fromStartYear(m.g[1], d(a.from).y), said = named?.text ?? m.g[1]
-            let end = inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
+            let end = distanceEnd(said, from: d(a.from), exact: a.precision == .exact, now: now, context: context)
+                ?? inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
                 let tail = named.map { b.phrase.replacingOccurrences(of: $0.read, with: $0.said) } ?? b.phrase
