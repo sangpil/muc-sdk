@@ -89,6 +89,10 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
         ("대학 졸업하고 1년 뒤에 취직했다", "2085-01-01..2085-12-31 year lifeEvent none"),
         ("결혼 이주 후에 이사했다", "2094-05-31..2094-06-06 month lifeEvent none"),
         ("결혼하고 몇 달 뒤에 이사했다", "2094-05-20..2095-05-19 circa lifeEvent soft"),
+        ("결혼하고 1년 하고 두 달 뒤에 이사했다", "2095-07-01..2095-07-31 month lifeEvent none"),
+        ("결혼하고 두 달 사흘 뒤에 이사했다", "2094-07-23..2094-07-23 exact lifeEvent none"),
+        ("결혼하고 열두 날 뒤에 떠났다", "2094-06-01..2094-06-01 exact lifeEvent none"),
+        ("결혼하고 스무 날 뒤에 떠났다", "2094-06-09..2094-06-09 exact lifeEvent none"),
     ])
     func fromAKnownDay(_ s: String, _ expect: String) { #expect(told(s, "kept") == expect, "\(s)") }
 
@@ -171,8 +175,11 @@ func told(_ sentence: String, context: SpokenReading.Context, direction: SpokenR
         ("kept", "아이가 태어나고 한 달 뒤에 퇴원하고 한 달 뒤에 회식을 했다", "2095-03-01..2095-03-31 month lifeEvent none"),
         ("eve", "결혼하고 이틀 뒤에 귀국하고 하루 뒤에 출근했다", "2095-01-02..2095-01-02 exact lifeEvent none"),
         ("none", "2092년 1월 31일에 결혼하고 한 달 뒤에 퇴사하고 하루 뒤에 떠났다", "2092-03-01..2092-03-31 circa relative soft"),
-        // 뒤 토막의 앞 사건에 그 날이 하나 있으면 그것에서 센다
-        ("kept", "결혼하고 한 달 뒤에 이사하고 세 달 뒤에 퇴사했다", "2092-05-01..2092-05-31 month lifeEvent none"),
+        // 뒤 토막의 앞 사건에 그 날이 하나 있으면 그것에서 센다 — 앞 토막이 세기 시작한 날보다 이른 기록은 그 사건이 아니다
+        ("eve", "결혼하고 한 달 뒤에 이사하고 세 달 뒤에 퇴사했다", "2096-04-01..2096-04-30 month lifeEvent none"),
+        ("eve", "2096년 1월에 결혼하고 한 달 뒤에 이사하고 두 달 뒤에 수술했다", "2096-03-01..2096-03-31 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 이사하고 세 달 뒤에 퇴사했다", "2094-09-01..2094-09-30 month lifeEvent none"),
+        ("kept", "결혼하기 세 달 전에 이사하고 한 달 뒤에 퇴사했다", "2094-03-01..2094-03-31 month lifeEvent none"),
         // 풀이말이 둘이면 나란한 두 일 — 앞 토막 그대로
         ("kept", "결혼하고 세 달 뒤에 이사했고, 퇴사하고 한 달 뒤에 여행을 갔다", "2094-08-01..2094-08-31 month lifeEvent none"),
         // 지난 일인데 이어 센 때가 오늘 뒤면 묻는다

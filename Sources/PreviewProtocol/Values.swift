@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // 프로토콜의 작은 값들 — 프레임 형식 · 요소 경계 · 그린 글줄과 요소 바탕 · 시계 · 소켓 경로. 조절판 값 한 조각은 SDK 의 JSON 값(`ProjectFormat.JSONValue`)이다.

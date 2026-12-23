@@ -84,6 +84,10 @@ struct DayReader: Sendable {
         var dayWord = false
         /// 앞에 선 해 낱말과 잇지 않고 읽은 달부터의 글 — 흐림은 이 글에서 본다(「작년 말에 심어서 올 4월에」의 말은 4월의 것이 아니다).
         var tail: String?
+        /// 거리에 흐림 낱말(「쯤 · 정도」)이 붙었는가.
+        var fuzzy = false
+        /// 어림수를 더한 거리의 구간(첫 날 · 끝 날).
+        var span: (Date, Date)?
     }
     /// 해 낱말의 작은 단위(계절 · 이맘때 · 초 · 말)에 맞닿은 달이 그 단위 안에 드는가 — 사이 글 · 수식 붙은 달 · 해 낱말의 해 · 오늘의 해 · 달.
     ///   해를 넘는 계절의 1 · 2월은 이듬해 달이다 — 제 해가 해 낱말의 해보다 뒤면 제 해의 달이고(「작년 겨울 올 1월」), 아니면 잇는다.
@@ -148,8 +152,8 @@ struct DayReader: Sendable {
         // 되풀이 문장 — 말한 시작(「A부터」의 A)만 푼다 · 시작이 달이고 되풀이 날을 말했으면 그 달의 그 날
         if Rx.has(t, p.recurring) {
             guard let r = t.range(of: words.from) else { return nil }
-            let head = joined(String(t[..<r.lowerBound]), String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound]))
-            guard !Rx.has(head, p.recurring), var s = hit(head, now: now, future: future) else { return nil }
+            let head = String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound])
+            guard !Rx.has(joined(String(t[..<r.lowerBound]), head), p.recurring), var s = hit(head, now: now, future: future) else { return nil }
             if s.day.precision == .month, let m = Rx.first(String(t[r.upperBound...]), p.repeatDay), let d = Int(m.g[0]) {
                 let (y, mm, _) = ymd(s.day.date); s.day = make(noon(y, mm, d), .exact)
             }
@@ -161,7 +165,6 @@ struct DayReader: Sendable {
         let yearEnd = Rx.has(text, p.yearEnd)
         let (ny, nm, _) = ymd(now)
         let add: (Calendar.Component, Int) -> Date? = { cal.date(byAdding: $0, value: $1, to: now) }
-        let sign: (String) -> Int = { $0 == words.before ? -1 : 1 }
         if var d = dayRelative(text, now: now) { d.dayWord = true; return d }
 
         // 완전한 날짜 · 해 · 달
@@ -177,11 +180,13 @@ struct DayReader: Sendable {
         //   제 해를 가진 달이 서면 해 낱말의 계절 · 이맘때 · 말보다 먼저다(좁은 것) — 해 낱말의 작은 단위에 맞닿아 그 안에 드는 달은 잇는다(「작년 여름 지난 7월」)
         var months = t, tail: String?
         if let o = words.yearOffset.first(where: { word($0.word) }) {
-            let u = Rx.strip(Rx.replacing(text, p.olInside, with: SpanReader.gap))   // 낱말 안의 「올」(「돌아올 5월」)은 수식이 아니다
+            let spaced = Rx.replacing(text, p.olInside, with: SpanReader.gap)   // 낱말 안의 「올」(「돌아올 5월」)은 수식이 아니다
+            let u = Rx.strip(spaced)
             let end = u.range(of: o.word)?.upperBound ?? u.startIndex
             let close = u.index(end, offsetBy: 12, limitedBy: u.endIndex) ?? u.endIndex   // 작은 단위는 해 낱말 바로 뒤의 짧은 글이다
             let shifted = Rx.all(u, p.ownYearMonth).filter { $0.lowerBound > end && !($0.lowerBound <= close && linked(u[end..<$0.lowerBound], u[$0], year: ny + o.value, now: (ny, nm))) }
-            let open = DayReader.covered(u, Rx.all(u, p.yearsAgoMonth) + shifted)
+            let linkedMonths = words.reaches(spaced, "agoMonth", p.agoMonth).filter(\.distance.yearly).map { u.index(u.startIndex, offsetBy: $0.spot.lowerBound)..<u.index(u.startIndex, offsetBy: $0.spot.upperBound) }
+            let open = DayReader.covered(u, linkedMonths + shifted)
             let opened = { (pattern: String) -> [Int]? in
                 guard let m = Rx.first(open, pattern) else { return nil }
                 parts.append(DayReader.at(m.range, in: open))
@@ -204,13 +209,14 @@ struct DayReader: Sendable {
         // 해 없는 달 · 날 — 달 바로 앞 수식이 정한다 · 날까지 말하면 같은 셈으로 exact
         if let x = Rx.first(months, p.shiftedMonth), case let g = x.g, g.count == 3, let m = Int(g[1]), (1...12).contains(m) {
             let spot = DayReader.at(x.range, in: months)
-            // 바로 앞에 맞닿은 「N년 전 · 뒤 · 후」(쯤)의 달은 그 해의 달
-            if g[0].isEmpty, case let lead = String(months[..<x.range.lowerBound].suffix(14)), let a = Rx.first(lead, p.yearsAgoBefore),
-               let n = words.number(a.g[0]), let y = add(.year, n * sign(a.g[1])).map({ ymd($0).0 }) {
-                let lo = spot.lowerBound - lead.distance(from: a.range.lowerBound, to: a.range.upperBound)
-                parts = [lo..<spot.upperBound]
-                var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy ? .circa : .month)
+            // 바로 앞에 맞닿은 해 센 거리(「N년 전 · 뒤 · 후」 · 「1년 2개월 전」)의 달은 그 거리가 닿는 해의 달
+            if g[0].isEmpty, let a = words.reach(text, "agoMonth", p.agoMonth, where: { $0.month == spot.lowerBound && $0.distance.yearly }) {
+                let y = moved(a.distance.lo, back: a.way == words.before, from: now).y
+                let blurred = a.soft || a.distance.approximate
+                parts = [a.spot.lowerBound..<spot.upperBound]
+                var h = Int(g[2]).map { done(noon(y, m, $0), .exact) } ?? done(noon(y, m, part(t, fuzzy)), fuzzy || blurred ? .circa : .month)
                 h.ago = true
+                h.fuzzy = blurred
                 return h
             }
             parts.append(spot)
@@ -256,36 +262,16 @@ struct DayReader: Sendable {
             h.bare = true
             return h
         }
-        // 상대 — 달 수 · 해 수
-        if let g = groups(p.halfYear), g.count == 1, let at = add(.month, 6 * sign(g[0])) { let (y, m, _) = ymd(at); return done(noon(y, m, 1), .month) }
-        if let g = groups(p.unitsAgo), g.count == 3, let n = words.number(g[0]) {
-            let k = sign(g[2])
-            if words.monthUnits.contains(g[1]) { guard let at = add(.month, n * k) else { return nil }; let (y, m, _) = ymd(at); return done(noon(y, m, 1), .month) }
-            guard let at = add(.year, n * k) else { return nil }
-            return done(noon(ymd(at).0, 1, 1), .year)
-        }
+        // 상대 — 달 · 해까지 센 거리(날 · 주까지의 거리는 위 `dayRelative` 가 읽었다)
+        if let r = words.reach(text, "fromNow", p.fromNow) { return counted(r, now: now) }
         return future ? within(text, now: now) : nil
     }
 
     /// 「N년 안에 · 이내에」(앞일만) — 「N년 뒤」와 같은 자리 · 흐림(상한을 점으로 놓는다). 달 · 주 · 일도 같은 셈. 지난 일의 「안에」는 햇수다(때가 아니다).
     func within(_ text: String, now: Date) -> Hit? {
-        guard let m = Rx.first(text, p.within) else { return nil }
-        let g = m.g, t = Rx.strip(text)
-        let date: Date?, precision: SpokenReading.Precision
-        if !g[0].isEmpty {
-            date = cal.date(byAdding: .month, value: 6, to: now); precision = .month
-        } else if let d = words.nativeDays.first(where: { $0.word == g[1] }) {
-            date = cal.date(byAdding: .day, value: d.value, to: now); precision = .exact
-        } else if let n = words.number(g[2]) {
-            if words.monthUnits.contains(g[3]) { date = cal.date(byAdding: .month, value: n, to: now); precision = .month }
-            else if g[3] == words.dayUnit { date = cal.date(byAdding: .day, value: n, to: now); precision = .exact }
-            else if words.weekUnits.contains(g[3]) { date = cal.date(byAdding: .day, value: 7 * n, to: now); precision = .exact }
-            else { date = cal.date(byAdding: .year, value: n, to: now); precision = .year }
-        } else { return nil }
-        guard let date else { return nil }
-        let (y, mm, d) = ymd(date)
-        let first = precision == .year ? noon(y, 1, 1) : precision == .month ? noon(y, mm, 1) : noon(y, mm, d)
-        return Hit(day: make(first, precision), parts: [DayReader.at(SpanReader.stripped(text, m.range, in: t), in: t)], soft: true)
+        guard let r = words.reach(text, "withinNow", p.withinNow, within: true) else { return nil }
+        let at = bounds(moved(r.distance.hi, back: false, from: now), r.distance.unit)
+        return Hit(day: make(at.first, at.precision), parts: [r.spot], soft: true)
     }
 
     /// 날 단위 상대 표현 — 있으면 이것이 때다(같은 문장의 다른 달 표현은 대상).
@@ -315,15 +301,7 @@ struct DayReader: Sendable {
             var back = (cur - wd + 7) % 7; if back == 0 { back = 7 }
             return add(.day, -back).map(exact)
         }
-        let sign: (String) -> Int = { $0 == words.before ? -1 : 1 }
-        if let g = groups(p.weekAgo), g.count == 1 { return add(.day, 7 * sign(g[0])).map(exact) }
-        for d in words.nativeDays where Rx.holds(t, d.word) {
-            if let g = groups(d.word + p.agoAfterWord), g.count == 1 { return add(.day, d.value * sign(g[0])).map(exact) }
-        }
-        if let g = groups(p.daysAgo), g.count == 3, let n = words.number(g[0]) {
-            let (days, over) = ((g[1] == words.dayUnit ? 1 : 7) * sign(g[2])).multipliedReportingOverflow(by: n)
-            return over ? nil : add(.day, days).map(exact)
-        }
+        if words.countsDays(text), let r = words.reach(text, "fromNow", p.fromNow, where: { $0.distance.unit < .month }) { return counted(r, now: now) }
         for o in words.dayOffset where Rx.holds(t, o.word) {
             if words.joinedDays.contains(o.word) {
                 guard let m = Rx.first(text, o.word + p.joinedWordGuard) else { continue }

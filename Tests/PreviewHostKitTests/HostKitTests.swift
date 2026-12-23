@@ -103,6 +103,36 @@ import Testing
     }
 }
 
+/// 띄운 프로세스가 끝났다는 알림은 메인 밖에서 끝내기를 부른다 — 소켓 파일은 지워지고 실행기 검사에 걸리지 않는다.
+@Suite struct HostExitTests {
+    @Test func socketFileGoesWhenTheWatchedProcessEnds() async {
+        let path = "/tmp/mucp-exit.\(getpid()).sock"
+        let result = await #expect(processExitsWith: .success, observing: [\.standardErrorContent]) { [path = path as String] in
+            let sleeper = Process()
+            sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            sleeper.arguments = ["60"]
+            try sleeper.run()
+            let watch = PreviewHost.exitSource(watching: sleeper.processIdentifier)
+            Thread.detachNewThread {
+                // hello 를 받은 때는 소켓과 끝내기 손이 선 뒤다 — 그때 지켜보던 프로세스를 끝낸다(연결은 연 채로 둔다)
+                var fd: Int32?
+                while fd == nil { fd = try? UnixSocket.connect(path: path); usleep(20_000) }
+                let engine = Connection(fd: fd!), greeted = DispatchSemaphore(value: 0)
+                engine.start(name: "test.exit", onInbound: { _ in greeted.signal() }, onClose: { _ in })
+                if greeted.wait(timeout: .now() + 30) != .success { _exit(3) }
+                watch.resume()
+                sleeper.terminate()
+                Thread.sleep(forTimeInterval: 30)
+                _exit(4)   // 알림이 오지 않았다
+            }
+            await PreviewHost.main(name: "exit", screens: [], arguments: ["host", "--socket", path, "--activity", "none"])
+        }
+        #expect(!FileManager.default.fileExists(atPath: path), "끝낼 때 소켓 파일을 지운다")
+        let errors = String(decoding: result?.standardErrorContent ?? [], as: UTF8.self)
+        #expect(!errors.contains("data race"), "\(errors)")
+    }
+}
+
 /// 연결 = 세션 — 같은 듣는 자리로 둘이 붙으면 둘 다 제 hello 를 받고 · 제 render 에 제 프레임을 받는다 · 하나가 닫혀도 다른 쪽은 남고 · 모두 닫히면 끝난다.
 @Suite(.serialized) struct HostSessionsTests {
     struct Probe: PreviewScreen {
