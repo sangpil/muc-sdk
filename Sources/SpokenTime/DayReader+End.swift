@@ -43,7 +43,8 @@ extension DayReader {
             // 해 없는 달만(「M월」 · 달 안의 때 표지는 붙어도 된다) — 해는 시작에서 잇고, 이은 끝의 달이 시작의 달보다 앞이면 한 해 올린다(방향과 상관없이)
             if let s = start, let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]),
                let r = resolve(b, now: now, future: future), r.month == v[0] {
-                let y = v[0] < s.month ? s.year + 1 : s.year
+                let last = SpanReader.monthPart(s.year, v[0], in: b, p).1
+                let y = (last.y, last.m, last.d) < (s.year, s.month, s.day) ? s.year + 1 : s.year
                 return (make(noon(y, r.month, r.day), r.precision), false)
             }
             // 그 밖의 끝은 끝 쪽 제 꼴 — 날 하나 읽기와 같은 읽음(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날)
@@ -86,8 +87,8 @@ extension SpanReader {
             return S(from: e, to: e, rule: "absolute", soft: false, phrase: matched(p.endDay))
         }
         if let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]) {
-            let y = v[0] < a.m ? a.y + 1 : a.y
-            // 「M월 초 · 중순 · 말」의 끝은 그 토막의 끝 날이다
+            // 「M월 초 · 중순 · 말」의 끝은 그 토막의 끝 날이다 · 시작보다 앞서 끝나면 이듬해다
+            let y = SpanReader.monthPart(a.y, v[0], in: said, p).1 < a ? a.y + 1 : a.y
             let (first, last) = SpanReader.monthPart(y, v[0], in: said, p)
             let part = [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].lazy.compactMap { Rx.first(b, $0)?.range.upperBound }.first
             return S(from: first, to: last, rule: "absolute", soft: day.isFuzzy(said), phrase: part.map { String(b[..<$0]) } ?? matched(p.endMonth))
