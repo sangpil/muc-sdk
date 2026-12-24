@@ -4,7 +4,8 @@ import SpokenBase
 // 영어의 때 읽개 — 낱말 · 꼴은 `Resources/words.en.json`. 읽는 꼴은 닫혀 있다: 날 낱말 · N일 · 주 · 달 · 해 전 · 뒤 · 지난 · 이번 · 다음 주 · 달 · 해 · 앞말 있는 요일 · 주말 ·
 //   날짜(해가 있거나 방향이 서는 달 · 날) · 달 · 해 · 계절 · 구간 · 나이 · 나잇대 · 연대 · 기준 사건. 문장의 때를 남김없이 설명할 때만 답하고, 남은 때 낱말 · 두 읽기 · 두 때는 묻는다.
 //   방향(지난 일 ⟂ 앞일)은 문장의 시제가 먼저다 — 가리지 않으면 부르는 쪽이 `.future` 를 넘겼을 때만 앞일 · 아니면 모른다(두 쪽이 다르면 묻는다).
-//   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절 · 앞말 없는 요일은 묻는다.
+//   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절은 묻는다.
+//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 꼴에서 시제가 가리고 오늘이 그 요일이 아닐 때만 읽고 그 밖은 묻는다.
 
 struct EnglishTimeReader: LanguageTimeReader {
     func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading {

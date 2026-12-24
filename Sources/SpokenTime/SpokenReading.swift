@@ -3,13 +3,14 @@ import Foundation
 // 모듈 `SpokenTime` — 계약 갈래(플랫폼 중립 · iOS · macOS · tvOS). 모듈 지도는 `Docs/SDK.md` §2.
 //   무엇       : 말한 때 읽기 — 문장 하나 + 기준 시각 + 시간대(+ 생년 · 기준 사건 · 방향)를 날의 구간 · 앵커 날 · 정밀도로(`read`) ·
 //                 날 하나로(`day`) · 말한 끝 날로(`end`) · 길이 · 「지금까지」로 센 끝까지(`ending`) 푼다 · 기간 신호(`hasSpanSignal`). 모델 없이 · 결정적.
-//                 읽는 언어는 한국어 하나다(등록부 `TimeReaders` 의 줄마다 하나) — 문장의 언어는 부르는 쪽이 `language:` 로 알리고, 언어를 받지 않는 함수는 한국어로 읽는다.
+//                 읽는 언어는 한국어 · 영어다(등록부 `TimeReaders` 의 줄마다 하나) — 문장의 언어는 부르는 쪽이 `language:` 로 알리고, 언어를 받지 않는 함수는 한국어로 읽는다.
 //   누가 부르나 : 엔진의 데이터 도구(문장에서 레코드 뽑기) · 프로젝트의 앱(기록 입력의 때 칸).
-//   지키는 것   : 낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(주석 밖 코드에 ASCII 밖 글자 0 — 게이트 `qa-sdk-build` ⑩) ·
-//                 날은 기준 시간대의 정오다(시간대가 날 경계를 흔들어도 날이 바뀌지 않게) · 앵커는 늘 구간의 첫 날 · 정밀도는 구간의 폭에서 · 못 읽으면 지어내지 않고 까닭을 낸다.
+//   지키는 것   : 낱말 · 꼴은 언어마다 모듈 자원 한 파일(`Resources/words.json` · `words.en.json`)에만 산다(주석 밖 코드에 ASCII 밖 글자 0 — 게이트 `qa-sdk-build` ⑩ ·
+//                 영어 읽개 폴더의 글자 리터럴에 낱말 0 — ⑪) · 날은 기준 시간대의 정오다(시간대가 날 경계를 흔들어도 날이 바뀌지 않게) · 앵커는 늘 구간의 첫 날 ·
+//                 정밀도는 구간의 폭에서 · 못 읽으면 지어내지 않고 까닭을 낸다.
 //   시작점     : `SpokenReading`
 //
-// 읽는 차례(좁은 것이 이긴다): 되풀이(「매주 · 마다」 — 문장의 끝 풀이말 마디에 걸린 것만 · 꾸미는 마디 · 다른 문장의 되풀이는 나머지를 읽는다 · 빈도 「N년에 한 번」(세 자리까지 · 뒤 풀이말이 지난 꼴이면 그 해) — 둘레 구간이 서지 않으면 시점이 아니다) → 「A부터 B까지」(A 의 처음 … B 의 끝) →
+// 아래는 한국어를 읽는 규칙이다(영어는 `English/EnglishTimeReader.swift` 머리). 읽는 차례(좁은 것이 이긴다): 되풀이(「매주 · 마다」 — 문장의 끝 풀이말 마디에 걸린 것만 · 꾸미는 마디 · 다른 문장의 되풀이는 나머지를 읽는다 · 빈도 「N년에 한 번」(세 자리까지 · 뒤 풀이말이 지난 꼴이면 그 해) — 둘레 구간이 서지 않으면 시점이 아니다) → 「A부터 B까지」(A 의 처음 … B 의 끝) →
 // 생년 · 기준 사건으로 읽는 때(인생 사건 > 학년 > 나이 > 나잇대 > 학교급 > 시대)와 절대 · 상대 날짜 — 둘이 서면 겹치는 구간 → 최근 → 끝 없는 때(묻기).
 // 해 없는 달은 바로 앞에 맞닿은 「N년 전 · 뒤 · 후」 · 한 해짜리 학년에 붙는다 · 견주는 때(「작년보다」)는 가리고 읽는다 · 달력 물결(「5월 3일~8일」)은 「부터 … 까지」다.
 // 때가 아닌 것(세는 이름씨가 맞닿은 「차 30대」 · 뒤에 낱말이 이은 「40년 전통」 · 낫표 · 따옴표 안 · 「X라는」 앞)은 읽기 전에 거르고 · 말 고침(「4년 전 아니 6년 전」)은 나중 것 ·
@@ -95,8 +96,11 @@ public enum SpokenReading: Sendable, Hashable {
     /// a month or a month and day with no modifier becomes the closest one from today on (today and this month included);
     /// a season with no modifier becomes the closest one that has not ended yet (the current season included);
     /// and "within N years" (months · weeks · days) becomes the point N years ahead, vague (looking back it is a length of time, not a time).
+    /// The four are how Korean is read. In English the sentence's tense decides first; `future` applies only when the tense does not decide,
+    /// and the default `past` is not taken as evidence — a date whose year nothing decides is asked about.
     /// 방향은 부르는 쪽이 문장 분류로 넘긴다 — 문장의 수식어가 늘 힌트를 이긴다. 앞일이 바꾸는 것은 넷: 두 자리 해 · 연대(기준 해 이상 가장 가까운 해) ·
-    /// 수식 없는 달 · 달과 날(오늘 · 이번 달을 넣어 오늘 이후 가장 가까운 것) · 수식 없는 계절(아직 끝나지 않은 가장 가까운 것) · 「N년 안에 · 이내에」(N년 뒤 · 흐림 — 지난 일이면 햇수라 때가 아니다). 닫힌 열거다(갈래를 더하면 주 판).
+    /// 수식 없는 달 · 달과 날(오늘 · 이번 달을 넣어 오늘 이후 가장 가까운 것) · 수식 없는 계절(아직 끝나지 않은 가장 가까운 것) · 「N년 안에 · 이내에」(N년 뒤 · 흐림 — 지난 일이면 햇수라 때가 아니다). 이 넷은 한국어를 읽는 규칙이다 —
+    /// 영어는 문장의 시제가 먼저이고 `future` 는 시제가 가리지 않을 때만 쓰이며 기본 `past` 는 근거가 아니다(해를 가릴 것이 없으면 묻는다). 닫힌 열거다(갈래를 더하면 주 판).
     public enum Direction: String, Sendable, Hashable, Codable, CaseIterable {
         /// 지난 일(기본).
         case past
@@ -145,10 +149,10 @@ public enum SpokenReading: Sendable, Hashable {
         public let rule: String
         /// 흐린 때인가(「쯤 · 무렵 · 초 · 말 · 계절 · 나이」 — 사람이 확인할 값).
         public let soft: Bool
-        /// 맞은 토막만(빈칸을 뺀 글 · 문장 전체가 아니다) — 때로 읽은 글자를 나온 차례로 잇는다(「작년에 연못을 5월에 팠다」 = 「작년5월」) ·
+        /// 맞은 토막만(한국어는 빈칸을 뺀 글 · 영어는 낱말 사이 빈칸을 남긴 글 · 문장 전체가 아니다) — 때로 읽은 글자를 나온 차례로 잇는다(「작년에 연못을 5월에 팠다」 = 「작년5월」) ·
         /// 토씨 · 가린 토막(꾸미는 마디 · 빈도 · 긴 수 · 고친 말)은 빠진다 · 입력의 이어진 토막이 아닐 수 있다.
-        /// Only the text that matched as a time, without spaces and in the order said — particles and set-aside parts (a describing clause, a frequency,
-        /// a long number, a corrected time) are left out, so it may not be one contiguous piece of the input.
+        /// Only the text that matched as a time, in the order said — without spaces for Korean, with the spaces between words for English. Particles and
+        /// set-aside parts (a describing clause, a frequency, a long number, a corrected time) are left out, so it may not be one contiguous piece of the input.
         public let phrase: String
     }
 
