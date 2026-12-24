@@ -166,12 +166,11 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 나이 · 학교 시절 뒤의 걸린 시간은 그 나이 · 시절 그대로다.
+    /// 나이 · 학년 뒤의 걸린 시간은 그 나이 · 학년 그대로다.
     @Test func aShortStepStaysInTheAge() {
-        let adult = SpokenReading.Context(birth: day("1995-05-20"), anchors: [])
-        #expect(told("열여덟에 가출 시도했는데 하루 만에 돌아옴", context: adult) == "2012-01-01..2013-12-31 period age soft")
-        let pupil = SpokenReading.Context(birth: day("2070-05-20"), anchors: [])
-        #expect(told("고등학교 때 입원했는데 일주일 뒤 퇴원했다", context: pupil) == "2086-03-01..2089-02-28 period schoolStage soft")
+        let adult = SpokenReading.Context(birth: day("2070-05-20"), anchors: [])
+        #expect(told("열여덟에 가출 시도했는데 하루 만에 돌아옴", context: adult) == "2087-01-01..2088-12-31 period age soft")
+        #expect(told("고등학교 때 입원했는데 일주일 뒤 퇴원했다", context: adult) == "2086-03-01..2089-02-28 period schoolStage soft")
     }
 
     /// 걸음에 맞닿은 기록의 사건(「이듬해에 결혼하고」)은 그 때 안의 날에서 세고, 그 때 밖이면 말한 걸음에서 센다.
