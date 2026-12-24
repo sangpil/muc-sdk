@@ -97,11 +97,11 @@ public enum SpokenReading: Sendable, Hashable {
     /// a season with no modifier becomes the closest one that has not ended yet (the current season included);
     /// and "within N years" (months · weeks · days) becomes the point N years ahead, vague (looking back it is a length of time, not a time).
     /// The four are how Korean is read. In English the sentence's tense never picks a year: a date, month, season or bare weekday said without
-    /// its year is asked about with the nearest past and the nearest coming candidate (and today's when it is today), and `future` answers with
-    /// the coming one. The default `past` is not taken as evidence.
+    /// its year is asked about with the nearest past and the nearest coming candidate (and today's when it is today), and `future` keeps the
+    /// coming one (a current one, when there is one, is still asked about beside it). The default `past` is not taken as evidence.
     /// 방향은 부르는 쪽이 문장 분류로 넘긴다 — 문장의 수식어가 늘 힌트를 이긴다. 앞일이 바꾸는 것은 넷: 두 자리 해 · 연대(기준 해 이상 가장 가까운 해) ·
     /// 수식 없는 달 · 달과 날(오늘 · 이번 달을 넣어 오늘 이후 가장 가까운 것) · 수식 없는 계절(아직 끝나지 않은 가장 가까운 것) · 「N년 안에 · 이내에」(N년 뒤 · 흐림 — 지난 일이면 햇수라 때가 아니다). 이 넷은 한국어를 읽는 규칙이다 —
-    /// 영어는 해 없는 날 · 달 · 계절 · 앞말 없는 요일의 해를 문장의 시제로 정하지 않는다: 지난 것 · (오늘이면 오늘) · 앞의 것을 후보로 묻고, `future` 를 넘기면 앞의 것으로 답한다
+    /// 영어는 해 없는 날 · 달 · 계절 · 앞말 없는 요일의 해를 문장의 시제로 정하지 않는다: 지난 것 · (오늘이면 오늘) · 앞의 것을 후보로 묻고, `future` 를 넘기면 앞의 것(오늘을 품은 것이 있으면 그것과 함께)만 남긴다
     /// (기본 `past` 는 근거가 아니다). 닫힌 열거다(갈래를 더하면 주 판).
     public enum Direction: String, Sendable, Hashable, Codable, CaseIterable {
         /// 지난 일(기본).

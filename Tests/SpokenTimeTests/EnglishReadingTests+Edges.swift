@@ -100,6 +100,25 @@ extension EnglishReadingTests {
         expect([("At 25, I moved to the coast.", "2005-05-10..2006-05-09 year age none")], "born")
     }
 
+    /// 수 · 임자말 · 수식을 잘못 읽을 수 있는 글 — 묻는다.
+    @Test func numbersSubjectsAndModifiersThatMislead() {
+        for (sentence, context) in [
+            ("At age 6, Sam started piano and I watched.", "born"), ("Sam started piano at age 6 and I watched.", "born"),
+            ("We have been here since tomorrow.", "none"), ("I left -3 days ago.", "none"),
+            ("I arrived yesterday and will leave on Apr.", "none"), ("We met on May 3, 20\u{0662}\u{0660}.", "none"),
+        ] {
+            let got = english(sentence, context, direction: .future)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+        for sentence in ["I visited last May 15.", "I finished the job in three days, and I'll tell you about it."] {
+            let got = english(sentence, direction: .future)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+        #expect(english("I moved in May this year.", now: "2040-01-10").hasPrefix("ask:"))
+        #expect(!english("I called at 15.30.", "born").contains("age"))
+        #expect(english("I started piano at age 6.", "born").hasSuffix("age none"))
+    }
+
     /// 해 · 달 · 계절 · 주말의 경계.
     @Test func boundaries() {
         expect([
@@ -128,6 +147,9 @@ extension EnglishReadingTests {
         #expect(end("We stayed for 100 nights.") == "2011-08-11 exact")
         #expect(end("We stayed at least three nights.") == nil)
         #expect(end("We didn't stay three nights.") == nil)
+        #expect(end("We stayed 1.5 nights.") == nil)
+        #expect(end("We camped on May 3, 2012, compared with their stay for three nights.") == nil)
+        #expect(SpokenReading.ending("We camped for two days or for a few weeks.", language: "en", start: start, now: now, zone: zone) == nil)
         #expect(SpokenReading.ending("We didn't stay for three days.", language: "en", start: start, now: now, zone: zone) == nil)
         let late = SpokenReading.Day(year: 2013, month: 1, day: 1, precision: .exact, zone: zone)
         #expect(SpokenReading.end("We camped from February 28, 2012 to February 29.", language: "en", start: late, now: now, zone: zone) == nil)

@@ -19,8 +19,7 @@ extension EnglishParse {
     private mutating func counted(_ range: Range<Int>, _ number: String, _ unitWord: String, back: Bool) {
         guard let n = words.number(number), let unit = words.unit(unitWord), n <= 2000 else { return }
         let k = back ? -n : n, t = dates.today
-        let at = unit == .day ? t.adding(.day, k) : unit == .week ? t.adding(.day, 7 * k) : unit == .month ? t.adding(.month, k) : t.adding(.year, k)
-        let whole = DateMath.whole(at, unit == .week ? .day : unit)
+        let whole = DateMath.whole(moved(t, unit, k), unit == .week ? .day : unit)
         add(span(whole, .relative), range, definite: true, softens: true)
     }
 
@@ -31,7 +30,7 @@ extension EnglishParse {
             // 지난 말 곁의 것은 길이다 — 앞일을 품은 말이 함께면 길이인지 때인지 모른다
             return plain.has(words.tense.prospective) ? unclear(range) : text.hide(range)
         }
-        guard !past || direction == .future else { return unclear(range) }
+        guard !past else { return unclear(range) }
         guard direction == .future || future || range.lowerBound == 0 else { return unclear(range) }
         counted(range, number, unitWord, back: false)
     }

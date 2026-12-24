@@ -146,10 +146,15 @@ extension EnglishParse {
         }
     }
 
+    /// 견줌 밖의 맞음.
+    private func counts(_ pattern: String) -> [(range: Range<Int>, groups: [String])] {
+        plain.matches(pattern).filter { m in !compared.contains { $0.overlaps(m.range) } }
+    }
+
     /// 「N nights」 하나 — 둘 이상이면 고르지 않는다.
     func nights() -> Int? {
-        let found = plain.matches(words.lengths.nights)
-        guard found.count == 1, !plain.has(words.lengths.nightsRange), let n = words.number(found[0].groups[0]), n > 0 else { return nil }
+        let found = counts(words.lengths.nights)
+        guard found.count == 1, !plain.has(words.lengths.nightsRange), !plain.has(words.lengths.lengthDoubt), let n = words.number(found[0].groups[0]), n > 0 else { return nil }
         return n
     }
 
@@ -165,8 +170,8 @@ extension EnglishParse {
     }
     /// 「for N units」 하나 — 둘 이상이면 고르지 않는다.
     func length() -> (Int, DistanceUnit)? {
-        let found = plain.matches(words.lengths.forLength)
-        guard found.count == 1, let n = words.number(found[0].groups[0]), let unit = words.unit(found[0].groups[1]), (1...2000).contains(n) else { return nil }
+        let found = counts(words.lengths.forLength)
+        guard found.count == 1, !plain.has(words.lengths.lengthDoubt), let n = words.number(found[0].groups[0]), let unit = words.unit(found[0].groups[1]), (1...2000).contains(n) else { return nil }
         return (n, unit)
     }
 }

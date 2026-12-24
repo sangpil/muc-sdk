@@ -17,14 +17,18 @@ private struct SetRow: Decodable {
     let direction: String?
     let gold: Gold
 
-    var place: TimeZone { self.zone.flatMap { TimeZone(identifier: $0) } ?? SpokenTimeTests.zone }
+    /// 적힌 시간대 — 적지 않았으면 시험의 것 · 모르는 이름이면 멈춘다.
+    func place() throws -> TimeZone {
+        guard let named = self.zone else { return Self.local }
+        return try #require(TimeZone(identifier: named), "\(id): \(named)")
+    }
+    private static let local = SpokenTimeTests.zone
 
-    func read() -> SpokenReading {
-        let at = place
+    func read(in at: TimeZone) throws -> SpokenReading {
         let noon = { (s: String) -> Date in day(s, in: at) }
         let context = SpokenReading.Context(birth: life?.birth.map(noon), anchors: (life?.anchors ?? []).map { .init(key: $0.typeKey, start: noon($0.start)) })
-        return SpokenReading.read(text, language: "en", now: ISO8601DateFormatter().date(from: now)!, zone: at, context: context,
-                                  direction: direction == "future" ? .future : .past)
+        let asked = try #require(ISO8601DateFormatter().date(from: now), "\(id): \(now)")
+        return SpokenReading.read(text, language: "en", now: asked, zone: at, context: context, direction: direction == "future" ? .future : .past)
     }
 }
 
@@ -33,11 +37,12 @@ private struct Tally {
     var rows = 0, right = 0, asked = 0
     var wrong: [String] = [], blank: [String] = [], other: [String] = []
 
-    mutating func add(_ row: SetRow) {
+    mutating func add(_ row: SetRow) throws {
         rows += 1
+        let at = try row.place()
         var from: String?, to: String?, precision: String?, branch: String?, soft: Bool?, why: String?, key: String?
-        switch row.read() {
-        case .span(let s): (from, to, precision, branch, soft) = (text(s.from, in: row.place), text(s.to, in: row.place), s.precision.rawValue, s.rule, s.soft)
+        switch try row.read(in: at) {
+        case .span(let s): (from, to, precision, branch, soft) = (text(s.from, in: at), text(s.to, in: at), s.precision.rawValue, s.rule, s.soft)
         case .ask(let a): (why, key, branch) = (a.reason.rawValue, a.anchorKey, a.rule)
         case .recurring: branch = "recurring"
         }
@@ -72,7 +77,7 @@ private struct Tally {
         var tally = Tally()
         for name in try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() where name.hasSuffix(".jsonl") {
             for line in try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8).split(separator: "\n") {
-                tally.add(try JSONDecoder().decode(SetRow.self, from: Data(line.utf8)))
+                try tally.add(try JSONDecoder().decode(SetRow.self, from: Data(line.utf8)))
             }
         }
         tally.show()

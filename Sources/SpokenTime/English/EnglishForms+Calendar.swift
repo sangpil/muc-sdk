@@ -9,7 +9,9 @@ extension EnglishParse {
         switch rule.kind {
         case .monthRelYear:
             guard let m = words.month(g[0]) else { return }
-            add(span(DateMath.month(dates.today.y + (rule.value ?? 0), m), .relative), range)
+            let said = DateMath.month(dates.today.y + (rule.value ?? 0), m)
+            guard (rule.value ?? 0) != 0 || !contradicts(said) else { return unclear(range) }
+            add(span(said, .relative), range)
         case .monthPart:
             guard let p = words.values.parts[g[0]], let m = words.month(g[1]) else { return }
             if let y = Int(g[2]) {
@@ -58,8 +60,7 @@ extension EnglishParse {
         case .calendarUnit:
             guard let unit = words.unit(g[0]), let v = rule.value else { return }
             let t = dates.today
-            let anchor = unit == .week ? t.adding(.day, 7 * v) : unit == .month ? t.adding(.month, v) : t.adding(.year, v)
-            add(span(DateMath.whole(anchor, unit), .relative), range, definite: true)
+            add(span(DateMath.whole(moved(t, unit, v), unit), .relative), range, definite: true)
         default: break
         }
     }

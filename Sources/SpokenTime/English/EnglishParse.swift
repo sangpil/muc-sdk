@@ -54,6 +54,8 @@ struct EnglishParse {
     var otherHabit = false
     /// 읽지 않는 꼴 · 남은 때 낱말이 섰다.
     var blocked = false
+    /// 견줌으로 가린 토막 — 거기서는 길이 · 박 수를 세지 않는다.
+    var compared: [Range<Int>] = []
     var vagues: [SpokenReading.Direction?] = []
 
     init(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction, words: EnglishWords = .shared) {
@@ -65,7 +67,9 @@ struct EnglishParse {
         text = t
         plain = t
         let past = t.has(words.tense.past), future = t.has(words.tense.future)
-        callerFuture = direction == .future
+        callerFuture = direction == .future && !t.has(words.tense.lastSaid)
+        // 영문 밖 숫자 글자는 값을 읽지 못한다 — 읽지 않고 묻는다
+        blocked = sentence.unicodeScalars.contains { !$0.isASCII && $0.properties.numericType == .decimal }
         self.direction = past && !future && !t.has(words.tense.prospective) ? .past : future && !past ? .future : callerFuture ? .future : nil
         run()
     }
@@ -138,7 +142,14 @@ struct EnglishParse {
         if since.count < finds.count {
             for i in since.reversed() { finds.remove(at: i) }
         } else {
-            for i in since { finds[i].open = true }
+            // 아직 오지 않은 날부터 「지금까지」는 설 수 없다
+            for i in since {
+                if case .span(let from, _, _, _) = finds[i].value, from > dates.today {
+                    finds[i].value = .ask(.conflict, key: nil, rule: EnglishRuleName.conflict.rawValue)
+                } else {
+                    finds[i].open = true
+                }
+            }
         }
     }
 

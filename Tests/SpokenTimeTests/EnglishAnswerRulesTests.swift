@@ -76,6 +76,12 @@ private func life(_ from: String, _ to: String? = nil) -> String { "\(from)..\(t
         ])
     }
 
+    @Test func anUnclearNumericDateCarriesBothReadings() {
+        let got = SpokenReading.read("We met on 3/5/2019.", language: "en", now: day("2040-10-10"), zone: zone)
+        guard case .ask(let a) = got else { Issue.record("\(got)"); return }
+        #expect(a.candidates.map { text($0.from) } == ["2019-03-05", "2019-05-03"])
+    }
+
     @Test func aTimeWithoutAYearIsAsked() {
         rows([("We met on May 3.", "ask:conflict"), ("We met in May.", "ask:conflict"), ("We met in the fall.", "ask:conflict")])
     }

@@ -49,6 +49,8 @@ struct EnglishWords: Decodable, Sendable {
         var prospective: String
         /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
         var subjectless: String
+        /// 「last May · last 3 May」 — 문장이 지난 것을 말했으면 부른 쪽의 「앞일」 힌트를 쓰지 않는다.
+        var lastSaid: String
     }
     /// 토막의 앞뒤 낱말 — 상한 · 꾸밈 · 흐림 · 연대가 아니게 하는 말.
     struct Around: Decodable, Sendable {
@@ -71,6 +73,8 @@ struct EnglishWords: Decodable, Sendable {
         /// 둘 가운데 하나인 박 수 — 고르지 않는다.
         var nightsRange: String
         var forLength: String, untilNow: String, spanSignal: String
+        /// 길이 · 박 수가 둘 가운데 하나다 — 끝을 세지 않는다.
+        var lengthDoubt: String
     }
 
     var normalize: [String: String]
@@ -123,6 +127,8 @@ struct EnglishWords: Decodable, Sendable {
         w.leftovers = try w.leftovers.map(fill)
         w.frame.comparedDate = try fill(w.frame.comparedDate)
         w.tense.prospective = try fill(w.tense.prospective)
+        w.tense.lastSaid = try fill(w.tense.lastSaid)
+        w.lengths.lengthDoubt = try fill(w.lengths.lengthDoubt)
         w.lengths.nights = try fill(w.lengths.nights)
         w.lengths.nightsRange = try fill(w.lengths.nightsRange)
         w.lengths.forLength = try fill(w.lengths.forLength)

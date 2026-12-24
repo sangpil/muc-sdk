@@ -14,12 +14,10 @@ extension EnglishParse {
         case .ageBand: ageBand(range, part: g[0], band: g[1])
         case .ageWas: age(range, g[0])
         case .ageAt:
-            guard !plain.has(words.people.otherPerson), plain.has(words.people.firstPerson) || plain.has(words.tense.subjectless) else { return }
+            guard !plain.has(words.people.otherPerson), plain.has(words.people.firstPerson) || plain.has(words.tense.subjectless), ownAge(range) else { return }
             age(range, g[0])
         case .ageBare:
-            // 마디 첫머리의 「at 25」 는 바로 뒤가 나를 이르는 말이거나 글이 끝날 때만 나이다
-            let led = plain.string(clauseStart(before: range.lowerBound)..<range.lowerBound).allSatisfy(\.isWhitespace)
-            guard !led || plain.has(words.people.selfSubject, in: range.upperBound..<plain.count), !plain.has(words.people.notAgeValue) else { return }
+            guard ownAge(range), !plain.has(words.people.notAgeValue) else { return }
             guard plain.has(words.people.firstPerson), !plain.has(words.people.otherPerson), !plain.has(words.people.notAge, in: 0..<range.lowerBound), let n = Int(g[0]), (13...99).contains(n) else { return }
             age(range, g[0])
         case .school:
@@ -29,6 +27,13 @@ extension EnglishParse {
             add(.ask(context.birth == nil ? .needsBirth : .unbounded, key: nil, rule: (context.birth == nil ? EnglishRuleName.era : EnglishRuleName.vague).rawValue), range)
         default: break
         }
+    }
+
+    /// 나이 말이 말한 사람의 것인가 — 마디 첫머리면 바로 뒤가 나를 이르는 말(또는 글 끝) · 아니면 같은 마디 앞에 나를 이르는 말이 있거나 임자말 없는 글.
+    private func ownAge(_ range: Range<Int>) -> Bool {
+        let before = plain.string(clauseStart(before: range.lowerBound)..<range.lowerBound)
+        if before.allSatisfy(\.isWhitespace) { return plain.has(words.people.selfSubject, in: range.upperBound..<plain.count) }
+        return before.range(of: words.people.firstPerson, options: .regularExpression) != nil || plain.has(words.tense.subjectless)
     }
 
     private mutating func decade(_ range: Range<Int>, part: String, start: Int?) {
@@ -98,8 +103,7 @@ extension EnglishParse {
         case .unitsAfter, .unitsBefore:
             guard g.count == 3, let n = words.number(g[0]), let unit = words.unit(g[1]), n <= 2000 else { return }
             let k = relation == .unitsAfter ? n : -n
-            let at = unit == .day ? e.adding(.day, k) : unit == .week ? e.adding(.day, 7 * k) : unit == .month ? e.adding(.month, k) : e.adding(.year, k)
-            out = DateMath.whole(at, unit == .week ? .day : unit)
+            out = DateMath.whole(moved(e, unit, k), unit == .week ? .day : unit)
         case .yearAfter: out = DateMath.year(e.y + 1)
         case .yearBefore: out = DateMath.year(e.y - 1)
         case .soonAfter: out = (e, e.adding(.month, 3).adding(.day, -1))

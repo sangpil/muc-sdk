@@ -33,6 +33,7 @@ extension EnglishParse {
         case .poison: blocked = true
         case .comparison:
             hidden = range.lowerBound..<max(range.upperBound, clauseEnd(after: range.upperBound))
+            compared.append(hidden)
             if text.has(words.frame.comparedDate, in: hidden) { blocked = true }
         case .recurring: recurring = true
         case .recurringOther: otherHabit = true
@@ -47,6 +48,11 @@ extension EnglishParse {
     func day(_ d: CivilDay, _ rule: EnglishRuleName) -> EnglishFind.Value { .span(d, d, rule: rule.rawValue, soft: false) }
     func span(_ s: (CivilDay, CivilDay), _ rule: EnglishRuleName, soft: Bool = false) -> EnglishFind.Value { .span(s.0, s.1, rule: rule.rawValue, soft: soft) }
     func span(_ s: (CivilDay, CivilDay), _ rule: String, soft: Bool = false) -> EnglishFind.Value { .span(s.0, s.1, rule: rule, soft: soft) }
+
+    /// 그 날에서 단위만큼 옮긴 날.
+    func moved(_ d: CivilDay, _ unit: DistanceUnit, _ n: Int) -> CivilDay {
+        unit == .day ? d.adding(.day, n) : unit == .week ? d.adding(.day, 7 * n) : unit == .month ? d.adding(.month, n) : d.adding(.year, n)
+    }
 
     mutating func unclear(_ range: Range<Int>) { add(.ask(.conflict, key: nil, rule: EnglishRuleName.conflict.rawValue), range) }
 

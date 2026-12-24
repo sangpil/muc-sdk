@@ -2,6 +2,7 @@ import Foundation
 import TestScratch
 import Testing
 
+#if os(macOS)
 /// 앱 타깃의 글 — 글 표 컴파일러가 앱 타깃에 낳는 이름은 그 타깃의 클래스(`.forClass`)로, 손으로 적은 이름은 앱 본체(`.main`)로 묶음을 가리킨다.
 /// 시험 묶음에는 그 두 꼴이 없어, 이 모듈의 소스와 글 표 표본으로 작은 앱을 그 자리에서 지어 돌린다.
 struct AppTargetTests {
@@ -73,3 +74,4 @@ struct AppTargetTests {
         return text
     }
 }
+#endif

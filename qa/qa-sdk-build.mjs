@@ -445,7 +445,7 @@ if (!englishSelfOK) failures.push(`⑪ 영어 낱말 가르기 자체 시험 어
 const englishHits = [];
 let englishFiles = 0;
 let englishUnpaired = 0;
-for (const m of resourced) {
+for (const m of new Set([...resourced, ...readdirSync(join(ROOT, "Sources"))])) {
   const folder = join(ROOT, "Sources", m, "English");
   const resource = join(ROOT, "Sources", m, "Resources", "words.en.json");
   if (existsSync(folder) !== existsSync(resource)) {
