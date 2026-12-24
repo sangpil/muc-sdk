@@ -105,12 +105,15 @@ extension SaidBaseTests {
         ("3년 전 또는 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
         ("3년 전 아니면 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
         ("사흘 전인가 어제 약을 먹었다", "ask:conflict{2096-10-07..2096-10-07,2096-10-09..2096-10-09}"),
+        ("3년 전 아니 10년 정도 전 우물을 청소했다", "2086-01-01..2086-12-31 circa relative soft"),
+        ("3년 전 아니 12년 3개월 전 우물을 청소했다", "2084-07-01..2084-07-31 month relative none"),
+        ("3년 전 아니 고등학교 때 사진을 버렸다", "ask:needsBirth"),
     ])
     func aTimePairedWithADistanceIsNotTheNouns(_ sentence: String, _ expect: String) {
         #expect(told(sentence, context: .empty) == expect, "\(sentence)")
     }
 
-    /// 맞닿기만 한 때 · 다시라는 「또」 · 다른 이름씨를 고친 말 · 수로 적은 해나 「의」가 붙은 때는 이름씨의 때다.
+    /// 맞닿기만 한 때 · 다시라는 「또」 · 다른 이름씨를 고친 말 · 수로 적은 해나 「의」가 붙은 때 · 이어 말한 학창 시절은 이름씨의 때다.
     @Test(arguments: [
         ("3년 전에 그저께 우물을 청소했다", "2093-01-01..2093-12-31 year relative none"),
         ("며칠 전에 어제 약을 먹었다", "ask:noExpression"),
@@ -126,6 +129,8 @@ extension SaidBaseTests {
         ("3년 전인가 2080년 노래를 들었다", "2093-01-01..2093-12-31 year relative none"),
         ("3년 전과 80년대 노래를 들었다", "2093-01-01..2093-12-31 year relative none"),
         ("3년 전, 그리고 그저께의 우물을 청소했다", "2093-01-01..2093-12-31 year relative none"),
+        ("며칠 전, 2080년 후반 사진을 버렸다", "ask:noExpression"),
+        ("며칠 전, 고등학교 때 사진을 찾았다", "ask:noExpression"),
     ])
     func aTimeOfANounStaysAsItWas(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")

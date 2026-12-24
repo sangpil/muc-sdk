@@ -44,12 +44,13 @@ extension SpanReader {
         let agos = unread + times.filter(isAgo).map(\.hi).filter(free)
         // 앞 거리와 이 때 사이가 잇거나 고르거나 고쳐 말하는 낱말뿐이면 이 때는 이름씨의 때가 아니다(「3년 전, 그리고 그저께 책을 샀다」 · 「3년 전 아니 그저께 …」).
         //   수로 적은 해 · 연대나 「의」가 붙은 때는 이어 말해도 뒤의 이름씨의 것이다(「3년 전, 2080년 노래를」 · 「며칠 전, 2080년의 달력을」).
-        let paired = { (between: String) in
-            Rx.has(between, p.joinedToAgo) || Rx.has(between, p.correctedToAgo) || Rx.groups(between, p.choiceBetween)?.contains { !$0.isEmpty } ?? false
+        //   생년 · 기준 사건으로 읽는 때는 이어 말한 것만으로는 풀지 않는다(「며칠 전, 고등학교 때 사진을」) — 고치거나 골라 말하면 푼다.
+        let paired = { (between: String, life: Bool) in
+            !life && Rx.has(between, p.joinedToAgo) || Rx.has(between, p.correctedToAgo) || Rx.groups(between, p.choiceBetween)?.contains { !$0.isEmpty } ?? false
         }
         let shares = { (m: Mention, nouns: Bool) in
             let before = agos.filter { $0 <= m.lo && !closed($0..<m.lo) }
-            return !before.isEmpty && (nouns || !before.contains { paired(String(sentence[$0..<m.lo])) })
+            return !before.isEmpty && (nouns || !before.contains { paired(String(sentence[$0..<m.lo]), m.life) })
         }
         var stands = !unread.isEmpty
         for time in times.sorted(by: { ($0.mask.last?.upperBound ?? 0) > ($1.mask.last?.upperBound ?? 0) }) {
