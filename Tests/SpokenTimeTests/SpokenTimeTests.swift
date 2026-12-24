@@ -9,7 +9,7 @@ import Testing
 // 기대 글 — 구간 「첫 날..끝 날 정밀도 규칙 soft|none」 · 묻기 「ask:까닭[:키]」 · 「recurring」.
 
 @Suite struct SpokenReadingTests {
-    /// 날 단위 상대 표현이 먼저 — 같은 문장의 다른 달 표현은 대상이다 · 「그제야 · 오늘날」은 날이 아니다.
+    /// 날 단위 상대 표현이 먼저 — 같은 문장의 다른 달 표현은 대상이다 · 붙여 쓴 「그제야 · 오늘날」은 날이 아니고 띄어 쓴 「오늘 날씨 · 어제 야근」은 그날이다.
     @Test(arguments: [
         ("어제 3월 일정을 정했다", "2040-10-09..2040-10-09 exact relative none"),
         ("3일 전에 12월 표를 샀다", "2040-10-07..2040-10-07 exact relative none"),
@@ -19,6 +19,17 @@ import Testing
         ("4월에 그제야 문을 열었다", "2040-04-01..2040-04-30 month absolute none"),
         ("12월 25일 전에 끝낸다", "2040-12-25..2040-12-25 exact absolute none"),
         ("오늘날 사람들은 바쁘다", "ask:noExpression"),
+        ("그제야 알았다", "ask:noExpression"),
+        ("그제서야 알았다", "ask:noExpression"),
+        ("그제 야 알았다", "ask:noExpression"),
+        ("그제 서야 알았다", "ask:noExpression"),
+        ("오늘 날씨 좋았어", "2040-10-10..2040-10-10 exact relative none"),
+        ("오늘 날이 좋았다", "2040-10-10..2040-10-10 exact relative none"),
+        ("어제 야근했어", "2040-10-09..2040-10-09 exact relative none"),
+        ("그제 야식을 먹었다", "2040-10-08..2040-10-08 exact relative none"),
+        ("내일 야구 보러 간다", "2040-10-11..2040-10-11 exact relative none"),
+        ("모레 날 잡아 만난다", "2040-10-12..2040-10-12 exact relative none"),
+        ("오늘날 농부는 어제 야근했다", "2040-10-09..2040-10-09 exact relative none"),
     ])
     func dayFirst(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 

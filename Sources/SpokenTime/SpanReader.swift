@@ -47,7 +47,7 @@ struct SpanReader: Sendable {
         var soft: Bool
         var phrase: String
         var parts: [Range<Int>] = []
-        var bare = false, decade = false, bound = false
+        var bare = false, decade = false, bound = false, same = false
         var reach: ClosedRange<D>?
     }
     enum Life {
@@ -390,7 +390,7 @@ struct SpanReader: Sendable {
         }
         let parts = located(h.parts)
         // 「N년 안에」는 상한이다 — 겹침은 기준 날부터 상한까지로 잰다
-        return S(from: span.0, to: span.1, rule: rule, soft: soft, phrase: SpanReader.text(raw0, parts), parts: parts, bare: h.bare, bound: h.soft,
+        return S(from: span.0, to: span.1, rule: rule, soft: soft, phrase: SpanReader.text(raw0, parts), parts: parts, bare: h.bare, bound: h.soft, same: h.same,
                  reach: h.soft && n <= span.1 ? n...span.1 : nil)
     }
 }

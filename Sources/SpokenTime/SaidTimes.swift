@@ -181,6 +181,8 @@ extension SpanReader {
             return all.indices.contains { j in
                 let other = all[j]
                 guard j != i, self.marked(m, raw), apart(m, other), other.s?.decade == false, self.solid(other, raw), beside(m, other), !told(m) else { return false }
+                // 해 · 달에 맞닿은 날(「작년 오늘과 똑같이 오늘도 미역국을」)은 홀로 선 날을 이기지 않는다
+                if other.s?.same == true, exact(m), m.s?.same == false { return false }
                 // 이기는 때 — 날 하나이거나 때 토씨(에 · 은 · 는 · 안에 · 쉼표 …)가 붙었거나 바로 뒤가 그 꾸미는 때 · 다른 이름씨를 꾸미거나 목적어 덩이거나 옮긴 끝이 아닌 것
                 let clear = exact(other) || other.s?.bound == true || Rx.has(SpanReader.slice(raw, other.hi..<raw.count), self.p.plainTime)
                     || (other.mask.last!.upperBound <= m.lo && SpanReader.text(raw, [other.mask.last!.upperBound..<m.lo]).isEmpty)
@@ -218,7 +220,7 @@ extension SpanReader {
         return x.overlaps(y)
     }
 
-    /// 다툴 만한 때인가 — 낱말의 처음에서 시작해 토씨 · 낱말 끝에서 끝난 것만(빈칸을 뺀 글에서 이웃 낱말에 걸친 「월세 살았다」 · 「내 일」 · 「3년 후배」는 때가 아니다) ·
+    /// 다툴 만한 때인가 — 낱말의 처음에서 시작해 토씨 · 낱말 끝에서 끝난 것만(빈칸을 뺀 글에서 이웃 낱말에 걸친 「월세 살았다」 · 「3년 후배」는 때가 아니다) ·
     /// 견주는 때(「작년보다」)도 아니다 · 나이 · 학년 · 나잇대는 때 표지와 함께일 때만(「두 살 어린 사촌」 · 「고3 사촌」은 사건의 때가 아니다).
     func solid(_ m: Mention, _ raw: String) -> Bool {
         let c = Array(raw)
@@ -226,11 +228,7 @@ extension SpanReader {
         let after = SpanReader.slice(raw, m.hi..<raw.count)
         guard Rx.has(after, p.timeEnd), !Rx.has(after, p.comparing) else { return false }
         if m.life, let s = m.s, ["age", "grade"].contains(s.rule), !Rx.has(after, p.ageTime) { return false }
-        if !marked(m, raw) { return false }
-        return !m.parts.contains { r in
-            let said = SpanReader.text(raw, [r])
-            return !said.contains(where: \.isNumber) && !words.dayOffset.contains { $0.word == said } && words.dayOffset.contains { r.count > $0.word.count && said.first == $0.word.first && said.last == $0.word.last }
-        }
+        return marked(m, raw)
     }
     /// 때 표지가 선 때인가 — 나잇대는 표지가 없으면(「20대는 힘들었다」) 읽는 차례의 것이고 다른 때와 겨루지 않는다.
     func marked(_ m: Mention, _ raw: String) -> Bool {

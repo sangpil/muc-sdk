@@ -117,7 +117,7 @@ extension SaidTimesTests {
         ("2071년 고3 때 옮겼다", "born", "2071-01-01..2071-12-31 year absolute none"),
         ("결혼하기 전에 2085년에 옮겼다", "full", "2085-01-01..2085-12-31 year absolute none"),
         ("내년 달력이 그저께 왔다", "none", "2090-10-08..2090-10-08 exact relative none"),
-        ("4년 전 그저께 옮겼다", "none", "2090-10-08..2090-10-08 exact relative none"),
+        ("4년 전 그저께 옮겼다", "none", "2086-10-08..2086-10-08 exact relative none"),
         ("두 살이나 다섯 살 어린 사촌이 왔다", "born", "2051-01-01..2052-12-31 period age soft"),
         ("5년 전 3월에 옮겼다", "none", "2085-03-01..2085-03-31 month relative none"),
         ("고3 때 5월 잔치에 갔다", "born", "2068-05-01..2068-05-31 month grade none"),

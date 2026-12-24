@@ -20,7 +20,7 @@ import SpokenBase
         var all = Mirror(reflecting: w.patterns).children.compactMap { $0.value as? String }
         all += w.grades.map(\.pattern) + w.atForms.map(\.form.pattern) + w.modifiers.map(\.pattern) + w.afterForms.map(\.form.pattern)
         all += w.monthOffset.map { $0.word + w.patterns.dayAfterWord }
-        all += w.dayOffset.map { $0.word + w.patterns.dayWordGuard } + w.joinedDays.map { $0 + w.patterns.joinedWordGuard } + ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
+        all += w.dayOffset.map { $0.word + w.patterns.dayWordGuard } + ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
         all += w.steps.map { "^(?:" + $0.pattern + ")$" }
         for p in all { #expect((try? NSRegularExpression(pattern: p)) != nil, "\(p)") }
         #expect(!all.contains { $0.contains("{") && $0.range(of: #"\{[A-Za-z]+\}"#, options: .regularExpression) != nil }, "풀리지 않은 끼움")
@@ -47,7 +47,7 @@ import SpokenBase
         #expect(w.nowWords.count == 5 && w.steps.count == 11)
         #expect(lists == [3, 11, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
-        #expect(offsets == [15, 6, 7, 6, 11])
+        #expect(offsets == [15, 6, 7, 6, 13])
         #expect(seasons == [6, 6, 5, 1, 2, 2])
         #expect(shifts == [3, 3, 5, 5])
     }
