@@ -47,7 +47,7 @@ import SpokenBase
         #expect(w.nowWords.count == 5 && w.steps.count == 11)
         #expect(lists == [3, 11, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
-        #expect(offsets == [15, 6, 7, 6, 12])
+        #expect(offsets == [15, 6, 7, 6, 13])
         #expect(seasons == [6, 6, 5, 1, 2, 2])
         #expect(shifts == [3, 3, 5, 5])
     }

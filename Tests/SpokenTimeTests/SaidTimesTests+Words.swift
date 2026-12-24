@@ -130,6 +130,11 @@ extension SaidTimesTests {
         Said("지난 주에 심었다", "2040-10-01..2040-10-07 month relative none"),
     ])
     func dayWordsAreOneWord(_ r: Said) { r.check() }
+    /// 띄어 쓴 「엊 그제」도 말한 낱말 전부를 낸다.
+    @Test func spacedDayWordPhrase() {
+        guard case .span(let s) = spoken("엊 그제 심었다") else { Issue.record("때를 읽지 못했다"); return }
+        #expect(s.phrase == "엊그제")
+    }
 
     /// 「N일 · 주 · 달 · 년」 뒤가 「후」로 시작하는 낱말이면 때가 아니다(낱말은 자원의 닫힌 목록 — 토씨 · 빈칸은 때).
     @Test(arguments: [

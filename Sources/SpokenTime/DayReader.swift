@@ -111,17 +111,12 @@ struct DayReader: Sendable {
         }
         return out + s[from...]
     }
-    /// 빈칸을 뺀 글(`stripped`) — 빈칸과 가름 글자를 빼면 원문(`spaced`)에 없던 날 낱말이 생기는 자리(「그 제품」)에서는 그 낱말에 걸친 빈칸을 남긴다.
+    /// 끝 글 — 빈칸을 뺀 글(`stripped`). 빈칸과 가름 글자를 빼면 원문(`spaced`)에 없던 날 낱말(「그 제품」)이 생기는 글은 원문이다 — 앞머리의 달 · 날만 빈칸 없이 잇는다.
     func joined(_ stripped: String, _ spaced: String) -> String {
         let bare = stripped.replacingOccurrences(of: SpanReader.gap, with: "")
         guard words.dayOffset.contains(where: { bare.contains($0.word) && !spaced.contains($0.word) }) else { return stripped }
-        let spread = words.dayOffset.map { $0.word.map(String.init).joined(separator: "[ \(SpanReader.gap)]*") }.joined(separator: "|")
-        var out = "", from = spaced.startIndex
-        for r in Rx.all(spaced, spread) {
-            out += Rx.strip(String(spaced[from..<r.lowerBound])) + spaced[r]
-            from = r.upperBound
-        }
-        return out + Rx.strip(String(spaced[from...]))
+        guard let date = Rx.first(spaced, p.endDateTail)?.range, Rx.strip(String(spaced[..<date.lowerBound])).isEmpty else { return spaced }
+        return Rx.strip(String(spaced[date])) + spaced[date.upperBound...]
     }
     static func at(_ r: Range<String.Index>, in t: String) -> Range<Int> {
         let lo = t.distance(from: t.startIndex, to: r.lowerBound)

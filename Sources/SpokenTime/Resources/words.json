@@ -518,7 +518,7 @@
   ],
   "dayOffset": [
     { "word": "그끄저께", "value": -3 }, { "word": "그끄제", "value": -3 }, { "word": "그글피", "value": 4 }, { "word": "그 글피", "value": 4 },
-    { "word": "엊그제", "value": -2 }, { "word": "그저께", "value": -2 }, { "word": "그제", "value": -2 }, { "word": "어제", "value": -1 },
+    { "word": "엊그제", "value": -2 }, { "word": "엊 그제", "value": -2 }, { "word": "그저께", "value": -2 }, { "word": "그제", "value": -2 }, { "word": "어제", "value": -1 },
     { "word": "오늘", "value": 0 }, { "word": "내일", "value": 1 }, { "word": "모레", "value": 2 }, { "word": "글피", "value": 3 }
   ],
   "monthShift": { "past": ["지지난", "지난", "저번"], "future": ["다가오는", "오는", "다음"], "twoBack": "지지난" },
