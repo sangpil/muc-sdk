@@ -32,17 +32,17 @@ public enum KoreanParticle {
     /// `text` 의 맨 앞에 선 표시 — 닫힌 목록에 없으면 nil.
     static func pair(leading text: Substring) -> Pair? { pairs.first { text.hasPrefix($0.marker) } }
 
-    /// 값을 끼운 글의 표시를 앞에서부터 푼다 — 표시마다 제 앞까지 푼 글을 본다. `markers` 는 만난 표시의 수다.
+    /// 값을 끼운 글의 표시를 앞에서부터 푼다 — 표시마다 제 앞까지 푼 글을 본다. `markers` 는 만난 표시가 `text` 에서 선 자리다.
     /// - Parameter left: 글자로 둘 표시 — 만난 차례마다 참이면 둔다(값으로 든 글의 것).
-    static func settled(_ text: String, leaving left: [Bool] = []) -> (text: String, markers: Int) {
-        guard text.utf8.contains(UInt8(ascii: "{")) else { return (text, 0) }
-        var out = "", rest = text[...], markers = 0
+    static func settled(_ text: String, leaving left: [Bool] = []) -> (text: String, markers: [String.Index]) {
+        guard text.utf8.contains(UInt8(ascii: "{")) else { return (text, []) }
+        var out = "", rest = text[...], markers: [String.Index] = []
         while let open = rest.firstIndex(of: "{") {
             out += rest[..<open]
             rest = rest[open...]
             if let pair = pair(leading: rest) {
-                out += left.indices.contains(markers) && left[markers] ? pair.marker : pick(after: out, with: pair.with, without: pair.without)
-                markers += 1
+                out += left.indices.contains(markers.count) && left[markers.count] ? pair.marker : pick(after: out, with: pair.with, without: pair.without)
+                markers.append(open)
                 rest = rest.dropFirst(pair.marker.count)
             } else {
                 out.append("{")

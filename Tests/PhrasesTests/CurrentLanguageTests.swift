@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import Phrases
+@testable import Phrases
 import Testing
 
 private let both = ProjectLanguages(base: .korean, shipping: [.korean, .english])
@@ -19,8 +19,10 @@ struct LanguageChoiceTests {
         #expect(CurrentLanguage.resolve(.system, of: both, device: ["fr-FR"]) == .english)
         #expect(CurrentLanguage.resolve(.system, of: both, device: []) == .english)
         #expect(CurrentLanguage.resolve(.system, of: waiting, device: ["fr-FR"]) == .korean)
-        let american = LanguageCode(rawValue: "en-US")
-        #expect(CurrentLanguage.resolve(.system, of: ProjectLanguages(base: .korean, shipping: [.korean, american]), device: ["fr-FR"]) == american)
+        for (shipped, want) in [(["ko", "en-US"], "en-US"), (["ko", "EN-US"], "EN-US"), (["ko", "en-GB", "en"], "en"), (["ko", "de"], "ko")] {
+            let languages = ProjectLanguages(base: .korean, shipping: shipped.map(LanguageCode.init(rawValue:)))
+            for device in [["fr-FR"], [""], []] { #expect(CurrentLanguage.resolve(.system, of: languages, device: device).rawValue == want, "\(shipped) \(device)") }
+        }
     }
 
     @Test func scriptsAndRegionsAreMatched() {
@@ -101,45 +103,52 @@ struct LanguageChoiceTests {
     }
 }
 
-#if compiler(>=6.2)
-/// 바탕 언어를 바꾸는 시험 — `override` 는 바탕 언어를 가리지 않으므로, 나란한 시험에 닿지 않게 저마다 다른 프로세스에서 돈다.
+/// 바탕 언어를 바꾸는 시험 — `override` 는 바탕 언어를 가리지 않으므로, 나란한 시험에 닿지 않게 시험마다 제 것을 지어 본다.
 struct BaseLanguageTests {
-    /// 바탕 언어로 떨어진 글은 바탕 언어가 바뀔 때도 다시 그려진다.
-    @Test func aReaderThatFellToTheBaseIsToldWhenTheBaseChanges() async {
-        await #expect(processExitsWith: .success) {
-            CurrentLanguage.shared.use(.fixed(.english), of: both, device: ["ko-KR"])
-            let told = Told(), untouched = Told()
-            let fell = withObservationTracking { phrase(.Garden.onlyBase) } onChange: { told.raise() }
-            let own = withObservationTracking { phrase(.Garden.title) } onChange: { untouched.raise() }
-            CurrentLanguage.shared.use(.fixed(.english), of: onlyEnglish, device: ["ko-KR"])
-            #expect(fell == "옮기지 않은 글" && own == "Garden" && told.raised && !untouched.raised)
-            #expect(CurrentLanguage.base == .english && CurrentLanguage.code == .english)
-        }
+    /// 바탕 언어를 읽은 화면은 그것이 바뀔 때 다시 그려지고, 지금 언어만 읽은 화면은 그대로다.
+    @Test func aReaderOfTheBaseIsToldWhenItChanges() {
+        let language = CurrentLanguage(), told = Told(), untouched = Told()
+        language.use(.fixed(.english), of: both, device: [])
+        #expect(withObservationTracking { language.base } onChange: { told.raise() } == .korean)
+        #expect(withObservationTracking { language.code } onChange: { untouched.raise() } == .english)
+        language.use(.fixed(.english), of: onlyEnglish, device: [])
+        #expect(told.raised && !untouched.raised && language.base == .english && language.code == .english)
     }
 
     /// 함께 부른 두 선택은 섞이지 않는다 — 지금 언어와 바탕 언어는 늘 한 선택의 짝이다.
     @Test func choicesMadeAtOnceDoNotMix() async {
-        await #expect(processExitsWith: .success) {
-            var mixed = 0
-            for _ in 0..<2_000 {
-                let ready = [Told(), Told()]
-                await withTaskGroup(of: Void.self) { group in
-                    for i in 0..<2 {
-                        group.addTask {
-                            var waited = 0
-                            ready[i].raise()
-                            while !ready[1 - i].raised, waited < 10_000 { waited += 1 }
-                            CurrentLanguage.shared.use(.fixed(i == 0 ? .korean : .english), of: i == 0 ? both : onlyEnglish, device: [])
-                        }
+        let language = CurrentLanguage()
+        var mixed = 0
+        for _ in 0..<2_000 {
+            let ready = [Told(), Told()]
+            await withTaskGroup(of: Void.self) { group in
+                for i in 0..<2 {
+                    group.addTask {
+                        var waited = 0
+                        ready[i].raise()
+                        while !ready[1 - i].raised, waited < 10_000 { waited += 1 }
+                        language.use(.fixed(i == 0 ? .korean : .english), of: i == 0 ? both : onlyEnglish, device: [])
                     }
                 }
-                if CurrentLanguage.code != CurrentLanguage.base { mixed += 1 }
             }
-            #expect(mixed == 0)
+            if language.code != language.base { mixed += 1 }
+        }
+        #expect(mixed == 0)
+    }
+
+    #if compiler(>=6.2)
+    /// 바탕 언어로 떨어진 글은 바탕 언어가 바뀔 때도 다시 그려진다 — 글은 프로세스에 하나인 지금 언어를 읽으므로 다른 프로세스에서 돈다.
+    @Test func aTextThatFellToTheBaseIsToldWhenTheBaseChanges() async {
+        await #expect(processExitsWith: .success) {
+            CurrentLanguage.shared.use(.fixed(.english), of: both, device: ["ko-KR"])
+            let told = Told()
+            let fell = withObservationTracking { phrase(.Garden.onlyBase) } onChange: { told.raise() }
+            CurrentLanguage.shared.use(.fixed(.english), of: onlyEnglish, device: ["ko-KR"])
+            #expect(fell == "옮기지 않은 글" && told.raised && CurrentLanguage.base == .english)
         }
     }
+    #endif
 }
-#endif
 
 final class Told: @unchecked Sendable {
     private let lock = NSLock()

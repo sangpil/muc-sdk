@@ -9,7 +9,7 @@ struct AppTargetTests {
     private static let module = here.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/Phrases")
 
     /// 글을 한 줄에 하나씩 적는 앱 — 앞의 셋은 낳은 이름, 뒤의 셋은 앱 본체를 가리키는 이름이다.
-    /// 끝의 셋은 묶음의 자리 세 꼴이다 — 시스템이 적은 꼴 그대로 돌려줄 때도(이 Mac 의 시스템은 셋을 모두 주소로 돌려준다) 같은 묶음으로 풀린다.
+    /// 이어지는 셋은 묶음의 자리 세 꼴이다 — 시스템이 적은 꼴 그대로 돌려줄 때도(이 Mac 의 시스템은 셋을 모두 주소로 돌려준다) 같은 묶음으로 풀린다. 끝은 서로 다른 자리의 수다.
     private static let program = """
     import Foundation
 
@@ -23,9 +23,12 @@ struct AppTargetTests {
             print(PhraseTable("Garden", bundle: .main).text("fullPercent") ?? "없음")
         }
     }
+    final class Shed {}
     for place in [LocalizedStringResource.BundleDescription.main, .forClass(CurrentLanguage.self), .atURL(Bundle.main.bundleURL)] {
-        print(PhraseShelf.bundle(place)?.bundleURL == Bundle.main.bundleURL && PhraseShelf.Place(place) == PhraseShelf.Place(place))
+        print(PhraseShelf.bundle(place)?.bundleURL == Bundle.main.bundleURL)
     }
+    let places: [LocalizedStringResource.BundleDescription] = [.main, .forClass(CurrentLanguage.self), .forClass(Shed.self), .atURL(Bundle.main.bundleURL), .atURL(Bundle.main.bundleURL.appendingPathComponent("Shed"))]
+    print(Set((places + places).map(PhraseShelf.Place.init)).count)
     """
 
     @Test func namesOfTheTargetAndTheAppItself() async throws {
@@ -49,7 +52,7 @@ struct AppTargetTests {
         #expect(shown == [
             "정원", "연꽃을 부산으로 옮겼어요", "책은 옮기지 않은 글", "정원", "연꽃을 부산으로 옮겼어요", "100% 다 찼어요",
             "Garden", "Moved 연꽃 to 부산", "책은 옮기지 않은 글", "Garden", "Moved 연꽃 to 부산", "100% full",
-            "true", "true", "true",
+            "true", "true", "true", "5",
         ])
     }
 

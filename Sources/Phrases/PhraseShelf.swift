@@ -11,6 +11,8 @@ enum PhraseShelf {
         fileprivate var hasPercent = false
         /// 표에 적힌 조사 표시의 수 — 여러 말 꼴의 글은 시스템이 갈래를 고른 뒤에야 서므로 nil 이다.
         fileprivate var markers: Int?
+        /// 표에 적힌 그대로의 글.
+        fileprivate var raw = ""
     }
 
     /// 표 이름이 없는 글이 사는 표.
@@ -24,7 +26,7 @@ enum PhraseShelf {
         // 값이 드는 글에 번역이 없으면 글 표 컴파일러가 열쇠를 채워 둔다. 값이 들지 않는 글에는 채우지 않으므로, 열쇠와 같은 글(「Tree」 = Tree)은 번역이다.
         if written.isKey, takesValues(resource) { return nil }
         guard written.hasPercent, resource.defaultValue != String.LocalizationValue(resource.key) else { return written }
-        return Found(text: filled(resource, code, markers: written.markers), isKey: false)
+        return Found(text: filled(resource, code, written), isKey: false)
     }
 
     /// 값이 드는 이름인가 — 컴파일러가 낳은 상수는 기본 글이 열쇠이고, 손으로 적은 상수는 기본 글을 따로 들 수 있다.
@@ -61,32 +63,35 @@ enum PhraseShelf {
         let key = Key(code: code, table: resource.table ?? defaultTable, key: resource.key, place: place)
         if let hit = kept.withLock({ $0.texts[key] }) { return hit }
         guard let raw = folder(place, resource.bundle, code)?.localizedString(forKey: key.key, value: absent, table: key.table), raw != absent, !raw.isEmpty else { return nil }
-        let settled = code.speaks(.korean) ? KoreanParticle.settled(raw) : (text: raw, markers: 0)
-        let made = Found(text: settled.text, isKey: raw == key.key, hasPercent: raw.contains("%"), markers: raw.contains("#@") ? nil : settled.markers)
+        let settled = code.speaks(.korean) ? KoreanParticle.settled(raw) : (text: raw, markers: [])
+        let made = Found(text: settled.text, isKey: raw == key.key, hasPercent: raw.contains("%"), markers: raw.contains("#@") ? nil : settled.markers.count, raw: raw)
         kept.withLock { $0.texts[key] = made }
         return made
     }
 
     // MARK: 값을 끼운 글
 
-    private static func filled(_ resource: LocalizedStringResource, _ code: LanguageCode, markers: Int?) -> String {
+    private static func filled(_ resource: LocalizedStringResource, _ code: LanguageCode, _ written: Found) -> String {
         var resource = resource
         resource.locale = locale(code)
         let text = String(localized: resource)
-        guard code.speaks(.korean) else { return text }
+        guard code.speaks(.korean), written.markers != 0 else { return text }
         let settled = KoreanParticle.settled(text)
-        guard let markers, settled.markers != markers else { return settled.text }
-        return KoreanParticle.settled(text, leaving: markersInValues(of: resource)).text
+        guard !settled.markers.isEmpty, settled.markers.count != written.markers else { return settled.text }
+        return KoreanParticle.settled(text, leaving: markersInValues(of: resource, written: written.raw)).text
     }
 
-    /// 조사 표시마다 값으로 든 글의 것인가 — 앞에서부터. 사람이 적은 글에 표시와 같은 글자가 들었을 때만 부른다(값의 자리를 아는 길은 시스템이 그 자리를 표시해 주는 글뿐이다).
-    private static func markersInValues(of resource: LocalizedStringResource) -> [Bool] {
+    /// 조사 표시마다 값으로 든 글의 것인가 — 앞에서부터. 표시의 수가 표에 적힌 것과 다르거나 표에서 셀 수 없을 때만 부른다(값의 자리를 아는 길은 시스템이 그 자리를 표시해 주는 글뿐이고, 그 글까지 지으면 세 배 걸린다).
+    private static func markersInValues(of resource: LocalizedStringResource, written: String) -> [Bool] {
+        // 여러 말 꼴의 갈래는 통째로 그 수의 자리로 온다 — 표에 적힌 글 값(「%1$@」)의 자리만 값이고, 갈래 안에 끼운 글 값은 가를 수 없어 표의 것으로 본다.
+        let numbers = Set(written.matches(of: /%([0-9]+)\$@/).compactMap { Int($0.output.1) })
         var options = AttributedString.LocalizationOptions()
         options.applyReplacementIndexAttribute = true
-        let text = AttributedString(localized: resource, options: options)
-        return text.runs.flatMap { run in
-            [Bool](repeating: run.replacementIndex != nil, count: KoreanParticle.settled(String(text.characters[run.range])).markers)
+        let text = AttributedString(localized: resource, options: options), plain = String(text.characters)
+        let inValue = text.runs.flatMap { run in
+            [Bool](repeating: run.replacementIndex.map(numbers.contains) ?? false, count: text.unicodeScalars[run.range].count)
         }
+        return KoreanParticle.settled(plain).markers.map { inValue[plain.unicodeScalars.distance(from: plain.startIndex, to: $0)] }
     }
 
     private static func locale(_ code: LanguageCode) -> Locale {

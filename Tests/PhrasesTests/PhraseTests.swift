@@ -1,5 +1,5 @@
 import Foundation
-import Phrases
+@testable import Phrases
 import Testing
 
 func speaking<T>(_ code: LanguageCode, _ body: () throws -> T) rethrows -> T {
@@ -62,6 +62,7 @@ struct PhraseTests {
         speaking(LanguageCode(rawValue: "ko-KR")) {
             #expect(phrase(.Garden.regional(name: "책")) == "책은 이 지역에 있어요" && phrase(.Garden.title) == "정원")
         }
+        #expect(["ko", "KO-kr", "ko_KR"].allSatisfy { LanguageCode(rawValue: $0).speaks(.korean) } && !["kor", "k", "", "-ko", "en"].contains { LanguageCode(rawValue: $0).speaks(.korean) })
     }
 
     /// 수에는 천 단위 쉼표가 붙는다 — 해처럼 쉼표 없이 보일 수는 글로 끼운다.
@@ -89,7 +90,18 @@ struct PhraseTests {
             #expect(phrase(.Garden.quoted(name: "강당{이|가}")) == "「강당{이|가}」가 피었어요" && phrase(.Garden.quoted(name: "{책{을|를}|b}")) == "「{책{을|를}|b}」가 피었어요")
             #expect(phrase(.Garden.moved(name: "{을|를} *표*", place: "{으로|로}")) == "{을|를} *표*를 {으로|로}로 옮겼어요")
             #expect(phrase(.Garden.moved(name: "강당", place: "[서울](a){을|를}")) == "강당을 [서울](a){을|를}로 옮겼어요")
+            #expect(phrase(.Garden.photos(name: "강당{이|가}", count: 2)) == "강당{이|가} 사진 2장" && phrase(.Garden.chooseNamed(name: "강당{이|가}")) == "강당{이|가}를 클릭하세요")
+            #expect(phrase(.Garden.joined(first: "책{을|", second: "를}")) == "책{을|를}을 이었어요", "두 값이 이어져 표시가 되었다")
         }
+    }
+
+    /// 여러 말 꼴로 갈리는 글에서도 같다 — 갈래 밖과 안의 표시는 풀고, 값의 것은 둔다.
+    @Test func markersInATextWithForms() {
+        speaking(.korean) {
+            #expect(phrase(.Garden.tied(name: "장미", bunches: 3)) == "장미를 3다발로 묶었어요" && phrase(.Garden.tied(name: "연꽃", bunches: 1)) == "연꽃을 1다발로 묶었어요")
+            #expect(phrase(.Garden.tied(name: "강당{이|가}", bunches: 3)) == "강당{이|가}를 3다발로 묶었어요")
+        }
+        #expect(speaking(.english) { [1, 2].map { phrase(.Garden.tied(name: "Rose", bunches: $0)) } } == ["Tied Rose in 1 bunch", "Tied Rose in 2 bunches"])
     }
 
     /// 같은 열쇠를 값 없이 먼저 불러도, 값을 들고 부르면 채운다. 기본 글을 손으로 적은 상수도 상수다 — 열쇠와 같은 글이 번역이다.

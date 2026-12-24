@@ -133,8 +133,8 @@ Text(phrase(.Garden.moved(name: plant.name, place: bed.name)))
   이름은 글 표 컴파일러가 낳는다 — 손으로 더한 열쇠(`"extractionState" : "manual"`)마다 · 패키지와 앱 타깃 모두. 글 표가 든 패키지는 `defaultLocalization`(바탕 언어)과 자원 처리(`.process`)가 있어야 한다.
 - **Write a value with its number and its name** — `%1$(name)@` for text, `%2$(count)lld` for an integer. Without a number the values are filled in the order they are written, and a language with another word order swaps them or crashes. An integer gets grouping commas, so pass a year as text. When a key takes values, write 「%」 as `%%` in every one of its texts, even in a language whose text leaves the values out; anywhere else write a single 「%」.
   값은 번호와 이름을 함께 적는다 — 글 `%1$(name)@` · 정수 `%2$(count)lld`. 번호가 없으면 적힌 차례대로 채워져 어순이 다른 언어에서 뒤바뀌거나 멈춘다. 정수에는 천 단위 쉼표가 붙으니 해는 글로 건넨다. 열쇠에 값이 들면 「%」 를 그 열쇠의 모든 글에서(값을 쓰지 않는 언어의 글도) `%%` 로 적고, 그 밖에는 하나로 적는다.
-- **Korean particles are written as markers** — `{을|를}` · `{이|가}` · `{은|는}` · `{과|와}` · `{으로|로}` · `{이에요|예요}` · `{이나|나}`, chosen after the values are filled in. Any other braces stay as they are, and so does what a person typed.
-  한국어 조사는 표시로 적는다 — 위의 일곱뿐이고 값을 끼운 뒤에 고른다. 그 밖의 중괄호와 값으로 든 사람의 글은 그대로다.
+- **Korean particles are written as markers** — `{을|를}` · `{이|가}` · `{은|는}` · `{과|와}` · `{으로|로}` · `{이에요|예요}` · `{이나|나}`, chosen after the values are filled in. Any other braces stay as they are, and so does what a person typed — put such a value outside a plural variation.
+  한국어 조사는 표시로 적는다 — 위의 일곱뿐이고 값을 끼운 뒤에 고른다. 그 밖의 중괄호와 값으로 든 사람의 글은 그대로다(그런 값은 여러 말 꼴의 갈래 밖에 끼운다).
 - **A missing text falls to the base language** — not in the table, left blank, or (for a text that takes values) filled with its key by the compiler. Missing there too, the key itself is shown and a debug build stops. A base text must therefore differ from its key.
   빠진 글은 바탕 언어로 떨어진다 — 표에 없음 · 비워 둠 · (값이 드는 글) 컴파일러가 열쇠로 채움. 바탕에도 없으면 열쇠가 보이고 디버그 빌드는 멈춘다. 그래서 바탕 언어의 글은 열쇠와 달라야 한다.
 - **Check your catalogs with `PhraseForm`** — it reads one text and lists its values, particle markers and faults, so a build script and the app agree.

@@ -197,6 +197,23 @@
         }
       }
     },
+    "joined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(first)@%2$(second)@{을|를} 이었어요"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joined %1$(first)@%2$(second)@"
+          }
+        }
+      }
+    },
     "leftBlank" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -380,6 +397,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$(name)@ is here"
+          }
+        }
+      }
+    },
+    "tied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@{을|를} %#@bunches@ 묶었어요"
+          },
+          "substitutions" : {
+            "bunches" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg다발{으로|로}"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tied %1$(name)@ in %#@bunches@"
+          },
+          "substitutions" : {
+            "bunches" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg bunch"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg bunches"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

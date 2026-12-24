@@ -19,7 +19,8 @@ public final class CurrentLanguage: Observable, Sendable {
     private let registrar = ObservationRegistrar()
     private let state = Guarded(State())
 
-    private init() {}
+    /// 앱과 프로젝트는 `shared` 하나만 쓴다 — 바탕 언어를 바꾸는 시험만 제 것을 짓는다.
+    init() {}
 
     /// 지금 언어 — `override` 가 있으면 그것이다. 글이 아니라 언어로 갈리는 것(날짜 꼴 · 수 꼴)을 짓는 코드가 읽는다.
     public static var code: LanguageCode { shared.code }
@@ -61,7 +62,7 @@ public final class CurrentLanguage: Observable, Sendable {
         if case .fixed(let code) = choice, languages.shipping.contains(code) { return code }
         let picked = Bundle.preferredLocalizations(from: [unmatched] + languages.shipping.map(\.rawValue), forPreferences: device).first
         if let picked, picked != unmatched { return LanguageCode(rawValue: picked) }
-        return languages.shipping.first { $0.speaks(.english) } ?? languages.base
+        return languages.shipping.contains(.english) ? .english : languages.shipping.first { $0.speaks(.english) } ?? languages.base
     }
 
     /// 어느 언어도 아닌 표지(언어 없이 개인용 갈래만) — 시스템은 맞는 언어가 없으면 목록의 첫 것을 주므로, 맨 앞에 두면 「맞는 것이 없음」이 드러난다.
