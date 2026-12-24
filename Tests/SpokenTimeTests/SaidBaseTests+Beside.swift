@@ -110,15 +110,24 @@ extension SaidBaseTests {
         #expect(told(sentence, context: .empty) == expect, "\(sentence)")
     }
 
-    /// 이음 말 없이 맞닿은 때 · 이름씨를 꾸미는 때는 이어 말한 것이 아니다.
+    /// 맞닿기만 한 때 · 다시라는 「또」 · 다른 이름씨를 고친 말 · 수로 적은 해나 「의」가 붙은 때는 이름씨의 때다.
     @Test(arguments: [
         ("3년 전에 그저께 우물을 청소했다", "2093-01-01..2093-12-31 year relative none"),
         ("며칠 전에 어제 약을 먹었다", "ask:noExpression"),
         ("며칠 전에 작년 옷을 버렸다", "ask:noExpression"),
         ("3년 전에 2020년 노래를 들었다", "2093-01-01..2093-12-31 year relative none"),
         ("3년 전, 그리고 2080년에 지은 집을 팔았다", "2093-01-01..2093-12-31 year relative none"),
+        ("며칠 전에 또 작년 옷을 버렸다", "ask:noExpression"),
+        ("3년 전에 편지, 아니 작년 사진을 버렸다", "2093-01-01..2093-12-31 year relative none"),
+        ("3년 전에 수건, 아니 2020년의 수건을 버렸다", "2093-01-01..2093-12-31 year relative none"),
+        ("며칠 전, 2020년의 달력을 버렸다", "ask:noExpression"),
+        ("며칠 전 또 2080년 앨범을 찾았다", "ask:noExpression"),
+        ("며칠 전인가 2080년 앨범을 찾았다", "ask:noExpression"),
+        ("3년 전인가 2080년 노래를 들었다", "2093-01-01..2093-12-31 year relative none"),
+        ("3년 전과 80년대 노래를 들었다", "2093-01-01..2093-12-31 year relative none"),
+        ("3년 전, 그리고 그저께의 우물을 청소했다", "2093-01-01..2093-12-31 year relative none"),
     ])
-    func aTimeTouchingADistanceWithoutAJoinStaysAsItWas(_ sentence: String, _ expect: String) {
+    func aTimeOfANounStaysAsItWas(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 

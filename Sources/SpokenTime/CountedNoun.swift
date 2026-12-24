@@ -42,13 +42,14 @@ extension SpanReader {
         }
         let unread = SpanReader.ends(body, Rx.all(body, p.agoUnread)).filter(free)
         let agos = unread + times.filter(isAgo).map(\.hi).filter(free)
-        // 앞 거리와 이 때 사이가 잇거나 고르거나 고쳐 말하는 낱말뿐이면 이 때는 이름씨의 때가 아니다(「3년 전, 그리고 그저께 책을 샀다」 · 「3년 전 아니 그저께 …」)
+        // 앞 거리와 이 때 사이가 잇거나 고르거나 고쳐 말하는 낱말뿐이면 이 때는 이름씨의 때가 아니다(「3년 전, 그리고 그저께 책을 샀다」 · 「3년 전 아니 그저께 …」).
+        //   수로 적은 해 · 연대나 「의」가 붙은 때는 이어 말해도 뒤의 이름씨의 것이다(「3년 전, 2080년 노래를」 · 「며칠 전, 2080년의 달력을」).
         let paired = { (between: String) in
-            Rx.has(between, p.joinedToAgo) || Rx.has(between, p.stepInstead) || Rx.groups(between, p.choiceBetween)?.contains { !$0.isEmpty } ?? false
+            Rx.has(between, p.joinedToAgo) || Rx.has(between, p.correctedToAgo) || Rx.groups(between, p.choiceBetween)?.contains { !$0.isEmpty } ?? false
         }
-        let shares = { (m: Mention) in
+        let shares = { (m: Mention, nouns: Bool) in
             let before = agos.filter { $0 <= m.lo && !closed($0..<m.lo) }
-            return !before.isEmpty && !before.contains { paired(String(sentence[$0..<m.lo])) }
+            return !before.isEmpty && (nouns || !before.contains { paired(String(sentence[$0..<m.lo])) })
         }
         var stands = !unread.isEmpty
         for time in times.sorted(by: { ($0.mask.last?.upperBound ?? 0) > ($1.mask.last?.upperBound ?? 0) }) {
@@ -58,7 +59,8 @@ extension SpanReader {
             if !counts, time.life && closes(SpanReader.text(body, time.mask)) || agos.isEmpty && modifier(after).map(isPlace) ?? false { continue }
             // 안쪽 때가 꾸민 이름씨 앞의 거리는 풀이말의 것이다(「3년 전에 [2080년에 지은] 집을 팔았다」)
             let outer = ago && inner.map { x in end <= x.at && !belongsToNoun(String(chars[end..<x.at])) && time.s.map { !SpanReader.meet($0, x.time) } ?? false } ?? false
-            let phrase = Rx.has(after, p.modifiesObject) && (counts || !closed(end..<sentence.count) || shares(time))
+            let nouns = Rx.has(after, p.ofNoun) || Rx.has(SpanReader.text(body, time.mask), p.numberedYear)
+            let phrase = Rx.has(after, p.modifiesObject) && (counts || !closed(end..<sentence.count) || shares(time, nouns))
             guard !outer, phrase || belongsToNoun(after) else {
                 // 앞날로 센 거리는 뒤가 지난 일이면 그 일의 때가 아니다
                 stands = stands || ago && solid(time, body) && (direction == .future || time.s.map { $0.from <= d(now) } ?? false || !saysPast(after: after[...]))
