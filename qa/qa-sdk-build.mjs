@@ -22,7 +22,8 @@
 //   ⑥ **시험이 남긴 자리 0** — 자식에 범위 폴더(`TMPDIR` · `TEST_SCRATCH_ROOT`)를 주고 시험 뒤 범위 안 `test-scratch-*` · 새 `~/Library/Preferences/test-scratch-*.plist` 가 있으면 빨강.
 //   ⑦ **공개 표면 깨짐 진단** — `swift package diagnose-api-breaking-changes <기준선>`(이 명령은 `-j` 를 받지 않아 `SWIFT_BUILD_JOBS` 를 넘기지 않는다).
 //      기준선 = HEAD 가 지금 판의 꼬리표 그 자체면 그 앞 꼬리표 · 아니면 HEAD 에서 닿는 가장 가까운 꼬리표(지금 판의 꼬리표 포함 — 꼬리표 뒤 개발 커밋은 그 꼬리표와 맞댄다)
-//      · 1.x 의 꼬리표 사슬은 1.0.0 에서 시작하므로 1.0.0 표면이 바닥이다 · 고르는 손은 갈래마다 자체 시험이 붙든다.
+//      · 판 꼬리표(숫자 셋)만 본다 — 가지를 간직하는 꼬리표처럼 판이 아닌 것이 더 가까우면 그 앞에서 지운 이름이 가려진다.
+//      · 1.x 의 꼬리표 사슬은 1.0.0 에서 시작하므로 1.0.0 표면이 바닥이다 · 고르는 손은 빈 저장소에 꼬리표를 세워 골라 보는 자체 시험이 붙든다.
 //      보조 점검 — 소스의 public 선언 목록(멤버 포함 · `<둘레>.<종류> <이름>(<레이블>)`)을 기준선의 것과 맞대 사라진 선언을 센다(도구가 못 보는 `public → package` 강등) ·
 //      기준선 매니페스트(`dump-package`)의 제품 · 트레이트 이름을 지금 매니페스트와 맞대 사라진 이름을 센다(도구 · 선언 목록이 못 보는 자리) ·
 //      프로토콜 판(`PreviewProtocolVersion.current`)을 기준선의 것과 맞댄다(다르면 와이어 호환이 깨진다 — 엔진은 같은 판의 호스트만 받는다).
@@ -269,23 +270,35 @@ function residueAndBreakage() {
     }
     return out;
   };
-  /// 기준선을 고르는 `git describe` 인자 — HEAD 가 지금 판의 꼬리표 그 자체면 그 꼬리표를 빼고(그 앞 꼬리표) · 아니면 HEAD 에서 닿는 가장 가까운 꼬리표(지금 판의 꼬리표 포함 —
-  /// 꼬리표 뒤 판을 안 올린 개발 커밋은 그 꼬리표와 맞댄다).
-  const baselineArgs = (tagsAtHead, ver) => ["describe", "--tags", "--abbrev=0", ...(ver && tagsAtHead.includes(ver) ? ["--exclude", ver] : []), "HEAD"];
-  // 기준선 고르기의 자체 시험 — 갈래마다 한 줄(어긋나면 빨강)
+  /// 저장소 `at` 의 기준선 — HEAD 가 지금 판의 꼬리표 그 자체면 그 꼬리표를 빼고(그 앞 꼬리표) · 아니면 HEAD 에서 닿는 가장 가까운 판 꼬리표(지금 판의 꼬리표 포함 —
+  /// 꼬리표 뒤 판을 안 올린 개발 커밋은 그 꼬리표와 맞댄다). 숫자 셋이 아닌 꼬리표는 고르지 않는다.
+  const baseline = (at, tagsAtHead, ver) => (spawnSync("git", ["-C", at, "describe", "--tags", "--abbrev=0", "--match", "[0-9]*.[0-9]*.[0-9]*",
+    ...(ver && tagsAtHead.includes(ver) ? ["--exclude", ver] : []), "HEAD"], { encoding: "utf8" }).stdout || "").trim();
+  // 기준선 고르기의 자체 시험 — 빈 저장소에 커밋마다 꼬리표를 세우고 실제로 골라 본다: [커밋마다의 꼬리표(끝 = HEAD), 지금 판, 골라야 할 꼬리표]
   const baselineCases = [
-    [["1.0.0"], "1.0.0", ["--exclude", "1.0.0"]],   // 판 꼬리표 커밋 → 그 앞 꼬리표
-    [[], "1.0.0", []],                                // 꼬리표 뒤 개발 커밋 → 가장 가까운 꼬리표(1.0.0 포함)
-    [[], "1.1.0", []],                                // 판을 올렸고 꼬리표 전 → 가장 가까운 꼬리표
-    [["0.16.0"], "1.0.0", []],                        // 꼬리표 ≠ 판(⑤ 가 빨강) → 가장 가까운 꼬리표
+    [[["0.9.0"], ["1.0.0"]], "1.0.0", "0.9.0"],                   // 판 꼬리표 커밋 → 그 앞 꼬리표
+    [[["0.9.0"], ["1.0.0"], []], "1.0.0", "1.0.0"],               // 꼬리표 뒤 개발 커밋 → 가장 가까운 꼬리표(1.0.0 포함)
+    [[["0.9.0"], ["1.0.0"], []], "1.1.0", "1.0.0"],               // 판을 올렸고 꼬리표 전 → 가장 가까운 꼬리표
+    [[["0.9.0"], ["0.16.0"]], "1.0.0", "0.16.0"],                 // 꼬리표 ≠ 판(⑤ 가 빨강) → 가장 가까운 꼬리표
+    [[["1.0.0"], ["archive/kept"], []], "1.0.1", "1.0.0"],        // 판이 아닌 꼬리표가 더 가깝다 → 그 앞의 판 꼬리표
+    [[["1.0.0"], ["1.0.1", "archive/kept"]], "1.0.1", "1.0.0"],   // HEAD 에 판 꼬리표와 다른 꼬리표가 함께
+    [[["archive/kept"], []], "1.0.0", ""],                        // 판 꼬리표가 하나도 없다 → 없음
   ];
-  const baselineBad = baselineCases.filter(([t, v, ex]) => JSON.stringify(baselineArgs(t, v)) !== JSON.stringify(["describe", "--tags", "--abbrev=0", ...ex, "HEAD"]));
-  if (baselineBad.length) failures.push(`⑦ 기준선 고르기 자체 시험 ${baselineBad.length} 어긋남 — ${baselineBad.map(([t, v]) => `HEAD 꼬리표 [${t.join(" · ")}] · 판 ${v}`).join(" / ")}`);
+  const picked = baselineCases.map(([commits, ver], i) => {
+    const at = join(scope.dir, `baseline-pick-${i}`);
+    mkdirSync(at, { recursive: true });
+    const git = (...a) => spawnSync("git", ["-C", at, "-c", "user.name=gate", "-c", "user.email=gate@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...a], { encoding: "utf8" });
+    git("init", "-q");
+    for (const tags of commits) { git("commit", "-q", "--allow-empty", "--no-verify", "-m", "commit"); for (const t of tags) git("tag", t); }
+    return baseline(at, commits[commits.length - 1], ver);
+  });
+  const baselineBad = baselineCases.flatMap(([commits, ver, want], i) => picked[i] === want ? [] : [`꼬리표 ${commits.map((t) => `[${t.join(" ")}]`).join(" → ")} · 판 ${ver} → 「${picked[i]}」(바람 「${want}」)`]);
+  if (baselineBad.length) failures.push(`⑦ 기준선 고르기 자체 시험 ${baselineBad.length} 어긋남 — ${baselineBad.join(" / ")}`);
   /// 매니페스트의 제품 · 트레이트 이름 — `swift package dump-package` 의 JSON 에서.
   const manifestNames = (j) => new Set([...(j.products || []).map((p) => `제품 ${p.name}`), ...(j.traits || []).map((t) => `트레이트 ${t.name}`)]);
   let declWord = "";
   let manifestWord = "";
-  const lastTag = inRepo ? (spawnSync("git", ["-C", ROOT, ...baselineArgs(headTags, version)], { encoding: "utf8" }).stdout || "").trim() : "";
+  const lastTag = inRepo ? baseline(ROOT, headTags, version) : "";
   if (majorDeclared && lastTag) {
     const m = /^(\d+)\.0\.0$/.exec(version), base = Number((/^(\d+)\./.exec(lastTag) || [])[1]);
     if (!m || !(Number(m[1]) > base)) {
