@@ -2,8 +2,9 @@ import Foundation
 import SpokenBase
 
 // 이름씨에 딸린 때 — 「1990년에 지은 집」의 1990년은 그 집의 때이지 이 글의 일이 일어난 때가 아니다.
-//   사건의 때가 따로 선 글에서만 가린다 — 앞의 때 · 사건에서 센 토막이 있거나, 지금에서 센 거리(「3년 전에 … 팔았다」)가 풀이말에 걸렸다. 하나뿐인 때는 그대로 읽는다.
-//   날을 낼 수 없는 앞 거리(「며칠 전에 … 팔았다」 · 「판 지 두 해 됐다」)도 사건의 때다 — 이름씨의 때를 대신 내지 않고 묻는다.
+//   사건의 때가 따로 선 글에서만 가린다 — 앞의 때 · 사건에서 센 토막이 있거나, 지금에서 센 거리(「… 3년 전에 팔았다」)가 풀이말에 걸렸다. 하나뿐인 때는 그대로 읽는다.
+//   날을 낼 수 없는 거리(「… 며칠 전에 팔았다」 · 「판 지 두 해 됐다」)도 사건의 때다 — 앞에 선 이름씨의 때를 대신 내지 않고 묻는다.
+//   거리 뒤에 선 때는 가리지 않는다 — 「3년 전에 이사한 뒤 어제 책을 샀다」의 어제를 책의 때로 잘못 보면 묻지 않고 거리를 답한다.
 //   앞에 말한 때에서 세는 차례(`CountedSaid.swift`)도 그 때가 꾸미는 때인지 여기에 묻는다.
 
 extension SpanReader {
@@ -20,7 +21,8 @@ extension SpanReader {
             hide += found.spots.map { ($0.lowerBound + sentence.lowerBound)..<($0.upperBound + sentence.lowerBound) }
             stands = stands || found.stands
         }
-        for r in stands ? hide : [] { for i in r where chars[i] != " " { chars[i] = Character(SpanReader.gap) } }
+        let first = (SpanReader.ends(s, Rx.all(s, p.fromNow)) + SpanReader.ends(s, Rx.all(s, p.agoUnread))).min() ?? chars.count
+        for r in stands ? hide.filter({ $0.lowerBound < first }) : [] { for i in r where chars[i] != " " { chars[i] = Character(SpanReader.gap) } }
         return String(chars)
     }
 
@@ -42,12 +44,7 @@ extension SpanReader {
         }
         let unread = SpanReader.ends(body, Rx.all(body, p.agoUnread)).filter(free)
         let agos = unread + times.filter(isAgo).map(\.hi).filter(free)
-        // 뒤의 때를 이름씨의 때로 보는 것은 앞 거리와 사이에 조사 · 어림말만 있을 때다 — 「3년 전에 작년 달력을」은 달력의 때이고
-        //   「3년 전에 이사한 뒤 어제 책을」 · 「3년 전, 그리고 그저께 책을」의 어제 · 그저께는 아니다.
-        //   수로 적은 해 · 연대와 「의」가 붙은 때는 사이에 말이 더 있어도 이름씨의 것이다(「석 달 전 우연히 2080년 앨범을」).
-        let shares = { (m: Mention, nouns: Bool) in
-            agos.contains { $0 <= m.lo && !closed($0..<m.lo) && (nouns || Rx.has(String(sentence[$0..<m.lo]), p.adjoinedToAgo)) }
-        }
+        let shares = { (m: Mention) in agos.contains { $0 <= m.lo && !closed($0..<m.lo) } }
         var stands = !unread.isEmpty
         for time in times.sorted(by: { ($0.mask.last?.upperBound ?? 0) > ($1.mask.last?.upperBound ?? 0) }) {
             guard let start = time.mask.first?.lowerBound, let end = time.mask.last?.upperBound else { continue }
@@ -56,8 +53,7 @@ extension SpanReader {
             if !counts, time.life && closes(SpanReader.text(body, time.mask)) || agos.isEmpty && modifier(after).map(isPlace) ?? false { continue }
             // 안쪽 때가 꾸민 이름씨 앞의 거리는 풀이말의 것이다(「3년 전에 [2080년에 지은] 집을 팔았다」)
             let outer = ago && inner.map { x in end <= x.at && !belongsToNoun(String(chars[end..<x.at])) && time.s.map { !SpanReader.meet($0, x.time) } ?? false } ?? false
-            let nouns = Rx.has(after, p.ofNoun) || Rx.has(SpanReader.text(body, time.mask), p.numberedYear)
-            let phrase = Rx.has(after, p.modifiesObject) && (counts || !closed(end..<sentence.count) || shares(time, nouns))
+            let phrase = Rx.has(after, p.modifiesObject) && (counts || !closed(end..<sentence.count) || shares(time))
             guard !outer, phrase || belongsToNoun(after) else {
                 // 앞날로 센 거리는 뒤가 지난 일이면 그 일의 때가 아니다
                 stands = stands || ago && solid(time, body) && (direction == .future || time.s.map { $0.from <= d(now) } ?? false || !saysPast(after: after[...]))

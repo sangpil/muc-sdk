@@ -235,8 +235,6 @@
     "joinsTimes": "^(?:그리고|또|및)$",
     "joinedOnly": "^{afterTime}(?:에는|에|엔)?\\s*[,·]?\\s*(?:그리고|또|및)?\\s*$",
     "joinMark": "그리고|또|및|[,·]",
-    "numberedYear": "^\\d{2,4}\\s*년(?!(?:{distLink}{distTerm}){0,3}(?:{distLink}반(?!년))?(?:\\s{0,2}{countedSoft})?\\s{0,2}(?:전(?!반)|뒤|후(?!반|기)))",
-    "adjoinedToAgo": "^{afterTime}(?:에는|에|엔)?\\s*$",
     "openEnd": "(?:나|다가|자마자)$",
     "afterEvent": "^(?:뒤|후|이후|다음|채|동안|김)(?:에|로|$)",
     "bareTime": "^{afterTime}(?:에|엔)?\\s",
