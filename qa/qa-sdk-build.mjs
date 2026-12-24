@@ -92,7 +92,9 @@ const rel = (f) => relative(ROOT, f);
 const failures = [];
 console.log(`qa-sdk-build — ${ROOT}`);
 
-const dump = JSON.parse(run(["swift", "package", "dump-package"]).out.replace(/^[^{]*/, ""));
+const manifest = run(["swift", "package", "dump-package"]);
+if (!manifest.ok) { explain(manifest.out); fail("매니페스트를 읽지 못했다(swift package dump-package)"); }
+const dump = JSON.parse(manifest.out.replace(/^[^{]*/, ""));
 const testTargets = dump.targets.filter((x) => x.type === "test").map((x) => x.name);
 
 // 지어 서고 시험이 돌고 기기 플랫폼마다 선다(① ①′ ①″) — `--text` 는 건너뛴다.
@@ -228,7 +230,7 @@ if (top.status === 0) {
 }
 console.log(`  ${failures.some((f) => f.startsWith("⑤")) ? "✗" : "✓"} ⑤ 판 — SDKVersion ${version} · README 설치 줄 ${pinned.join(" · ")} · ${tagWord}`);
 
-// ⑥ ⑦ 은 시험과 빌드가 있어야 잰다 — `--text` 는 건너뛴다.
+// ⑥ 은 시험이, ⑦ 은 깨짐 진단의 빌드가 있어야 선다 — `--text` 는 둘을 통째로 건너뛴다(⑦ 의 글로 재는 보조 점검도 전부 돌릴 때 잰다).
 let diagWord;
 function residueAndBreakage() {
   // ⑥ 시험이 남긴 자리

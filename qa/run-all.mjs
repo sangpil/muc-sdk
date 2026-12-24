@@ -6,7 +6,7 @@
 //   qa-sdk-build.mjs 빌드 · 시험(대상마다) · 잎 · 갈래 · 공개 적합 · 판 꼬리표 · 시험이 남긴 자리
 // 사용: node qa/run-all.mjs          전부(올리기 전)
 //       node qa/run-all.mjs --text   빌드 · 시험을 빼고 글 · 문서 · 지도만(몇 초 — 만지는 중에 도는 길)
-// 빌더 저장소의 자리: 환경변수 `MUC_BUILDER_ROOT` → 본 저장소 곁의 `muc-builder`(워크트리에서도 본 저장소 곁).
+// 빌더 저장소의 자리: 환경변수 `MUC_BUILDER_ROOT` → 본 저장소 곁의 `muc-builder`(워크트리에서도 본 저장소 곁). 곁에 없으면 건너뛰고, 환경변수가 가리킨 자리에 없으면 빨강.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -17,7 +17,7 @@ const QA = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(QA, "..");
 const TEXT = process.argv.includes("--text");
 
-/// 빌더의 낱말 게이트 — `{ gate, env }` · 빌더가 없으면 `{ skip }`(까닭).
+/// 빌더의 낱말 게이트 — `{ gate, env }` · 곁에 빌더가 없으면 `{ skip }`(까닭) · 적어 준 자리가 틀렸으면 `{ broken }`(까닭).
 function publicGate() {
   const named = process.env.MUC_BUILDER_ROOT;
   let builder = named;
@@ -28,7 +28,8 @@ function publicGate() {
   }
   const gate = join(builder, "qa", "qa-sdk-public.mjs");
   if (existsSync(gate)) return { gate, env: { SDK_SOURCE: ROOT } };
-  return { skip: `${named ? "MUC_BUILDER_ROOT" : "본 저장소 곁의 muc-builder"} 에 빌더의 검사가 없다(SDK 만 받아 돌리면 정상이다)` };
+  if (named) return { broken: `MUC_BUILDER_ROOT 가 가리키는 ${named} 에 빌더의 검사가 없다` };
+  return { skip: "본 저장소 곁의 muc-builder 에 빌더의 검사가 없다(SDK 만 받아 돌리면 정상이다)" };
 }
 
 const own = (s, args = []) => ({ s, gate: join(QA, s), args });
@@ -38,13 +39,14 @@ const SUITES = [
   own("qa-sdk-build.mjs", TEXT ? ["--text"] : []),
 ];
 const t0 = Date.now();
-const results = SUITES.map(({ s, gate, skip, env, args = [] }) => {
+const results = SUITES.map(({ s, gate, skip, broken, env, args = [] }) => {
   if (skip) return { s, skip };
+  if (broken) return { s, ok: false, sec: 0, broken };
   const t = Date.now();
   const r = spawnSync(process.execPath, [gate, ...args], { stdio: "inherit", env: { ...process.env, ...env } });
   return { s, ok: r.status === 0, sec: Math.round((Date.now() - t) / 1000) };
 });
-for (const r of results) console.log(r.skip ? `  – ${r.s} 건너뜀 — ${r.skip}` : `  ${r.ok ? "✓" : "✗"} ${r.s} (${r.sec}s)`);
+for (const r of results) console.log(r.skip ? `  – ${r.s} 건너뜀 — ${r.skip}` : `  ${r.ok ? "✓" : "✗"} ${r.s} (${r.broken ?? `${r.sec}s`})`);
 const ran = results.filter((r) => !r.skip);
 const bad = ran.filter((r) => !r.ok);
 const skipped = results.length - ran.length;
