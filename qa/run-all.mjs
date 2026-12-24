@@ -8,10 +8,12 @@
 // 사용: node qa/run-all.mjs          전부(올리기 전)
 //       node qa/run-all.mjs --text   빌드 · 시험을 빼고 글 · 문서 · 지도만(몇 초 — 만지는 중에 도는 길)
 //       node qa/run-all.mjs --keep-going   앞이 빨강이어도 빌드 · 시험까지
+// 기록: 끝에 커밋 · 인자 · 게이트마다의 답을 한 줄로 남긴다 — `<git 공용 폴더>/run-all.jsonl`(워크트리들이 함께 쓴다 · git 이 추적하지 않는다).
+//   꼬리표를 올릴 때 그 커밋에서 모두 초록이었는지 이 줄로 본다. `clean` = 시작과 끝에 같은 커밋이고 커밋 안 한 것이 없었나 — 아니면 그 커밋을 잰 것이 아니다.
 // 빌더 저장소의 자리: 환경변수 `MUC_BUILDER_ROOT` → 본 저장소 곁의 `muc-builder`(워크트리에서도 본 저장소 곁). 곁에 없으면 건너뛰고, 환경변수가 가리킨 자리에 없으면 빨강.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,14 +22,19 @@ const ROOT = resolve(QA, "..");
 const TEXT = process.argv.includes("--text");
 const KEEP_GOING = process.argv.includes("--keep-going");
 
+const git = (...args) => { const r = spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }); return r.status === 0 ? r.stdout.trimEnd() : null; };
+/// 지금 이 폴더가 선 커밋 · 트리와 커밋 안 한 것.
+const standing = () => ({ ids: git("rev-parse", "HEAD", "HEAD^{tree}"), dirty: git("status", "--porcelain") });
+
+const COMMON = git("rev-parse", "--path-format=absolute", "--git-common-dir");
+
 /// 빌더의 낱말 게이트 — `{ gate, env }` · 곁에 빌더가 없으면 `{ skip }`(까닭) · 적어 준 자리가 틀렸으면 `{ broken }`(까닭).
 function publicGate() {
   const named = process.env.MUC_BUILDER_ROOT;
   let builder = named;
   if (!builder) {
-    const r = spawnSync("git", ["-C", ROOT, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" });
-    if (r.status !== 0) return { skip: "git 저장소가 아니라 본 저장소 곁을 알 수 없다(빌더 저장소의 자리는 MUC_BUILDER_ROOT)" };
-    builder = resolve(r.stdout.trim(), "..", "..", "muc-builder");
+    if (!COMMON) return { skip: "git 저장소가 아니라 본 저장소 곁을 알 수 없다(빌더 저장소의 자리는 MUC_BUILDER_ROOT)" };
+    builder = resolve(COMMON, "..", "..", "muc-builder");
   }
   const gate = join(builder, "qa", "qa-sdk-public.mjs");
   if (existsSync(gate)) return { gate, env: { SDK_SOURCE: ROOT } };
@@ -41,20 +48,26 @@ const SUITES = [
   own("qa-docs.mjs"), own("qa-map.mjs"), own("sample-model.mjs"),
   own("qa-sdk-build.mjs", TEXT ? ["--text"] : []),
 ];
-const t0 = Date.now();
+const t0 = Date.now(), before = standing();
 let held = false;
 const results = [];
 for (const { s, gate, skip, broken, env, args = [] } of SUITES) {
   if (skip || broken) { results.push(skip ? { s, skip } : { s, ok: false, sec: 0, broken }); continue; }
   const builds = s === "qa-sdk-build.mjs" && !TEXT;
   if (builds && !KEEP_GOING) held = results.some((r) => r.ok === false);
-  const t = Date.now();
-  const r = spawnSync(process.execPath, [gate, ...(builds && held ? ["--text"] : args)], { stdio: "inherit", env: { ...process.env, ...env } });
-  results.push({ s, ok: r.status === 0, sec: Math.round((Date.now() - t) / 1000) });
+  const t = Date.now(), given = builds && held ? ["--text"] : args;
+  const r = spawnSync(process.execPath, [gate, ...given], { stdio: "inherit", env: { ...process.env, ...env } });
+  results.push({ s, given, ok: r.status === 0, sec: Math.round((Date.now() - t) / 1000) });
 }
 for (const r of results) console.log(r.skip ? `  – ${r.s} 건너뜀 — ${r.skip}` : `  ${r.ok ? "✓" : "✗"} ${r.s} (${r.broken ?? `${r.sec}s`})`);
 const ran = results.filter((r) => !r.skip);
 const bad = ran.filter((r) => !r.ok);
 const skipped = results.length - ran.length;
 console.log(`=== run-all(SDK${TEXT ? " · 글만" : ""}) ${bad.length ? "FAIL" : "OK"} — ${ran.length - bad.length}/${ran.length}${skipped ? ` · 건너뜀 ${skipped}` : ""}${held ? " · 빌드 · 시험은 안 돌림 — 앞의 글 검사가 빨강(그래도 보려면 --keep-going)" : ""} · ${Math.round((Date.now() - t0) / 1000)}s ===`);
-process.exit(bad.length ? 1 : 0);
+const code = bad.length ? 1 : 0, after = standing();
+if (COMMON && after.ids) {
+  const [commit, tree] = after.ids.split("\n");
+  appendFileSync(join(COMMON, "run-all.jsonl"), JSON.stringify({ at: new Date().toISOString(), commit, tree, clean: before.ids === after.ids && before.dirty === "" && after.dirty === "", args: process.argv.slice(2), code,
+    needed: SUITES.map(({ s }) => s), verdicts: Object.fromEntries(results.map((r) => [[r.s, ...(r.given ?? [])].join(" "), r.skip ? "건너뜀" : r.ok ? "초록" : "빨강"])) }) + "\n");
+}
+process.exit(code);
