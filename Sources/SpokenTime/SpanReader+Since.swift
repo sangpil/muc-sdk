@@ -82,11 +82,11 @@ extension SpanReader {
 
     /// 구간이 꼭 한 단위(하루 · 월요일부터의 주 · 달 · 해)면 그 단위 — 달의 토막 · 계절 · 연대 같은 다른 폭은 nil.
     static func unit(_ from: D, _ to: D) -> DistanceUnit? {
-        [DistanceUnit.day, .week, .month, .year].first { whole(from, $0) == (from, to) }
+        [DistanceUnit.day, .week, .month, .year].first { DateMath.whole(from, $0) == (from, to) }
     }
     /// 구간을 `base` 단위보다 곱지 않게 넓힌다 — 달 · 해까지만 말한 때에서 센 답은 없는 날을 짓지 않는다.
     static func coarsened(_ from: D, _ to: D, to base: DistanceUnit) -> (D, D) {
         if let own = unit(from, to), own >= base { return (from, to) }
-        return (whole(from, base).0, whole(to, base).1)
+        return (DateMath.whole(from, base).0, DateMath.whole(to, base).1)
     }
 }

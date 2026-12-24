@@ -114,8 +114,8 @@ extension SpanReader {
         let f = d(a.from), e = d(a.to)
         switch unit {
         case words.dayUnit: guard f == e, f.d == n else { return nil }
-        case words.monthUnit: guard f.m == n, (f, e) == SpanReader.month(f.y, f.m), !Rx.has(end, p.endDay) else { return nil }
-        default: guard (f, e) == SpanReader.year(n), Rx.has(Rx.strip(end), "^" + p.anyYear) else { return nil }
+        case words.monthUnit: guard f.m == n, (f, e) == DateMath.month(f.y, f.m), !Rx.has(end, p.endDay) else { return nil }
+        default: guard (f, e) == DateMath.year(n), Rx.has(Rx.strip(end), "^" + p.anyYear) else { return nil }
         }
         guard case .span(let b) = inheritEnd(end, from: f).map({ SpokenReading.span(finish($0)) }) ?? readOne(end, now: now, context: context), a.from <= b.to else { return nil }
         let from = finish(S(from: f, to: e, rule: a.rule, soft: a.soft || !m.g[8].isEmpty, phrase: bare && a.phrase.hasSuffix(unit) ? String(a.phrase.dropLast(unit.count)) : a.phrase))

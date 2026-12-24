@@ -159,7 +159,7 @@ extension SpanReader {
         }
         if let m = Rx.first(t, p.sixtieth) {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "age", m.range) }
-            let (f, e) = SpanReader.year(b.y + 60)
+            let (f, e) = DateMath.year(b.y + 60)
             return .span(S(from: f, to: e, rule: "age", soft: true, phrase: String(t[m.range])), m.range)
         }
         if let m = Rx.first(t, p.age), let n = words.number(m.g.first { !$0.isEmpty } ?? "") {
@@ -270,7 +270,7 @@ extension SpanReader {
 
     /// 학교의 처음(3월) · 끝(2월) — 생년에서 센 달 · 일찍 든 무리는 한 해 앞까지 넓힌다. 표에 없는 학교급이면 nil.
     func schoolMonth(_ level: String, entry: Bool, _ b: Birth) -> (D, D)? {
-        (entry ? words.school.entry : words.school.graduation)[level].map { b.widen(SpanReader.month(b.y + $0, entry ? 3 : 2)) }
+        (entry ? words.school.entry : words.school.graduation)[level].map { b.widen(DateMath.month(b.y + $0, entry ? 3 : 2)) }
     }
 
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
@@ -310,7 +310,7 @@ extension SpanReader {
             let lv = String(m.g[0].prefix(1)), isEntry = m.g[1] != school.graduationWord
             guard (isEntry ? school.entry : school.graduation)[lv] != nil else { return nil }
             let uni = lv == school.universityLevel ? words.universityKey.flatMap(c.anchor).map { d($0.start).y } : nil
-            guard uni != nil || c.birth != nil, let e = uni.map({ SpanReader.month($0 + (isEntry ? 0 : 4), isEntry ? 3 : 2) }) ?? birth(c).flatMap({ schoolMonth(lv, entry: isEntry, $0) }) else {
+            guard uni != nil || c.birth != nil, let e = uni.map({ DateMath.month($0 + (isEntry ? 0 : 4), isEntry ? 3 : 2) }) ?? birth(c).flatMap({ schoolMonth(lv, entry: isEntry, $0) }) else {
                 return .ask(.needsBirth, nil, "lifeEvent", r)
             }
             let s = SpanReader.apply(k, e)
@@ -323,11 +323,11 @@ extension SpanReader {
             var s: (D, D)
             switch k {
             case .after1y: s = (D(y, 11, 1), D.last(y + 1, 2))
-            case .at: s = SpanReader.month(y, 11)
-            default: let a = SpanReader.apply(k, SpanReader.month(y, 11)); s = (a.0, a.1)
+            case .at: s = DateMath.month(y, 11)
+            default: let a = SpanReader.apply(k, DateMath.month(y, 11)); s = (a.0, a.1)
             }
             s = b.widen(s)
-            return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[r]), reach: SpanReader.reach(k, b.widen(SpanReader.month(y, 11)))), r)
+            return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[r]), reach: SpanReader.reach(k, b.widen(DateMath.month(y, 11)))), r)
         }
         // 고3 다음 학년도
         if let m = Rx.first(t, p.gapYear), mine(m.range) {

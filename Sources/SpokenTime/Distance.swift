@@ -6,25 +6,6 @@ import SpokenBase
 //   해 번호 · 기간을 여는 「지난 · 올」)가 있으면 그 앞은 때나 횟수라 떼고 뒤만 읽는다.
 //   지금에서 센 때 : 날 · 주까지 세면 그 날 · 달이면 그 달 · 해면 그 해. 어림수를 더한 합은 이른 쪽의 첫 날 … 늦은 쪽의 끝 날.
 
-/// 거리의 단위 — 가는 것이 정밀도를 정한다.
-enum DistanceUnit: Int, Comparable, Sendable {
-    case day, week, month, year
-    static func < (a: DistanceUnit, b: DistanceUnit) -> Bool { a.rawValue < b.rawValue }
-
-    /// 이 단위 하나에 드는 가는 단위의 수 — 합의 나머지는 이에 못 미친다.
-    func holds(_ finer: DistanceUnit) -> Int {
-        switch (self, finer) {
-        case (.year, .month): 12
-        case (.year, .week): 53
-        case (.year, .day): 365
-        case (.month, .week): 5
-        case (.month, .day): 31
-        case (.week, .day): 7
-        default: 0
-        }
-    }
-}
-
 /// 센 거리(달 · 날) — 어림수면 작은 것과 큰 것이 다르다.
 struct Distance: Sendable {
     var lo = (months: 0, days: 0), hi = (months: 0, days: 0)
@@ -181,23 +162,6 @@ extension Words {
 }
 
 extension DayReader {
-    /// 지금에서 `n`(달 · 날)만큼 간 날 — `back` 이면 거꾸로.
-    func moved(_ n: (months: Int, days: Int), back: Bool, from now: Date) -> SpanReader.D {
-        let k = back ? -1 : 1, (y, m, d) = ymd(now)
-        return SpanReader.D(y, m, d).adding(.month, k * n.months).adding(.day, k * n.days)
-    }
-
-    /// 지금에서 센 날 `x` 의 때 — 첫 날 · 끝 날 · 정밀도. 해를 세었으면 그 해 · 달이면 그 달 · 날 · 주까지 세었으면 그 날.
-    func bounds(_ x: SpanReader.D, _ unit: DistanceUnit) -> (first: Date, last: Date, precision: SpokenReading.Precision) {
-        let (a, b) = SpanReader.whole(x, unit == .week ? .day : unit)
-        let precision: SpokenReading.Precision = switch unit {
-        case .year: .year
-        case .month: .month
-        case .week, .day: .exact
-        }
-        return (noon(a.y, a.m, a.d), noon(b.y, b.m, b.d), precision)
-    }
-
     /// 지금에서 센 때.
     func counted(_ r: Reach, now: Date) -> Hit? {
         let back = r.way == words.before, n = r.distance
