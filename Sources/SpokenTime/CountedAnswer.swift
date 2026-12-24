@@ -30,6 +30,12 @@ extension SpanReader {
         /// `a` 에서 이른 쪽 · 늦은 쪽으로 센 날.
         func early(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.early.months).adding(.day, $1.early.days) } }
         func late(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.late.months).adding(.day, $1.late.days) } }
+
+        /// 두 달이 넘는 때(나이 · 해 · 철)를 한 달에 못 미치게 가는가 — 그러면 구간을 며칠 밀지 않고 말한 때를 답으로 낸다(끝 무렵에서 센 날은 그 때를 며칠 넘을 수 있다).
+        func stays(in said: S) -> Bool {
+            let a = said.from
+            return a.adding(.month, 2) <= said.to && early(from: a) > a.adding(.month, -1) && late(from: a) < a.adding(.month, 1)
+        }
     }
     /// 센 거리를 재는 곳 — 사건의 키 · 맥락의 날(말한 때가 있으면 그 안의 것) · 말한 때 · 「A로부터」로 밝힌 자리인가.
     struct Base: Sendable {
@@ -117,7 +123,12 @@ extension SpanReader {
             return from.again && days.count < from.days.count ? conflict([]) : spans.first.map { .span($0) } ?? conflict([])
         }
         if let said = from.said {
-            return past && t.early(from: said.from) > today ? conflict([]) : .span(shift(said, t, phrase: phrase))
+            if past && t.early(from: said.from) > today { return conflict([]) }
+            // 넓은 때를 벗어나지 않는 거리는 구간을 밀지 않는다 — 「A로부터」로 밝혀 센 것은 센다
+            guard !from.stated, t.stays(in: said) else { return .span(shift(said, t, phrase: phrase)) }
+            var kept = said
+            kept.phrase = phrase
+            return .span(kept)
         }
         if direct { return nil }
         return from.key.map { .ask(.needsAnchor, $0, []) }

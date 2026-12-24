@@ -94,7 +94,7 @@ extension SaidBaseTests {
         #expect(reading("어제 열린 대회에서 우승했다. 형은 전역하고 두 달 뒤에 취직했다. 2080년에는 학생이었다") == "2096-10-09..2096-10-09 exact relative none")
         #expect(reading("2080년에 산 차를 팔았다. 판 지 엿새 됐다") == "ask:noExpression")
         let born = SpokenReading.Context(birth: day("2055-06-01"))
-        #expect(told("고3 때 축구 경기에서 20대 3으로 이겼다. 이틀 뒤에 다시 뛰었다", context: born) == "2073-03-03..2074-03-02 circa relative soft")
+        #expect(told("고3 때 축구 경기에서 20대 3으로 이겼다. 이틀 뒤에 다시 뛰었다", context: born) == "2073-03-01..2074-02-28 year grade none")
         #expect(told("20대 100곳에 지원했다", context: born).contains(" period "))
         #expect(told("20대에 이사했다. 두 달 뒤에 취직했다", context: born) == "2074-03-01..2085-02-28 period relative soft")
     }
