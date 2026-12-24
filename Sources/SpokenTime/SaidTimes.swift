@@ -181,6 +181,8 @@ extension SpanReader {
             return all.indices.contains { j in
                 let other = all[j]
                 guard j != i, self.marked(m, raw), apart(m, other), other.s?.decade == false, self.solid(other, raw), beside(m, other), !told(m) else { return false }
+                // 해 · 달에 맞닿은 날(「작년 오늘과 똑같이 오늘도 미역국을」)은 홀로 선 날을 이기지 않는다
+                if other.s?.same == true, exact(m), m.s?.same == false { return false }
                 // 이기는 때 — 날 하나이거나 때 토씨(에 · 은 · 는 · 안에 · 쉼표 …)가 붙었거나 바로 뒤가 그 꾸미는 때 · 다른 이름씨를 꾸미거나 목적어 덩이거나 옮긴 끝이 아닌 것
                 let clear = exact(other) || other.s?.bound == true || Rx.has(SpanReader.slice(raw, other.hi..<raw.count), self.p.plainTime)
                     || (other.mask.last!.upperBound <= m.lo && SpanReader.text(raw, [other.mask.last!.upperBound..<m.lo]).isEmpty)

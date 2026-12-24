@@ -89,6 +89,8 @@ struct DayReader: Sendable {
         var fuzzy = false
         /// 어림수를 더한 거리의 구간(첫 날 · 끝 날).
         var span: (Date, Date)?
+        /// 해 · 달을 말한 때에 맞닿은 날 낱말인가(「작년 오늘」 — `sameDay`).
+        var same = false
     }
     /// 해 낱말의 작은 단위(계절 · 이맘때 · 초 · 말)에 맞닿은 달이 그 단위 안에 드는가 — 사이 글 · 수식 붙은 달 · 해 낱말의 해 · 오늘의 해 · 달.
     ///   해를 넘는 계절의 1 · 2월은 이듬해 달이다 — 제 해가 해 낱말의 해보다 뒤면 제 해의 달이고(「작년 겨울 올 1월」), 아니면 잇는다.
@@ -333,14 +335,20 @@ struct DayReader: Sendable {
             return add(.day, -back).map(exact)
         }
         if words.countsDays(text), let r = words.reach(text, "fromNow", p.fromNow, where: { $0.distance.unit < .month }) { return counted(r, now: now) }
-        // 원문에서 찾는다 — 빈칸을 뺀 글에서는 이웃한 두 낱말에 걸친 「그 제품 · 내 일」도 날 낱말이 된다
+        // 원문에서 찾는다 — 빈칸을 뺀 글에서는 이웃한 두 낱말에 걸친 「그 제품 · 내 일」도 날 낱말이 된다 ·
+        // 해 · 달에 맞닿은 날(`sameDay`)은 홀로 선 날 낱말이 없을 때만 글의 날이다(「작년 오늘 찍은 사진을 오늘 봤다」 = 오늘)
+        var dated: Hit?, taken: [Range<String.Index>] = []
         for o in words.dayOffset where Rx.holds(text, o.word) {
-            guard let m = Rx.first(text, o.word + p.dayWordGuard) else { continue }
-            part = DayReader.at(SpanReader.stripped(text, m.range, in: t), in: t)
-            guard let day = add(.day, o.value) else { return nil }
-            return sameDay(day, part, after: String(text[..<m.range.lowerBound]), now: now) ?? exact(day)
+            for r in Rx.all(text, o.word + p.dayWordGuard) where !taken.contains(where: { $0.overlaps(r) }) {
+                part = DayReader.at(SpanReader.stripped(text, r, in: t), in: t)
+                guard let day = add(.day, o.value) else { return nil }
+                guard let h = sameDay(day, part, after: String(text[..<r.lowerBound]), now: now) else { return exact(day) }
+                taken.append(r)
+                dated = dated ?? h
+                if taken.count == SpanReader.most { return dated }   // 길이에 비례하는 만큼만 일한다
+            }
         }
-        return nil
+        return dated
     }
 
     /// 해 · 달을 말한 때에 맞닿은(사이에 빈칸 · 「의 · 바로 · 딱」만) 날 낱말 = 그 해 · 그 달의 같은 날(「3년 전 오늘 · 작년 오늘 · 지난달의 어제」) — 그 달에 없는 날이면 그 달까지 · 어림한 때(「두세 해 전」)면 그 때까지.
@@ -353,6 +361,7 @@ struct DayReader: Sendable {
             guard var h = hit(near, now: now), !h.bare, SpanReader.joined(h.parts) == [0..<count] else { continue }
             if let r = words.reach(near, "fromNow", p.fromNow), r.way != words.before, k < said.count { return nil }
             h.parts = [(end - count)..<at.upperBound]
+            h.same = true
             guard h.day.precision == .year || h.day.precision == .month, !h.fuzzy else { return h.day.precision == .exact ? nil : h }
             // 날 낱말이 달 · 해를 넘으면(1월 1일의 「작년 어제」) 말한 해 · 달도 그만큼 옮긴다
             let (ny, nm, _) = ymd(now), (dy, dm, dd) = ymd(day)

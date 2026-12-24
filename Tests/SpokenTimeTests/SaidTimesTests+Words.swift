@@ -153,6 +153,24 @@ extension SaidTimesTests {
         Said("회비 9월 오늘 냈다", "2040-10-10..2040-10-10 exact relative none"),
     ])
     func sameDayOfThatYear(_ r: Said) { r.check() }
+    /// 홀로 선 날 낱말이 함께 서면 그 날이 글의 날이다 — 「…부터 …까지」의 두 끝은 저마다 읽는다.
+    @Test(arguments: [
+        Said("작년 오늘 찍은 사진을 오늘 다시 봤다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("3년 전 오늘 쓴 일기를 오늘 읽었다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("한 달 전 오늘 주문한 책이 오늘 왔다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("작년 오늘처럼 오늘도 눈이 왔다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("작년 오늘과 달리 오늘은 따뜻했다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("오늘 작년 오늘 찍은 사진을 봤다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("작년 오늘과 똑같이 오늘도 미역국을 먹었다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("작년 오늘의 기억으로 오늘 편지를 썼다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("재작년 오늘 만난 친구를 작년 오늘 다시 만났다", "2039-10-10..2039-10-10 exact relative none"),
+        Said("작년 어제 산 책을 오늘 읽었다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("작년 오늘 시작한 일이 내일 끝난다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("작년 엊그제 결혼했다", "2039-10-08..2039-10-08 exact relative none"),
+        Said("3년 전 오늘부터 작년 오늘까지 섬에 살았다", "2037-10-10..2039-10-10 period relative none"),
+        Said("작년 오늘부터 오늘까지 섬에 살았다", "2039-10-10..2040-10-10 period relative none"),
+    ])
+    func dayAloneWins(_ r: Said) { r.check() }
     /// 띄어 쓴 「엊 그제」도 말한 낱말 전부를 낸다.
     @Test func spacedDayWordPhrase() {
         guard case .span(let s) = spoken("엊 그제 심었다") else { Issue.record("때를 읽지 못했다"); return }
