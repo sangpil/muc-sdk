@@ -36,6 +36,8 @@
 //   ⑩ **자원 낱말은 자원에만** — 자원(`resources`)을 든 타깃의 Swift 소스에서 주석 밖 코드 전체(글자 리터럴 · 끼움 안 리터럴 · 정규식 리터럴 · 식별자)에
 //      ASCII 밖 글자 0 · 유니코드 이스케이프 `\u{` 0(낱말 · 꼴은 그 모듈의 자원 파일이 정본이다 — 소스에 낱말이 서면 실행물에 낱말이 실리고 정본이 둘이 된다 · 주석은 셈 밖).
 //      주석을 가르는 손은 자체 시험이 붙든다(주석 · 블록 주석의 글자는 빼고 리터럴 셋 · 끼움 · 이스케이프 · 정규식 리터럴 둘 · 식별자를 잡는가).
+//   ⑪ **영어 읽개의 낱말은 자원에만** — `Sources/*/English/` 의 글자 리터럴에 두 글자 이상 이어진 영문자가 있으면 그것은 자원(`words.en.json`)의 열쇠 이름이어야 한다
+//      (⑩ 은 ASCII 낱말을 못 잡는다 · 끼움 `\(…)` 안과 `fatalError` 진단은 셈 밖).
 //
 // 인자 없음 · macOS + Swift 툴체인 · git(⑤ 꼬리표 — 저장소가 아니면 「꼬리표 없음」) · 빌드 자리는 패키지의 `.build`.
 // 사용: node qa/qa-sdk-build.mjs       SWIFT_BUILD_JOBS=6 node qa/qa-sdk-build.mjs
@@ -406,9 +408,53 @@ for (const m of resourced) {
 if (wordHits.length) failures.push(`⑩ 자원을 든 모듈의 주석 밖 코드에 ASCII 밖 글자 · 유니코드 이스케이프 ${wordHits.length} — 낱말 · 꼴은 그 모듈의 자원 파일로:\n    ${wordHits.join("\n    ")}`);
 console.log(`  ${wordHits.length || !selfOK ? "✗" : "✓"} ⑩ 자원 낱말은 자원에만 — 자원 모듈 ${resourced.join(" · ") || "없음"} · 주석 밖 코드의 ASCII 밖 글자 · 이스케이프 ${wordHits.length}`);
 
+// ⑪ 영어 읽개의 낱말은 자원에만 — ⑩ 은 ASCII 낱말을 못 잡으므로 `Sources/*/English/` 의 글자 리터럴을 따로 잰다:
+//   두 글자 이상 이어진 영문자가 든 리터럴은 자원 열쇠 이름이 아니면 낱말이다(끼움 `\(…)` 안과 `fatalError` 진단은 셈 밖)
+/// Swift 소스의 글자 리터럴 — `{ line, body }`(주석은 건넌다 · 끼움은 지운다).
+const literalsOf = (src) => {
+  const out = [];
+  const code = codeLines(src).map((l) => (/\bfatalError\(/.test(l.text) ? "" : l.text)).join("\n");
+  let i = 0;
+  while (i < code.length) {
+    const m = /^(#*)("""|")/.exec(code.slice(i, i + 12));
+    if (!m) { i += 1; continue; }
+    const close = m[2] + m[1];
+    let j = i + m[0].length;
+    while (j < code.length && !code.startsWith(close, j) && !(m[2] === '"' && code[j] === "\n")) j += !m[1] && code[j] === "\\" ? 2 : 1;
+    const body = code.slice(i + m[0].length, j).replace(/\\#*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "");
+    out.push({ line: code.slice(0, i).split("\n").length, body });
+    i = Math.min(code.length, j + close.length);
+  }
+  return out;
+};
+const englishWordy = /[A-Za-z]{2,}/;
+const resourceKeys = (value, out = new Set()) => {
+  if (Array.isArray(value)) value.forEach((v) => resourceKeys(v, out));
+  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) { out.add(k); resourceKeys(v, out); }
+  return out;
+};
+const englishSample = literalsOf(['let a = "ok \\(x.name) " // "comment"', 'let b = "plainword"', 'fatalError("boom \\(e)")', 'let c = "-"'].join("\n")).filter((l) => englishWordy.test(l.body));
+const englishSelfOK = JSON.stringify(englishSample.map((l) => l.line)) === JSON.stringify([1, 2]);
+if (!englishSelfOK) failures.push(`⑪ 영어 낱말 가르기 자체 시험 어긋남 — 잡힌 줄 [${englishSample.map((l) => l.line).join(" · ")}]`);
+const englishHits = [];
+let englishFiles = 0;
+for (const m of resourced) {
+  const folder = join(ROOT, "Sources", m, "English");
+  const resource = join(ROOT, "Sources", m, "Resources", "words.en.json");
+  if (!existsSync(folder) || !existsSync(resource)) continue;
+  // 자원 열쇠 이름 · 자원 파일의 이름과 꼴
+  const allowed = new Set([...resourceKeys(JSON.parse(readFileSync(resource, "utf8"))), "words.en", "json"]);
+  for (const f of walk(folder, (e) => e.endsWith(".swift"))) {
+    englishFiles += 1;
+    for (const l of literalsOf(readFileSync(f, "utf8"))) if (englishWordy.test(l.body) && !allowed.has(l.body)) englishHits.push(`${rel(f)}:${l.line} — "${l.body.slice(0, 60)}"`);
+  }
+}
+if (englishHits.length) failures.push(`⑪ 영어 읽개 코드의 글자 리터럴에 낱말 ${englishHits.length} — 낱말은 자원 파일로:\n    ${englishHits.join("\n    ")}`);
+console.log(`  ${englishHits.length || !englishSelfOK ? "✗" : "✓"} ⑪ 영어 읽개의 낱말은 자원에만 — 파일 ${englishFiles} · 글자 리터럴의 낱말 ${englishHits.length}`);
+
 if (failures.length) {
   for (const f of failures) console.error(`✗ ${f}`);
   console.log(`=== qa-sdk-build FAIL — ${failures.length}건 ===`);
   process.exit(1);
 }
-console.log(`=== qa-sdk-build OK — SDK ${version} · 시험 ${total}건(대상 ${testTargets.length}) · 기기 플랫폼 ${deviceWords.length} · 잎 · unsafeFlags 0 · 갈래 · 공개 적합 · ${tagWord} · 깨짐 진단 ${diagWord} · 공개 이름 = 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 ===`);
+console.log(`=== qa-sdk-build OK — SDK ${version} · 시험 ${total}건(대상 ${testTargets.length}) · 기기 플랫폼 ${deviceWords.length} · 잎 · unsafeFlags 0 · 갈래 · 공개 적합 · ${tagWord} · 깨짐 진단 ${diagWord} · 공개 이름 = 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 · 영어 낱말은 자원에만 ===`);

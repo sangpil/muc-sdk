@@ -17,5 +17,6 @@ enum TimeReaders {
     static let korean = "ko"
     static let all = LanguageReaders<any LanguageTimeReader>([
         (korean, KoreanTimeReader()),
+        ("en", EnglishTimeReader()),
     ])
 }

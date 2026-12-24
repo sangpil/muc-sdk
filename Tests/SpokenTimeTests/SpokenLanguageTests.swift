@@ -57,5 +57,5 @@ import Testing
     }
 
     /// 읽는 언어 — 언어를 더하는 자리는 등록부의 한 줄이다.
-    @Test func readers() { #expect(TimeReaders.all.languages == ["ko"]) }
+    @Test func readers() { #expect(TimeReaders.all.languages == ["ko", "en"]) }
 }

@@ -1,0 +1,135 @@
+import Foundation
+import SpokenBase
+
+// 영어의 때 읽개 — 낱말 · 꼴은 `Resources/words.en.json`. 읽는 꼴은 닫혀 있다: 날 낱말 · N일 · 주 · 달 · 해 전 · 뒤 · 지난 · 이번 · 다음 주 · 달 · 해 · 앞말 있는 요일 · 주말 ·
+//   날짜(해가 있거나 방향이 서는 달 · 날) · 달 · 해 · 계절 · 구간 · 나이 · 나잇대 · 연대 · 기준 사건. 문장의 때를 남김없이 설명할 때만 답하고, 남은 때 낱말 · 두 읽기 · 두 때는 묻는다.
+//   방향(지난 일 ⟂ 앞일)은 문장의 시제가 먼저다 — 가리지 않으면 부르는 쪽이 `.future` 를 넘겼을 때만 앞일 · 아니면 모른다(두 쪽이 다르면 묻는다).
+//   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절 · 앞말 없는 요일은 묻는다.
+
+struct EnglishTimeReader: LanguageTimeReader {
+    func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading {
+        EnglishParse(sentence, now: now, zone: zone, context: context, direction: direction).reading
+    }
+
+    func day(_ sentence: String, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day? {
+        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+        guard case .span(let s) = p.reading else { return nil }
+        if let f = p.finds.first(where: { $0.head != nil }), let head = f.head {
+            return p.stored(head)
+        }
+        return p.made(p.dates.civil(s.anchor), s.precision)
+    }
+
+    func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day? {
+        if let s = start, !DayReader.inCalendar(s) { return nil }
+        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+        guard case .span = p.reading else { return nil }
+        if let tail = p.finds.first(where: { $0.tail != nil })?.tail { return p.stored(tail) }
+        if let nights = p.count(p.words.nights), let s = start, s.precision == .exact {
+            return p.made(CivilDay(s.year, s.month, s.day).adding(.day, nights), .exact)
+        }
+        return nil
+    }
+
+    func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Ending? {
+        if let s = start, !DayReader.inCalendar(s) { return nil }
+        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+        guard case .span = p.reading else { return nil }
+        let open = p.finds.contains { $0.open } || p.plain.has(p.words.untilNow)
+        if open {
+            let today = p.made(p.dates.today, .exact)
+            if let s = start, (s.year, s.month, s.day) > (today.year, today.month, today.day) { return nil }
+            return SpokenReading.Ending(day: today, basis: .now)
+        }
+        if let stated = end(sentence, start: start, now: now, zone: zone, direction: direction) {
+            return SpokenReading.Ending(day: stated, basis: p.finds.contains { $0.tail != nil } ? .said : .length)
+        }
+        guard let s = start, s.precision != .period, let (n, unit) = p.length() else { return nil }
+        let first = CivilDay(s.year, s.month, s.day)
+        let last: CivilDay
+        switch unit {
+        case .day: last = first.adding(.day, n - 1)
+        case .week: last = first.adding(.day, 7 * n - 1)
+        case .month, .year:
+            let months = unit == .month ? n : 12 * n
+            let after = first.adding(.month, months)
+            last = first.d == 1 ? after.adding(.day, -1) : CivilDay(after.y, after.m, min(first.d - 1, CivilDay.last(after.y, after.m).d))
+        }
+        return SpokenReading.Ending(day: p.made(last, s.precision), basis: .length)
+    }
+
+    func hasSpanSignal(_ sentence: String) -> Bool {
+        let words = EnglishWords.shared
+        var text = EnglishText(sentence, words: words)
+        for m in text.matches(words.quotes) { text.hide(m.range) }
+        return text.has(words.spanSignal)
+    }
+}
+
+extension EnglishParse {
+    /// 읽은 토막들의 답 — 생년 · 기준 사건이 없어 묻는 것 → 되풀이 → 남은 때 낱말 → 때 없음 · 끝 없는 때 → 때 하나(둘이면 묻기).
+    var reading: SpokenReading {
+        for f in finds {
+            if case .ask(let reason, let key, let rule) = f.value, reason == .needsBirth || reason == .needsAnchor {
+                return ask(reason, key: key, rule: rule)
+            }
+        }
+        if recurring {
+            if finds.contains(where: { $0.definite }) { return ask(.conflict) }
+            return !vagues.isEmpty && finds.isEmpty ? vague() : .recurring
+        }
+        if blocked {
+            return !finds.isEmpty || vagues.isEmpty ? ask(.conflict) : vague()
+        }
+        if finds.isEmpty { return vagues.isEmpty ? ask(.noExpression) : vague() }
+        if !vagues.isEmpty { return ask(.conflict) }
+
+        var spans: [(from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)] = []
+        for f in finds {
+            switch f.value {
+            case .span(let from, let to, let rule, let soft): spans.append((from, to, rule, soft, f.range))
+            case .choice(let list, let rule): spans += list.map { ($0.0, $0.1, rule, false, f.range) }
+            case .ask(let reason, let key, let rule): return finds.count == 1 ? ask(reason, key: key, rule: rule) : ask(.conflict)
+            }
+        }
+        var distinct: [(from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)] = []
+        for s in spans where !distinct.contains(where: { $0.from == s.from && $0.to == s.to }) { distinct.append(s) }
+        let made = { (s: (from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)) in
+            dates.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: text.phrase([s.range]))
+        }
+        if distinct.count > 1 { return ask(.conflict, candidates: distinct.map(made)) }
+        let s = distinct[0]
+        return .span(dates.span(s.from, s.to, rule: s.rule, soft: spans.contains { $0.soft }, phrase: text.phrase(finds.map(\.range))))
+    }
+
+    private func ask(_ reason: SpokenReading.Ask.Reason, key: String? = nil, rule: String? = nil, candidates: [SpokenReading.Span] = []) -> SpokenReading {
+        let label: EnglishRuleName = reason == .conflict ? .conflict : reason == .unbounded ? .vague : reason == .needsAnchor ? .lifeEvent : .none
+        return .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule ?? label.rawValue, candidates: candidates))
+    }
+
+    /// 끝 없는 때 — 낱말들이 품은 방향이 하나면 그것.
+    private func vague() -> SpokenReading {
+        let ways = Set(vagues.compactMap { $0 })
+        return .ask(SpokenReading.Ask(reason: .unbounded, anchorKey: nil, rule: EnglishRuleName.vague.rawValue, direction: ways.count == 1 ? ways.first : nil))
+    }
+
+    /// 날 구간의 저장 날(첫 날 · 구간의 정밀도).
+    func stored(_ span: (CivilDay, CivilDay)) -> SpokenReading.Day {
+        let (anchor, precision) = DateMath.store(span.0, span.1, soft: false)
+        return made(anchor, precision)
+    }
+    func made(_ d: CivilDay, _ precision: SpokenReading.Precision) -> SpokenReading.Day {
+        SpokenReading.Day(date: dates.noon(d), year: d.y, month: d.m, day: d.d, precision: precision)
+    }
+
+    /// 꼴의 첫 묶음 수.
+    func count(_ pattern: String) -> Int? {
+        plain.matches(pattern).first.flatMap { words.number($0.groups[0]) }
+    }
+    /// 「for N units」 하나 — 둘 이상이면 고르지 않는다.
+    func length() -> (Int, DistanceUnit)? {
+        let found = plain.matches(words.forLength)
+        guard found.count == 1, let n = words.number(found[0].groups[0]), let unit = words.unit(found[0].groups[1]), n <= 2000 else { return nil }
+        return (n, unit)
+    }
+}
