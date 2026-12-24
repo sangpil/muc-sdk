@@ -9,7 +9,7 @@
 //      겨냥 확인은 로그가 아니라 산출물 자리(`Debug-<기기 SDK>`)로 잰다(증분 빌드는 컴파일 줄을 찍지 않는다).
 //   ② **잎** — `swift package show-dependencies` 의 의존 0 · 매니페스트 의존 0 · 모든 타깃에 `unsafeFlags` 0(태그 의존으로 받는 패키지라 SwiftPM 이 거부한다).
 //   ③ **갈래**(계약 ⟂ 런타임 ⟂ 시험 — 아래 `CONTRACT` · `RUNTIME` · `TEST` · 새 모듈은 한쪽에 적어야 선다 · 정본 `Docs/SDK.md` §1):
-//      ⓐ 계약 소스의 `import` = Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 · 계약이 런타임 모듈을 물지 않는다
+//      ⓐ 계약 소스의 `import` = Foundation · CryptoKit · CoreGraphics · SwiftUI · Observation · 계약 모듈 · 계약이 런타임 모듈을 물지 않는다
 //      ⓑ 런타임 소스 = + 플랫폼 프레임워크(`PLATFORM`) · 런타임 모듈 · 소스는 통째로 `#if os(macOS)`(첫 줄 · 끝 줄)
 //      ⓒ 시험 갈래 소스 = Foundation · 시험 아닌 타깃이 시험 갈래를 물지 않는다
 //      ⓓ 소스 · 시험이 부르는 이 패키지의 모듈 ⊆ 제 타깃이 매니페스트에서 직접 문 의존(허용 목록에 든 모듈이어도 물지 않은 것을 부르면 짓는 차례에 따라 서기도 안 서기도 한다)
@@ -51,13 +51,14 @@ const ROOT = resolve(QA, "..");
 const JOBS = process.env.SWIFT_BUILD_JOBS ? ["-j", process.env.SWIFT_BUILD_JOBS] : [];
 
 // 갈래 — 정본 `Docs/SDK.md` §1
-const CONTRACT = ["ProjectFormat", "ScreenMarks", "DesignTokens", "LaunchTrace", "PreviewProtocol", "SpokenTime", "SpokenFacts", "SpokenBase", "SDKPrivacyManifest"];
+const CONTRACT = ["ProjectFormat", "ScreenMarks", "DesignTokens", "LaunchTrace", "PreviewProtocol", "SpokenTime", "SpokenFacts", "SpokenBase", "Phrases", "SDKPrivacyManifest"];
 const RUNTIME = ["CShm", "PreviewWire", "PreviewHostKit"];
 const TEST = ["TestScratch"];
-const CONTRACT_IMPORTS = new Set(["Foundation", "CryptoKit", "CoreGraphics", "SwiftUI", "Testing", ...CONTRACT]);
+// Observation — 지금 언어를 읽은 화면만 언어가 바뀔 때 다시 그린다(`Phrases` 의 `CurrentLanguage` · Swift 툴체인이 싣는 플랫폼 중립 모듈)
+const CONTRACT_IMPORTS = new Set(["Foundation", "CryptoKit", "CoreGraphics", "SwiftUI", "Observation", "Testing", ...CONTRACT]);
 // PDFKit — 호스트가 청한 장을 벡터 한 쪽으로 다시 그려 글의 문자열을 글꼴의 문자표로 푼다(그린 글줄 읽기 · `PreviewHostKit` 의 `DrawnMarks`)
 // Accelerate — 호스트가 그림 한 장마다 자리표시의 색을 센다(`UnrenderablePlaceholder` — 최적화하지 않은 빌드에서도 빨라야 한다)
-const PLATFORM = ["Darwin", "AppKit", "Observation", "ImageIO", "UniformTypeIdentifiers", "PDFKit", "Accelerate"];
+const PLATFORM = ["Darwin", "AppKit", "ImageIO", "UniformTypeIdentifiers", "PDFKit", "Accelerate"];
 const RUNTIME_IMPORTS = new Set([...CONTRACT_IMPORTS, ...PLATFORM, ...RUNTIME]);
 const TEST_IMPORTS = new Set(["Foundation"]);
 

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import TestScratch
 import Testing
@@ -66,4 +65,3 @@ struct AppTargetTests {
         return text
     }
 }
-#endif

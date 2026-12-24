@@ -26,7 +26,7 @@ struct PhraseTests {
         #expect(speaking(.english) { phrase(.Garden.leftBlankWithName(name: "책")) } == "책은 비워 둔 글")
     }
 
-    #if os(macOS) && DEBUG && compiler(>=6.2)
+    #if DEBUG && compiler(>=6.2)
     /// 바탕 언어에도 없는 글은 화면이 비지 않게 열쇠를 돌려주지만, 디버그 빌드는 그 자리에서 멈춰 알린다.
     @Test func aTextMissingInTheBaseStopsADebugBuild() async {
         #expect(speaking(.english) { phrase(.Garden.onlyEnglish) } == "Not written yet")
@@ -57,15 +57,10 @@ struct PhraseTests {
         #expect(speaking(.korean) { phrase(.Garden.until(when: "2026")) } == "2026으로 미뤘어요")
     }
 
-    /// 기기마다 다른 글 — 시스템이 이 기기의 것을 고른다.
+    /// 기기마다 다른 글 — 시스템이 이 기기(Mac)의 것을 고른다.
     @Test func textsThatDifferByDevice() {
-        #if os(macOS)
-        let want = (ko: "클릭하세요", en: "Click")
-        #else
-        let want = (ko: "누르세요", en: "Tap")
-        #endif
-        #expect(speaking(.korean) { phrase(.Garden.choose) } == want.ko && speaking(.english) { phrase(.Garden.choose) } == want.en)
-        #expect(speaking(.korean) { phrase(.Garden.chooseNamed(name: "연못")) } == "연못을 \(want.ko)" && speaking(.english) { phrase(.Garden.chooseNamed(name: "Pond")) } == "\(want.en) Pond")
+        #expect(speaking(.korean) { phrase(.Garden.choose) } == "클릭하세요" && speaking(.english) { phrase(.Garden.choose) } == "Click")
+        #expect(speaking(.korean) { phrase(.Garden.chooseNamed(name: "연못")) } == "연못을 클릭하세요" && speaking(.english) { phrase(.Garden.chooseNamed(name: "Pond")) } == "Click Pond")
     }
 
     @Test func bracesThatAreNotMarkersStay() {
