@@ -2,8 +2,9 @@ import Foundation
 import SpokenBase
 
 // 이름씨에 딸린 때 — 「1990년에 지은 집」의 1990년은 그 집의 때이지 이 글의 일이 일어난 때가 아니다.
-//   사건의 때가 따로 선 글에서만 가린다 — 앞의 때 · 사건에서 센 토막이 있거나, 지금에서 센 거리(「3년 전에 … 팔았다」)가 풀이말에 걸렸다. 하나뿐인 때는 그대로 읽는다.
-//   날을 낼 수 없는 앞 거리(「며칠 전에 … 팔았다」 · 「판 지 두 해 됐다」)도 사건의 때다 — 이름씨의 때를 대신 내지 않고 묻는다.
+//   사건의 때가 따로 선 글에서만 가린다 — 앞의 때 · 사건에서 센 토막이 있거나, 지금에서 센 거리(「… 3년 전에 팔았다」)가 풀이말에 걸렸다. 하나뿐인 때는 그대로 읽는다.
+//   날을 낼 수 없는 거리(「… 며칠 전에 팔았다」 · 「판 지 두 해 됐다」)도 사건의 때다 — 앞에 선 이름씨의 때를 대신 내지 않고 묻는다.
+//   거리 뒤에 선 때는 가리지 않는다 — 「3년 전에 이사한 뒤 어제 책을 샀다」의 어제를 책의 때로 잘못 보면 묻지 않고 거리를 답한다.
 //   앞에 말한 때에서 세는 차례(`CountedSaid.swift`)도 그 때가 꾸미는 때인지 여기에 묻는다.
 
 extension SpanReader {
@@ -20,7 +21,8 @@ extension SpanReader {
             hide += found.spots.map { ($0.lowerBound + sentence.lowerBound)..<($0.upperBound + sentence.lowerBound) }
             stands = stands || found.stands
         }
-        for r in stands ? hide : [] { for i in r where chars[i] != " " { chars[i] = Character(SpanReader.gap) } }
+        let first = (SpanReader.ends(s, Rx.all(s, p.fromNow)) + SpanReader.ends(s, Rx.all(s, p.agoUnread))).min() ?? chars.count
+        for r in stands ? hide.filter({ $0.lowerBound < first }) : [] { for i in r where chars[i] != " " { chars[i] = Character(SpanReader.gap) } }
         return String(chars)
     }
 
