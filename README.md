@@ -31,7 +31,7 @@ Pin an exact version — the engine and your project must resolve the same one.
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.3.2"),
+    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.3.3"),
 ],
 targets: [
     .target(name: "MyScreens", dependencies: [
@@ -63,7 +63,7 @@ let package = Package(
         .trait(name: "ToolBuild", description: "Element marks for the engine's tools"),   // off by default · 기본 꺼짐
     ],
     dependencies: [
-        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.3.2",
+        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.3.3",
                  traits: [.trait(name: "ActiveMarks", condition: .when(traits: ["ToolBuild"]))]),
     ],
     targets: [
@@ -202,6 +202,8 @@ iOS · tvOS 에서 `DesignTokens` · `PreviewProtocol` 은 이 SDK 가 쓰는 �
   SDK 8.3.1 은 8.3.0 의 답 세 갈래를 바로잡는다 — 두 달이 넘는 때(나이 · 학창 시절 · 해 · 철 · 연대)를 한 달에 못 미치게 가면 그 때를 며칠 밀지 않는다: 「열여덟에 가출 시도했는데 하루 만에 돌아옴」은 열여덟이던 때 그대로이고, 「2085년에 입원했는데 사흘 뒤에 퇴원했어」는 2085년이다(8.3.0 과 그 앞 판은 그 해를 사흘 민 때를 답했다). 그리고 앞일을 읽을 때(`direction: .future`) 이름씨를 꾸미기만 하는 지난 상대 때에서는 세지 않는다 — 「지난주에 산 우유 사흘 뒤 만료」는 기준 시각에서 사흘 뒤이고 「지난달에 시작한 공사 다음 달 마무리」의 다음 달도 그렇다. 또 `SpokenFacts` 는 견적을 「받고」 바로 이어 그것 하나를 한 낱말로 이름 들어 샀다 · 결제했다(구매 · 구입)고 한 지출을 다시 센다 — 「견적 200만 원 받고 임플란트를 결제했다」의 200만 원은 내가 치른 돈이다(8.3.0 은 움직이지 않은 돈으로 읽었다). 공개 이름 · 형식 · 프로토콜 판 13 은 그대로다.
 - **SDK 8.3.2 restores an answer of 8.2.1.** A time said after a distance is read as 8.2.1 read it, whether or not a thing follows: 「3년 전, 그리고 그저께 책을 샀다」 asks (`conflict`) and 「3년 전에 이사한 뒤 어제 책을 샀다」 is yesterday, where 8.3.1 answered three years ago without asking. What 8.3.0 said about a time that only describes a noun now holds only when that time is said before the distance: 「3년 전에 2080년에 지은 집을 팔았다」 is 2080 and 「며칠 전에 작년 옷을 버렸다」 is last year again, while 「2080년에 지은 집을 3년 전에 팔았다」 stays three years ago. Public names, formats and protocol version 13 stay.
   SDK 8.3.2 는 8.2.1 의 답을 되돌린다 — 거리 뒤에 말한 때는 뒤에 물건이 와도 8.2.1 처럼 읽는다: 「3년 전, 그리고 그저께 책을 샀다」는 다시 묻고(`conflict`), 「3년 전에 이사한 뒤 어제 책을 샀다」는 어제다(8.3.1 은 묻지 않고 3년 전으로 답했다). 8.3.0 이 말한 「이름씨를 꾸미기만 하는 때는 답이 아니다」는 이제 그 때가 거리보다 앞에 설 때만이다: 「3년 전에 2080년에 지은 집을 팔았다」는 다시 2080년, 「며칠 전에 작년 옷을 버렸다」는 다시 작년이고, 「2080년에 지은 집을 3년 전에 팔았다」는 그대로 3년 전이다. 공개 이름 · 형식 · 프로토콜 판 13 은 그대로다.
+- **SDK 8.3.3 reads a day word only where it is written as one word.** 「그 제품을 샀다」 and 「서류를 적어 제출했다」 say no time, so they ask (`noExpression`); earlier versions joined 「그 제」 and 「어 제」 across the space and answered the day before yesterday and yesterday. A day word is also no longer missed when the next word begins with 날 or 야: 「오늘 날씨 좋았어」 is today and 「어제 야근했어」 is yesterday, while 「오늘날」 and 「그제야」 are still not days. Public names, formats and protocol version 13 stay.
+  SDK 8.3.3 은 날 낱말을 한 낱말로 붙여 쓴 자리에서만 읽는다 — 「그 제품을 샀다」 · 「서류를 적어 제출했다」는 때를 말하지 않았으므로 묻는다(`noExpression` — 앞 판은 빈칸 너머의 「그 제」 · 「어 제」를 이어 그제 · 어제로 답했다). 뒤 낱말이 「날」 · 「야」로 시작해도 날을 놓치지 않는다: 「오늘 날씨 좋았어」는 오늘이고 「어제 야근했어」는 어제다(「오늘날」 · 「그제야」는 그대로 날이 아니다). 공개 이름 · 형식 · 프로토콜 판 13 은 그대로다.
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
   형식은 칸 더하기로 자란다 — 모르는 키는 보존해 되쓰고, 열린 낱말은 모르는 낱말도 그대로 든다 · 어느 폼팩터도 필수가 아니다(맥 전용 · iPad 전용 · TV 전용도 형식으로는 선다 — 짓지 못하는 조합(TV 전용 같은)은 프로젝트 도구가 거절할 수 있다).
 - **A major version freezes the contract**: the public surface a project uses keeps compiling across 8.x (source · file · wire compatibility — the gate diagnoses API breakage against the previous tag). Breaking changes only in the next major version; additions (new types · methods · fields with defaults that do not touch the wire) bump the minor — a new field in a message raises the protocol version, and raising a format version makes the reader refuse files the previous version wrote (a model-words table of the previous version still reads, but SDKs already released refuse the new one): both are major versions; fixes bump the patch.

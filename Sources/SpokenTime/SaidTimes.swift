@@ -218,7 +218,7 @@ extension SpanReader {
         return x.overlaps(y)
     }
 
-    /// 다툴 만한 때인가 — 낱말의 처음에서 시작해 토씨 · 낱말 끝에서 끝난 것만(빈칸을 뺀 글에서 이웃 낱말에 걸친 「월세 살았다」 · 「내 일」 · 「3년 후배」는 때가 아니다) ·
+    /// 다툴 만한 때인가 — 낱말의 처음에서 시작해 토씨 · 낱말 끝에서 끝난 것만(빈칸을 뺀 글에서 이웃 낱말에 걸친 「월세 살았다」 · 「3년 후배」는 때가 아니다) ·
     /// 견주는 때(「작년보다」)도 아니다 · 나이 · 학년 · 나잇대는 때 표지와 함께일 때만(「두 살 어린 사촌」 · 「고3 사촌」은 사건의 때가 아니다).
     func solid(_ m: Mention, _ raw: String) -> Bool {
         let c = Array(raw)
@@ -226,11 +226,7 @@ extension SpanReader {
         let after = SpanReader.slice(raw, m.hi..<raw.count)
         guard Rx.has(after, p.timeEnd), !Rx.has(after, p.comparing) else { return false }
         if m.life, let s = m.s, ["age", "grade"].contains(s.rule), !Rx.has(after, p.ageTime) { return false }
-        if !marked(m, raw) { return false }
-        return !m.parts.contains { r in
-            let said = SpanReader.text(raw, [r])
-            return !said.contains(where: \.isNumber) && !words.dayOffset.contains { $0.word == said } && words.dayOffset.contains { r.count > $0.word.count && said.first == $0.word.first && said.last == $0.word.last }
-        }
+        return marked(m, raw)
     }
     /// 때 표지가 선 때인가 — 나잇대는 표지가 없으면(「20대는 힘들었다」) 읽는 차례의 것이고 다른 때와 겨루지 않는다.
     func marked(_ m: Mention, _ raw: String) -> Bool {

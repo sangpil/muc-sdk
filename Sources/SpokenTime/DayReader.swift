@@ -111,9 +111,17 @@ struct DayReader: Sendable {
         }
         return out + s[from...]
     }
-    /// 빈칸을 뺀 글과 그 원문 — 원문에 붙어 있어야 하는 날 낱말(`joinedDays`)이 빈칸을 빼며 생겼으면 원문을 쓴다.
+    /// 빈칸을 뺀 글(`stripped`) — 빈칸과 가름 글자를 빼면 원문(`spaced`)에 없던 날 낱말이 생기는 자리(「그 제품」)에서는 그 낱말에 걸친 빈칸을 남긴다.
     func joined(_ stripped: String, _ spaced: String) -> String {
-        words.joinedDays.contains { stripped.contains($0) && !spaced.contains($0) } ? spaced : stripped
+        let bare = stripped.replacingOccurrences(of: SpanReader.gap, with: "")
+        guard words.dayOffset.contains(where: { bare.contains($0.word) && !spaced.contains($0.word) }) else { return stripped }
+        let spread = words.dayOffset.map { $0.word.map(String.init).joined(separator: "[ \(SpanReader.gap)]*") }.joined(separator: "|")
+        var out = "", from = spaced.startIndex
+        for r in Rx.all(spaced, spread) {
+            out += Rx.strip(String(spaced[from..<r.lowerBound])) + spaced[r]
+            from = r.upperBound
+        }
+        return out + Rx.strip(String(spaced[from...]))
     }
     static func at(_ r: Range<String.Index>, in t: String) -> Range<Int> {
         let lo = t.distance(from: t.startIndex, to: r.lowerBound)
@@ -162,7 +170,7 @@ struct DayReader: Sendable {
         if Rx.has(t, p.recurring) {
             guard let r = t.range(of: words.from) else { return nil }
             let head = String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound])
-            guard !Rx.has(joined(String(t[..<r.lowerBound]), head), p.recurring), var s = hit(head, now: now, future: future) else { return nil }
+            guard !Rx.has(String(t[..<r.lowerBound]), p.recurring), var s = hit(head, now: now, future: future) else { return nil }
             if s.day.precision == .month, let m = Rx.first(String(t[r.upperBound...]), p.repeatDay), let d = Int(m.g[0]), DayReader.isMonthDay(s.day.month, d) {
                 let (y, mm, _) = ymd(s.day.date); s.day = make(noon(y, mm, d), .exact)
             }
@@ -321,11 +329,10 @@ struct DayReader: Sendable {
             return add(.day, -back).map(exact)
         }
         if words.countsDays(text), let r = words.reach(text, "fromNow", p.fromNow, where: { $0.distance.unit < .month }) { return counted(r, now: now) }
-        for o in words.dayOffset where Rx.holds(t, o.word) {
-            if words.joinedDays.contains(o.word) {
-                guard let m = Rx.first(text, o.word + p.joinedWordGuard) else { continue }
-                part = DayReader.at(SpanReader.stripped(text, m.range, in: t), in: t)
-            } else if groups(o.word + p.dayWordGuard) == nil { continue }
+        // 원문에서 찾는다 — 빈칸을 뺀 글에서는 이웃한 두 낱말에 걸친 「그 제품 · 내 일」도 날 낱말이 된다
+        for o in words.dayOffset where Rx.holds(text, o.word) {
+            guard let m = Rx.first(text, o.word + p.dayWordGuard) else { continue }
+            part = DayReader.at(SpanReader.stripped(text, m.range, in: t), in: t)
             return add(.day, o.value).map(exact)
         }
         return nil

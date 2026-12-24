@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SpokenTime
 
-// 때처럼 보이는 낱말 — 해 없는 달의 임자 · 「N월생」 · 「내일」 · 「후」 · 나이 차 · 견줌.
+// 때처럼 보이는 낱말 — 해 없는 달의 임자 · 「N월생」 · 두 낱말에 걸친 날 낱말 · 「후」 · 나이 차 · 견줌.
 
 extension SaidTimesTests {
     /// 해 없는 달 · 날은 바로 앞에 맞닿은 「N년 · N해 전 · 뒤 · 후」의 것이다 — 토씨 · 쉼표 · 꾸미는 마디 너머는 아니다.
@@ -84,8 +84,37 @@ extension SaidTimesTests {
     ])
     func bornInMonth(_ r: Said) { r.check() }
 
-    /// 「내일」은 원문에 붙어 있을 때만 날이다(다른 때 낱말은 띄어 써도 그대로).
+    /// 날 낱말은 원문에 붙어 있을 때만 날이다 — 이웃한 두 낱말에 걸친 「내 일 · 그 제품 · 들어 제일」은 날이 아니고 곁의 다른 때는 그대로 읽는다.
     @Test(arguments: [
+        Said("그 제품을 샀다", "ask:noExpression"),
+        Said("그 제안을 받았다", "ask:noExpression"),
+        Said("그 제목이 마음에 들었다", "ask:noExpression"),
+        Said("서류를 적어 제출했다", "ask:noExpression"),
+        Said("숙제를 풀어 제출했다", "ask:noExpression"),
+        Said("영어 제목을 정했다", "ask:noExpression"),
+        Said("이 책이 들어 제일 기뻤다", "ask:noExpression"),
+        Said("댓글 피드백을 받았다", "ask:noExpression"),
+        Said("한글 피디에프를 만들었다", "ask:noExpression"),
+        Said("대규모 레이스에 나갔다", "ask:noExpression"),
+        Said("그 제품을 고른다", "ask:noExpression", direction: .future),
+        Said("그 제품을 3년 전에 샀다", "2037-01-01..2037-12-31 year relative none"),
+        Said("그 제품을 3 년 전에 샀다", "2037-01-01..2037-12-31 year relative none"),
+        Said("그 제품을 5월 3일에 샀다", "2040-05-03..2040-05-03 exact absolute none"),
+        Said("작년에 그 제품을 샀다", "2039-01-01..2039-12-31 year relative none"),
+        Said("어제 그 제품을 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("그 제품을 어제 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("그제 그 제품을 샀다", "2040-10-08..2040-10-08 exact relative none"),
+        Said("그제 제품을 샀다", "2040-10-08..2040-10-08 exact relative none"),
+        Said("어제 제품을 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("나는어제책을샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제저녁에 만났다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("오늘아침에 뛰었다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("그제밤에 비가 왔다", "2040-10-08..2040-10-08 exact relative none"),
+        Said("엊그제 심었다", "2040-10-08..2040-10-08 exact relative none"),
+        Said("엊 그제 심었다", "2040-10-08..2040-10-08 exact relative none"),
+        Said("그끄저께 심었다", "2040-10-07..2040-10-07 exact relative none"),
+        Said("그글피에 만난다", "2040-10-14..2040-10-14 exact relative none"),
+        Said("그 글피에 만난다", "2040-10-14..2040-10-14 exact relative none"),
         Said("내 일을 마쳤다", "ask:noExpression"),
         Said("내 일이 쌓였다", "ask:noExpression"),
         Said("내 일요일은 길다", "ask:noExpression"),
@@ -100,7 +129,7 @@ extension SaidTimesTests {
         Said("올 해 심었다", "2040-01-01..2040-12-31 year relative none"),
         Said("지난 주에 심었다", "2040-10-01..2040-10-07 month relative none"),
     ])
-    func tomorrowIsOneWord(_ r: Said) { r.check() }
+    func dayWordsAreOneWord(_ r: Said) { r.check() }
 
     /// 「N일 · 주 · 달 · 년」 뒤가 「후」로 시작하는 낱말이면 때가 아니다(낱말은 자원의 닫힌 목록 — 토씨 · 빈칸은 때).
     @Test(arguments: [

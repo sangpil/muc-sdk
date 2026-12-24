@@ -29,7 +29,7 @@ extension DayReader {
         }
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
             var b = end.replacingOccurrences(of: SpanReader.gap, with: "")
-            if let s = start, let named = reader.fromStartYear(end, s.year) { b = named.text.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: " ", with: "") }
+            if let s = start, let named = reader.fromStartYear(end, s.year) { b = named.text.replacingOccurrences(of: SpanReader.gap, with: "") }
             if let s = start, let r = reader.distanceEnd(b, from: SpanReader.D(s.year, s.month, s.day), through: reader.startLast(spaced, from: SpanReader.D(s.year, s.month, s.day), exact: s.precision == .exact, now: now), now: now, context: .empty) {
                 guard case .span(let x) = r else { return nil }
                 return (make(x.anchor, x.precision), false)
