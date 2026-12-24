@@ -43,12 +43,10 @@ struct EnglishParse {
     let context: SpokenReading.Context
     /// 따옴표 안만 가린 글 — 말밖(앞뒤 낱말 · 시제)을 본다.
     let plain: EnglishText
-    /// 문장이 가리키는 쪽 — 시제가 가리면 그것 · 가리지 않으면 부른 쪽이 `.future` 를 넘겼을 때만 앞일 · 그 밖은 모른다.
+    /// 문장의 시제 — 해를 정하지 않는다. 말이 해를 정한 때와 어긋나면 묻고, 「in N days」 가 길이인지 때인지를 가른다.
     let direction: SpokenReading.Direction?
-    /// 부른 쪽이 `.future` 를 넘겼다.
+    /// 부른 쪽이 `.future` 를 넘겼다 — 해 없는 때를 앞의 것 하나로 답한다.
     let callerFuture: Bool
-    /// 시제를 보는 글 — `plain` 에서 때를 말하지 않는 앞일 말을 가린 것.
-    var told: EnglishText
     var text: EnglishText
     var finds: [EnglishFind] = []
     var recurring = false
@@ -66,10 +64,7 @@ struct EnglishParse {
         for m in t.matches(words.quotes) { t.hide(m.range) }
         text = t
         plain = t
-        var tensed = t
-        for m in tensed.matches(words.commemorative) { tensed.hide(m.range) }
-        told = tensed
-        let past = tensed.has(words.past), future = tensed.has(words.future)
+        let past = t.has(words.past), future = t.has(words.future)
         callerFuture = direction == .future
         self.direction = past && !future && !t.has(words.prospective) ? .past : future && !past ? .future : callerFuture ? .future : nil
         run()
@@ -147,27 +142,8 @@ struct EnglishParse {
         }
     }
 
-    /// 토막이 든 마디 — 마디 첫머리의 토막은 바로 뒤의 쉼표를 넘어 읽는다(「Saturday, we …」) · 앞에 말이 있으면 그 마디는 가름에서 끝난다.
-    func clause(around range: Range<Int>, breaks: String) -> Range<Int> {
-        let start = plain.matches(breaks, in: 0..<range.lowerBound).last?.range.upperBound ?? 0
-        let spoken = { (i: Int) -> Bool in plain.work[i].isLetter || plain.work[i].isNumber }
-        let leading = plain.string(start..<range.lowerBound).range(of: words.leadIn, options: .regularExpression) != nil
-        let next = !leading ? range.upperBound : (range.upperBound..<plain.count).first(where: spoken) ?? plain.count
-        let end = plain.matches(breaks, in: next..<plain.count).first?.range.lowerBound ?? plain.count
-        return start..<max(end, range.upperBound)
-    }
-
-    /// 해를 말하지 않은 때의 쪽 — 문장의 쪽과 그 때가 든 마디의 시제가 같을 때만. 마디에 시제가 없으면 모른다(부른 쪽이 `.future` 를 넘겼고 지난 낱말이 없으면 앞일).
-    func side(_ range: Range<Int>) -> SpokenReading.Direction? {
-        let around = clause(around: range, breaks: words.dateBreak)
-        let past = told.has(words.past, in: around), future = told.has(words.future, in: around)
-        if !past, !future { return callerFuture && !told.has(words.past) ? .future : nil }
-        guard let direction, direction == .past ? past && !future : future && !past else { return nil }
-        return direction
-    }
-
     /// 토막이 든 마디의 시작.
-    private func clauseStart(before index: Int) -> Int {
+    func clauseStart(before index: Int) -> Int {
         plain.matches(words.clauseStart, in: 0..<index).last?.range.upperBound ?? 0
     }
     /// 그 자리 뒤 마디의 끝.

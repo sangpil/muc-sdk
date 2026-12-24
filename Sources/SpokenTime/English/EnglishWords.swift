@@ -45,22 +45,13 @@ struct EnglishWords: Decodable, Sendable {
     var past: String
     var future: String
     var correction: String
-    /// 지난 일 낱말이 곁에 있어도 때가 어느 쪽인지 말하지 않는 낱말(초대 · 약속 · 현재형 일정).
+    /// 지난 일 낱말이 곁에 있어도 앞일일 수 있는 낱말(초대 · 약속 · 현재형 일정).
     var prospective: String
-    /// 앞일 낱말이지만 때는 지난 일인 말(「잊지 않을 거야」) — 시제를 볼 때 가린다.
-    var commemorative: String
-    /// 해 없는 때의 시제를 보는 마디의 가름.
-    var dateBreak: String
-    /// 마디 첫머리의 때 앞에 설 수 있는 말(「On June 5, we …」).
-    var leadIn: String
     /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
     var subjectless: String
     var thisBefore: String
     /// 견줌에 딸려 가려지면 안 되는 날(그 문장은 묻는다).
     var comparedDate: String
-    /// 앞말 없는 요일이 든 마디의 가름 · 그 요일을 고르지 않게 하는 낱말.
-    var weekdayBreak: String
-    var weekdayGuard: String
     var correctionGap: String
     var since: String
     var sinceWord: String
@@ -79,6 +70,11 @@ struct EnglishWords: Decodable, Sendable {
     var othersEvent: String
     var firstChild: String
     var notAge: String
+    /// 마디 첫머리의 「at 25」 뒤에 설 수 있는 것(나를 이르는 말 · 글 끝) · 「at 25」 를 값으로 만드는 낱말.
+    var selfSubject: String
+    var notAgeValue: String
+    /// 하지 않은 일 — 그 문장의 길이로는 끝을 세지 않는다.
+    var negation: String
     var notDecade: String
     var rules: [Rule]
     var nights: String
@@ -107,7 +103,6 @@ struct EnglishWords: Decodable, Sendable {
         for i in w.rules.indices { w.rules[i].shape = try fill(w.rules[i].shape) }
         w.events = try w.events.map { Event(key: $0.key, shape: try fill("{" + $0.shape + "}")) }
         w.leftovers = try w.leftovers.map(fill)
-        w.weekdayGuard = try fill(w.weekdayGuard)
         w.comparedDate = try fill(w.comparedDate)
         w.prospective = try fill(w.prospective)
         w.nights = try fill(w.nights)

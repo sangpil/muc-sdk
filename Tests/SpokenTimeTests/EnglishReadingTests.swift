@@ -94,23 +94,50 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         ])
     }
 
+    /// 해 없는 달 · 날은 시제와 상관없이 지난 것과 앞의 것을 후보로 묻는다 · 오늘을 품으면 그것도.
     @Test func monthsAndDatesWithoutAYear() {
+        let may = "ask:conflict{2040-05-01..2040-05-31,2041-05-01..2041-05-31}"
+        let third = "ask:conflict{2040-05-03..2040-05-03,2041-05-03..2041-05-03}"
         expect([
-            ("I picked the plums on May 3.", exactly("2040-05-03", "absolute")),
-            ("The roses bloomed in May.", "2040-05-01..2040-05-31 month absolute none"),
-            ("We will repaint the gate in May.", "2041-05-01..2041-05-31 month absolute none"),
-            ("In December we planted nothing.", "2039-12-01..2039-12-31 month absolute none"),
+            ("I picked the plums on May 3.", third),
+            ("The roses bloomed in May.", may),
+            ("We will repaint the gate in May.", may),
+            ("In May the fox.", may),
+            ("In December we planted nothing.", "ask:conflict{2039-12-01..2039-12-31,2040-12-01..2040-12-31}"),
+            ("It rained in October.", "ask:conflict{2039-10-01..2039-10-31,2040-10-01..2040-10-31,2041-10-01..2041-10-31}"),
+            ("We met on October 10.", "ask:conflict{2039-10-10..2039-10-10,2040-10-10..2040-10-10,2041-10-10..2041-10-10}"),
             ("We went in August last year.", "2039-08-01..2039-08-31 month relative none"),
             ("Last March the creek flooded.", "2040-03-01..2040-03-31 month relative none"),
-            ("In May the fox.", "ask:conflict{2040-05-01..2040-05-31,2041-05-01..2041-05-31}"),
         ])
-        expect([("In May we open the stall.", "2041-05-01..2041-05-31 month absolute none")], now: today)
     }
 
-    /// 방향은 문장의 시제가 먼저 · 부르는 쪽의 `.future` 는 문장이 가리지 않을 때만.
-    @Test func directionFromTheSentence() {
-        #expect(english("In May the fox.", direction: .future) == "2041-05-01..2041-05-31 month absolute none")
-        #expect(english("I planted beans in May.", direction: .future) == "2040-05-01..2040-05-31 month absolute none")
+    /// 부르는 쪽이 `.future` 를 넘기면 앞의 것(과 오늘을 품은 것)만 남는다.
+    @Test func theCallerSaysAhead() {
+        let cases: [(String, String)] = [
+            ("In May the fox.", "2041-05-01..2041-05-31 month absolute none"),
+            ("I planted beans in May.", "2041-05-01..2041-05-31 month absolute none"),
+            ("We picked the plums on May 3.", "2041-05-03..2041-05-03 exact absolute none"),
+            ("We stayed from May 3 to May 8.", "2041-05-03..2041-05-08 month absolute none"),
+            ("on Friday we ate out.", "2040-10-12..2040-10-12 exact relative none"),
+            ("on Wednesday we ate out.", "ask:conflict{2040-10-10..2040-10-10,2040-10-17..2040-10-17}"),
+            ("It rained in October.", "ask:conflict{2040-10-01..2040-10-31,2041-10-01..2041-10-31}"),
+        ]
+        for (sentence, expected) in cases {
+            #expect(english(sentence, direction: .future) == expected, "\(sentence)")
+        }
+        expect([("We stayed from May 3 to May 8.", "ask:conflict{2040-05-03..2040-05-08,2041-05-03..2041-05-08}")])
+    }
+
+    /// 말이 해를 정한 때는 시제가 어긋나면 묻는다.
+    @Test func thisYearSaidAgainstTheTense() {
+        expect([
+            ("We met this May 15.", "2040-05-15..2040-05-15 exact absolute none"),
+            ("We will ski this winter.", "2040-12-01..2041-02-28 circa relative+season soft"),
+        ])
+        for sentence in ["We will meet this May 15.", "We skied this winter.", "We saw it this December."] {
+            let got = english(sentence)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
     }
 
     @Test func wordsThatAreAlsoNamesOrVerbs() {
@@ -206,20 +233,23 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         ])
     }
 
-    /// 앞말 없는 요일 — 문장 첫머리의 요일 · 「on + 요일」만, 그 마디의 시제가 분명할 때 가장 가까운 그 쪽의 날.
+    /// 앞말 없는 요일 — 문장 첫머리의 요일 · 「on + 요일」만 읽고, 지난 날과 앞의 날을 함께 묻는다.
     @Test func bareWeekdays() {
+        let friday = "ask:conflict{2040-10-05..2040-10-05,2040-10-12..2040-10-12}"
+        let saturday = "ask:conflict{2040-10-06..2040-10-06,2040-10-13..2040-10-13}"
         expect([
-            ("Friday we had dinner with the neighbors.", exactly("2040-10-05")),
-            ("on Saturday I cleaned the shed.", exactly("2040-10-06")),
-            ("Saturday, we painted the fence.", exactly("2040-10-06")),
-            ("On Sunday night we watched the stars.", exactly("2040-10-07")),
-            ("We fly out on Monday.", exactly("2040-10-15")),
-            ("I'll finish the roof on Friday.", exactly("2040-10-12")),
-            ("The wedding is on Saturday and I found my shoes.", exactly("2040-10-13")),
+            ("Friday we had dinner with the neighbors.", friday),
+            ("on Saturday I cleaned the shed.", saturday),
+            ("Saturday, we painted the fence.", saturday),
+            ("On Sunday night we watched the stars.", "ask:conflict{2040-10-07..2040-10-07,2040-10-14..2040-10-14}"),
+            ("We fly out on Monday.", "ask:conflict{2040-10-08..2040-10-08,2040-10-15..2040-10-15}"),
+            ("I'll finish the roof on Friday.", friday),
+            ("The wedding is on Saturday and I found my shoes.", saturday),
+            ("on Wednesday we ate out.", "ask:conflict{2040-10-03..2040-10-03,2040-10-10..2040-10-10,2040-10-17..2040-10-17}"),
             ("every Friday we order soup.", "recurring"),
         ])
         for sentence in [
-            "on Wednesday we ate out.", "Black Friday was busy.", "on Black Friday we shopped.", "on the Monday after we left.",
+            "Black Friday was busy.", "on Black Friday we shopped.", "on the Monday after we left.",
             "Friday the 13th was scary.", "We were sad that the herons leave on Sunday.", "She invited us to dinner on Friday.",
             "I told them I'd call on Sunday.", "Exam on Monday, studied all night.", "The party on Saturday got cancelled.",
             "I packed for the trip on Monday.", "We go on Friday.", "The show on Sunday was sold out.", "Friday prayers were quiet.",
@@ -267,7 +297,7 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         expect([
             ("I fed the ducks a while ago.", "ask:unbounded"),
             ("Someday I'll build a boat.", "ask:unbounded"),
-            ("We opened the stall 3/5.", "ask:conflict{2040-03-05..2040-03-05,2040-05-03..2040-05-03}"),
+            ("We opened the stall 3/5.", "ask:conflict{2040-03-05..2040-03-05,2041-03-05..2041-03-05,2040-05-03..2040-05-03,2041-05-03..2041-05-03}"),
             ("We planted yesterday and harvested last week.", "ask:conflict{2040-10-09..2040-10-09,2040-10-01..2040-10-07}"),
             ("I plan to sow it in a few weeks.", "ask:unbounded"),
             ("The fox ate 12 eggs.", "ask:noExpression"),
@@ -291,7 +321,7 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
             ("I read \"Yesterday\" again.", "ask:noExpression"),
             ("We waited for 3 years.", "ask:noExpression"),
             ("A 40-year-old oak fell.", "ask:noExpression"),
-            ("I sowed 30 seeds on May 3.", exactly("2040-05-03", "absolute")),
+            ("I sowed 30 seeds on May 3, 2040.", exactly("2040-05-03", "absolute")),
             ("We ate at 7pm yesterday.", exactly("2040-10-09")),
             ("We fed the ducks at 6 yesterday.", exactly("2040-10-09")),
             ("We paid $40 for the ladder yesterday.", exactly("2040-10-09")),
@@ -339,20 +369,12 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         #expect(english("We will meet this May 15.", now: "2026-06-01").hasPrefix("ask:"))
     }
 
-    /// 해를 시제로 정하는 날 — 시제가 그 때의 것이 아니면 묻는다.
-    @Test func yearsAreNotGuessedFromAnotherWord() {
-        for sentence in [
-            "I'll never forget June 5, the best day.", "I want to remember June 5 forever.", "Let's not forget June 5.",
-            "We picked June 5 for the party.", "We finally settled on May 20.", "The reunion moved to August 8.", "I told my boss my last day is June 30.",
-            "We finished the paperwork, trip on June 5.", "Got the job! Starting June 3.", "Bought flights, leaving June 5.",
-        ] {
-            let got = english(sentence, "born")
-            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
-        }
+    /// 해를 말하지 않은 날은 시제와 상관없이 후보로 묻는다.
+    @Test func yearsAreNeverGuessedFromTense() {
+        let june = "ask:conflict{2040-06-05..2040-06-05,2041-06-05..2041-06-05}"
         expect([
-            ("We went to the coast on June 5.", exactly("2040-06-05", "absolute")),
-            ("Sam and I will hike on June 5.", exactly("2041-06-05", "absolute")),
-            ("On June 5, we moved in.", exactly("2040-06-05", "absolute")),
+            ("We went to the coast on June 5.", june), ("Sam and I will hike on June 5.", june), ("On June 5, we moved in.", june),
+            ("We picked June 5 for the party.", june), ("I'll never forget June 5, the best day.", june), ("Bought flights, leaving June 5.", june),
         ])
     }
 
@@ -363,7 +385,7 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
             ("We stayed from May 20, 2020 to May.", "2020-05-20..2020-05-31 month absolute none"),
             ("We stayed from Jan 2 to 5 Feb 2024.", "2024-01-02..2024-02-05 year absolute none"),
             ("The well went dry in May-2019.", "2019-05-01..2019-05-31 month absolute none"),
-            ("We harvested in late October.", "2039-10-21..2039-10-31 circa absolute soft"),
+            ("We harvested in late October.", "ask:conflict{2039-10-21..2039-10-31,2040-10-21..2040-10-31}"),
             ("I skipped lunch since I was sick yesterday.", exactly("2040-10-09")),
             ("We have soup every Friday.", "recurring"),
             ("We go to the fair every August.", "recurring"),
@@ -371,13 +393,43 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
             ("Summer and I fed the ducks yesterday.", exactly("2040-10-09")),
         ])
         expect([("Started piano at age 6.", "2006-05-10..2007-05-09 year age none")], "born")
+        let open = "ask:conflict{1928-05-13..1928-05-13,2028-05-13..2028-05-13}"
+        let thirties = "ask:conflict{1930-01-01..1939-12-31,2030-01-01..2039-12-31}"
         expect([
-            ("We will open on 5/13/28.", exactly("2028-05-13", "absolute")),
-            ("We opened on 5/13/28.", exactly("1928-05-13", "absolute")),
-            ("We will retire in the 30s.", "2030-01-01..2039-12-31 period absolute soft"),
-            ("We kept hens in the 30s.", "1930-01-01..1939-12-31 period absolute soft"),
+            ("We will open on 5/13/28.", open), ("We opened on 5/13/28.", open), ("It is 5/13/28.", open),
+            ("We will retire in the 30s.", thirties), ("We kept hens in the 30s.", thirties),
+            ("We opened on 5/13/98.", exactly("1998-05-13", "absolute")), ("We opened on 5/13/05.", exactly("2005-05-13", "absolute")),
+            ("We lived by the mill in the 80s.", "1980-01-01..1989-12-31 period absolute soft"),
         ], now: "2026-12-25")
-        expect([("It is 5/13/28.", "ask:conflict")], now: "2026-12-25")
+        for sentence in ["We will retire in the 70s.", "We will play the hits of the 60s."] {
+            let got = english(sentence, now: "2026-12-25")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    /// 날이 틀리기 쉬운 글.
+    @Test func readingsThatStayOutOfTrouble() {
+        expect([
+            ("We stayed from May 28 to 5th June 2040.", "2040-05-28..2040-06-05 month absolute none"),
+            ("We got it May last year.", "2039-05-01..2039-05-31 month relative none"),
+            ("We opened 24/7 to meet demand.", "ask:noExpression"),
+            ("The batteries never last very long, so I replaced them yesterday.", exactly("2040-10-09")),
+        ])
+        for sentence in [
+            "In May 12 people came to dinner.", "We sailed there summer two years ago.", "The stall ran from 2018 to May 3.",
+            "Yesterday I ran faster than expected before I raced on 2020-05-03.",
+        ] {
+            let got = english(sentence, "born")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+        for sentence in [
+            "At age 6, Sam started piano.", "At 25, the stock looked cheap so I bought.", "At 25, we scored our first goal of the match.",
+            "Well after we got married we painted the door.", "Aged 25, the whisky was smooth.", "We were in the 80s band.",
+        ] {
+            let got = english(sentence, "full")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+        expect([("At 25, I moved to the coast.", "2025-05-10..2026-05-09 year age none")], "born")
     }
 
     /// 해 · 달 · 계절 · 주말의 경계.
@@ -405,6 +457,12 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         #expect(SpokenReading.ending("We camped for 0 days starting May 3, 2020.", language: "en", start: start, now: now, zone: zone) == nil)
         #expect(SpokenReading.ending("I went to present my thesis on May 3, 2020.", language: "en", start: start, now: now, zone: zone) == nil)
         #expect(!SpokenReading.hasSpanSignal("What a night! We won the cup yesterday.", language: "en"))
+        #expect(end("We stayed for 100 nights.") == "2019-08-11 exact")
+        #expect(end("We stayed at least three nights.") == nil)
+        #expect(end("We didn't stay three nights.") == nil)
+        #expect(SpokenReading.ending("We didn't stay for three days.", language: "en", start: start, now: now, zone: zone) == nil)
+        let late = SpokenReading.Day(year: 2021, month: 1, day: 1, precision: .exact, zone: zone)
+        #expect(SpokenReading.end("We camped from February 28, 2020 to February 29.", language: "en", start: late, now: now, zone: zone) == nil)
     }
 
     // ── 낱말 자원
@@ -460,6 +518,6 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         let long = String(repeating: "We walked past the pond and the old mill and talked about the hens. ", count: 60) + "Yesterday."
         let started = Date()
         #expect(english(long) == exactly("2040-10-09"))
-        #expect(Date().timeIntervalSince(started) < 30)
+        #expect(Date().timeIntervalSince(started) < 5)
     }
 }

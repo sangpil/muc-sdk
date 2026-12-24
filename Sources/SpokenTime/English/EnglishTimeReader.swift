@@ -3,9 +3,10 @@ import SpokenBase
 
 // 영어의 때 읽개 — 낱말 · 꼴은 `Resources/words.en.json`. 읽는 꼴은 닫혀 있다: 날 낱말 · N일 · 주 · 달 · 해 전 · 뒤 · 지난 · 이번 · 다음 주 · 달 · 해 · 앞말 있는 요일 · 주말 ·
 //   날짜(해가 있거나 방향이 서는 달 · 날) · 달 · 해 · 계절 · 구간 · 나이 · 나잇대 · 연대 · 기준 사건. 문장의 때를 남김없이 설명할 때만 답하고, 남은 때 낱말 · 두 읽기 · 두 때는 묻는다.
-//   방향(지난 일 ⟂ 앞일)은 문장의 시제가 먼저다 — 가리지 않으면 부르는 쪽이 `.future` 를 넘겼을 때만 앞일 · 아니면 모른다(두 쪽이 다르면 묻는다).
+//   해 없는 달 · 달과 날 · 계절 · 앞말 없는 요일 · 두 세기가 서는 두 자리 해는 시제로 정하지 않는다 — 지난 것 · (오늘을 품은 것) · 앞의 것을 후보로 묻고,
+//   부르는 쪽이 `.future` 를 넘기면 앞의 것으로 답한다. 시제는 말이 해를 정한 때(「this May」)와 어긋날 때 묻고 「in N days」 가 길이인지를 가르는 데만 쓴다.
 //   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절은 묻는다.
-//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 꼴에서 시제가 가리고 오늘이 그 요일이 아닐 때만 읽고 그 밖은 묻는다.
+//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 꼴만 읽는다.
 
 struct EnglishTimeReader: LanguageTimeReader {
     func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading {
@@ -24,11 +25,11 @@ struct EnglishTimeReader: LanguageTimeReader {
     func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
         let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+        // 해 없이 말한 끝은 받은 시작이 해를 정한다
+        if let start, let said = p.saidEnd { return p.continued(said, from: start).map(p.stored) }
         guard p.spoke else { return nil }
-        if let found = p.finds.first(where: { $0.tail != nil }), let tail = found.tail {
-            return p.stored(found.yearless.flatMap { p.continued($0, from: start) } ?? tail)
-        }
-        if let nights = p.nights(), let s = start, s.precision == .exact {
+        if let tail = p.finds.first(where: { $0.tail != nil })?.tail { return p.stored(tail) }
+        if let nights = p.nights(), !p.negated, let s = start, s.precision == .exact {
             return p.made(CivilDay(s.year, s.month, s.day).adding(.day, nights), .exact)
         }
         return nil
@@ -37,16 +38,16 @@ struct EnglishTimeReader: LanguageTimeReader {
     func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Ending? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
         let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
-        guard p.spoke else { return nil }
+        guard p.spoke || start != nil && p.saidEnd != nil else { return nil }
         if p.finds.contains(where: { $0.open }) || p.runsToNow {
             let today = p.made(p.dates.today, .exact)
             if let s = start, (s.year, s.month, s.day) > (today.year, today.month, today.day) { return nil }
             return SpokenReading.Ending(day: today, basis: .now)
         }
         if let stated = end(sentence, start: start, now: now, zone: zone, direction: direction) {
-            return SpokenReading.Ending(day: stated, basis: p.finds.contains { $0.tail != nil } ? .said : .length)
+            return SpokenReading.Ending(day: stated, basis: p.finds.contains { $0.tail != nil || $0.yearless != nil } ? .said : .length)
         }
-        guard let s = start, s.precision != .period, let (n, unit) = p.length() else { return nil }
+        guard let s = start, s.precision != .period, !p.negated, let (n, unit) = p.length() else { return nil }
         let first = CivilDay(s.year, s.month, s.day)
         let months = unit == .month ? n : unit == .year ? 12 * n : 0
         let last = DateMath.lastDay(from: first, months: months, days: unit == .week ? 7 * n : n)
@@ -126,6 +127,14 @@ extension EnglishParse {
         case .recurring: false
         }
     }
+
+    /// 문장이 말한 해 없는 끝 — 그 구간 하나만 읽었고 남은 것이 없을 때.
+    var saidEnd: (month: Int?, day: Int?)? {
+        guard finds.count == 1, !blocked, !recurring, !otherHabit, vagues.isEmpty, let said = finds[0].yearless, said.month != nil else { return nil }
+        return said
+    }
+
+    var negated: Bool { plain.has(words.negation) }
 
     /// 「지금까지」가 읽은 때 바로 뒤에 붙어 있다.
     var runsToNow: Bool {

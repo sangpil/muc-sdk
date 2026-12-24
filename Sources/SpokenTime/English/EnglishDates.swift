@@ -27,23 +27,8 @@ struct EnglishDates: ZoneAnchored, Sendable {
 
     // ── 해 없는 때
 
-    /// 해를 말하지 않은 달 — 지난 일이면 이번 달을 넣어 가장 가까운 지난 것 · 앞일이면 이번 달을 넣어 가장 가까운 앞 것.
-    func monthSpan(_ m: Int, _ direction: SpokenReading.Direction) -> (CivilDay, CivilDay) {
-        switch direction {
-        case .past: DateMath.month(m <= today.m ? today.y : today.y - 1, m)
-        case .future: DateMath.month(m >= today.m ? today.y : today.y + 1, m)
-        }
-    }
-
-    /// 해를 말하지 않은 달과 날 — 오늘을 넣어 가장 가까운 것(29일 · 30일 · 31일이 없는 해는 건너뛴다).
-    func monthDay(_ m: Int, _ d: Int, _ direction: SpokenReading.Direction) -> CivilDay? {
-        for k in 0...8 {
-            let y = direction == .past ? today.y - k : today.y + k
-            guard let x = valid(y, m, d) else { continue }
-            if direction == .past ? x <= today : x >= today { return x }
-        }
-        return nil
-    }
+    /// 오늘 앞(이번 달 포함)의 가장 가까운 그 달 — 「since May」 · 「지금까지」의 시작.
+    func latestMonth(_ m: Int) -> (CivilDay, CivilDay) { DateMath.month(m <= today.m ? today.y : today.y - 1, m) }
 
     // ── 계절 — `first` = 첫 달(3 · 6 · 9 · 12) · 겨울은 이듬해 2월까지
 
@@ -62,16 +47,6 @@ struct EnglishDates: ZoneAnchored, Sendable {
         var y = today.y - 1
         while season(first, in: y).0 <= today { y += 1 }
         return y
-    }
-    /// 방향 쪽의 가장 가까운 그 계절(지금의 계절 포함).
-    func nearSeason(_ first: Int, _ direction: SpokenReading.Direction) -> (CivilDay, CivilDay) {
-        var y = today.y - 2
-        if direction == .past {
-            while season(first, in: y + 1).0 <= today { y += 1 }
-        } else {
-            while season(first, in: y).1 < today { y += 1 }
-        }
-        return season(first, in: y)
     }
 
     // ── 요일 — 0 = 월요일
