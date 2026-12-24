@@ -335,14 +335,19 @@ struct DayReader: Sendable {
             return add(.day, -back).map(exact)
         }
         if words.countsDays(text), let r = words.reach(text, "fromNow", p.fromNow, where: { $0.distance.unit < .month }) { return counted(r, now: now) }
-        // 원문에서 찾는다 — 빈칸을 뺀 글에서는 이웃한 두 낱말에 걸친 「그 제품 · 내 일」도 날 낱말이 된다 ·
-        // 해 · 달에 맞닿은 날(`sameDay`)은 홀로 선 날 낱말이 없을 때만 글의 날이다(「작년 오늘 찍은 사진을 오늘 봤다」 = 오늘)
+        return dayWord(text, now: now)
+    }
+
+    /// 날 낱말(「어제 · 오늘 · 글피」) — 원문에서 찾는다(빈칸을 뺀 글에서는 이웃한 두 낱말에 걸친 「그 제품 · 내 일」도 날 낱말이 된다) ·
+    /// 해 · 달에 맞닿은 날(`sameDay`)은 홀로 선 날 낱말이 없을 때만 글의 날이다(「작년 오늘 찍은 사진을 오늘 봤다」 = 오늘).
+    private func dayWord(_ text: String, now: Date) -> Hit? {
+        let t = Rx.strip(text)
         var dated: Hit?, taken: [Range<String.Index>] = []
         for o in words.dayOffset where Rx.holds(text, o.word) {
+            guard let day = cal.date(byAdding: .day, value: o.value, to: now) else { return nil }
             for r in Rx.all(text, o.word + p.dayWordGuard) where !taken.contains(where: { $0.overlaps(r) }) {
-                part = DayReader.at(SpanReader.stripped(text, r, in: t), in: t)
-                guard let day = add(.day, o.value) else { return nil }
-                guard let h = sameDay(day, part, after: String(text[..<r.lowerBound]), now: now) else { return exact(day) }
+                let part = DayReader.at(SpanReader.stripped(text, r, in: t), in: t)
+                guard let h = sameDay(day, part, after: String(text[..<r.lowerBound]), now: now) else { return Hit(day: make(day, .exact), parts: [part]) }
                 taken.append(r)
                 dated = dated ?? h
                 if taken.count == SpanReader.most { return dated }   // 길이에 비례하는 만큼만 일한다
