@@ -166,7 +166,7 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 나이 · 학년 뒤의 걸린 시간은 그 나이 · 학년 그대로다.
+    /// 나이 · 학창 시절 뒤의 걸린 시간은 그 나이 · 시절 그대로다.
     @Test func aShortStepStaysInTheAge() {
         let adult = SpokenReading.Context(birth: day("2070-05-20"), anchors: [])
         #expect(told("열여덟에 가출 시도했는데 하루 만에 돌아옴", context: adult) == "2087-01-01..2088-12-31 period age soft")
