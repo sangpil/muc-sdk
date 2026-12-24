@@ -206,10 +206,54 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         ])
     }
 
-    /// 앞말 없는 요일 · 학교 · 어린 시절 · 생일 같은 것은 읽지 않고 묻는다.
+    /// 앞말 없는 요일 — 문장 첫머리의 요일 · 「on + 요일」만, 그 마디의 시제가 분명할 때 가장 가까운 그 쪽의 날.
+    @Test func bareWeekdays() {
+        expect([
+            ("Friday we had dinner with the neighbors.", exactly("2040-10-05")),
+            ("on Saturday I cleaned the shed.", exactly("2040-10-06")),
+            ("Saturday, we painted the fence.", exactly("2040-10-06")),
+            ("On Sunday night we watched the stars.", exactly("2040-10-07")),
+            ("We fly out on Monday.", exactly("2040-10-15")),
+            ("I'll finish the roof on Friday.", exactly("2040-10-12")),
+            ("The wedding is on Saturday and I found my shoes.", exactly("2040-10-13")),
+            ("every Friday we order soup.", "recurring"),
+        ])
+        for sentence in [
+            "on Wednesday we ate out.", "Black Friday was busy.", "on Black Friday we shopped.", "on the Monday after we left.",
+            "Friday the 13th was scary.", "We were sad that the herons leave on Sunday.", "She invited us to dinner on Friday.",
+            "I told them I'd call on Sunday.", "Exam on Monday, studied all night.", "The party on Saturday got cancelled.",
+            "I packed for the trip on Monday.", "We go on Friday.", "The show on Sunday was sold out.", "Friday prayers were quiet.",
+        ] {
+            let got = english(sentence)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    /// 줄여 적은 말.
+    @Test func shortWritings() {
+        expect([
+            ("yday the goat got out.", exactly("2040-10-09")),
+            ("tmrw we shear the sheep.", exactly("2040-10-11")),
+            ("2 wks ago i sowed barley.", exactly("2040-09-26")),
+            ("late yesterday the pump stopped.", exactly("2040-10-09")),
+        ])
+    }
+
+    /// 때처럼 보이는 말 — 정하지 않는다.
+    @Test func wordsThatOnlyLookLikeATime() {
+        for sentence in [
+            "Work like there's no tomorrow.", "My blood sugar was in the 90s.", "I love the 1990s.", "mid-March last year we cut the reeds.",
+            "I was 30 minutes late.", "The recital is scheduled for June.", "a year and 2 months ago we met.",
+        ] {
+            let got = english(sentence, "born")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    /// 학교 · 어린 시절 · 생일 같은 것은 읽지 않고 묻는다.
     @Test func whatIsNotOneOfTheForms() {
         for (sentence, context) in [
-            ("I saw the heron on Friday.", "born"), ("In 3rd grade I had a hamster.", "born"), ("Freshman year was hard.", "born"),
+            ("In 3rd grade I had a hamster.", "born"), ("Freshman year was hard.", "born"),
             ("As a kid I kept snails.", "born"), ("On my 21st birthday we drove to the lake.", "born"), ("The year I turned 30 it changed.", "born"),
             ("I visit at Christmas.", "born"), ("We will talk in a fortnight.", "born"),
         ] {
@@ -249,6 +293,7 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
             ("A 40-year-old oak fell.", "ask:noExpression"),
             ("I sowed 30 seeds on May 3.", exactly("2040-05-03", "absolute")),
             ("We ate at 7pm yesterday.", exactly("2040-10-09")),
+            ("We fed the ducks at 6 yesterday.", exactly("2040-10-09")),
             ("We paid $40 for the ladder yesterday.", exactly("2040-10-09")),
             ("We sat by the pond for a long time.", "ask:noExpression"),
         ])

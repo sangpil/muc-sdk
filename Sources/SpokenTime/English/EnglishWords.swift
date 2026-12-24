@@ -11,7 +11,7 @@ struct EnglishWords: Decodable, Sendable {
             case poison, comparison, recurring, event, vague
             case offsetDay, dayRange, monthDayRange, range
             case isoDate, monthDayYear, dayMonthYear, numericDate
-            case monthRelYear, monthPart, monthYear
+            case monthRelYear, monthPart, monthYear, relPart
             case seasonAgo, seasonBeforeLast, seasonRelYear, seasonRel, seasonYear, seasonBare
             case yearPart, decade, decadeShort
             case ageBand, ageWas, ageAt, ageBare, school, childhood
@@ -45,6 +45,9 @@ struct EnglishWords: Decodable, Sendable {
     var past: String
     var future: String
     var correction: String
+    /// 앞말 없는 요일이 든 마디의 가름 · 그 요일을 고르지 않게 하는 낱말.
+    var weekdayBreak: String
+    var weekdayGuard: String
     var correctionGap: String
     var since: String
     var sinceWord: String
@@ -89,6 +92,7 @@ struct EnglishWords: Decodable, Sendable {
         for i in w.rules.indices { w.rules[i].shape = try fill(w.rules[i].shape) }
         w.events = try w.events.map { Event(key: $0.key, shape: try fill("{" + $0.shape + "}")) }
         w.leftovers = try w.leftovers.map(fill)
+        w.weekdayGuard = try fill(w.weekdayGuard)
         w.nights = try fill(w.nights)
         w.forLength = try fill(w.forLength)
         w.untilNow = try fill(w.untilNow)

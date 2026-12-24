@@ -47,6 +47,15 @@ extension EnglishParse {
             } else {
                 choose(either { part(dates.monthSpan(m, $0).0.y) }, .absolute, soft: true, range)
             }
+        case .relPart:
+            guard let p = words.parts[g[0]], let unit = words.unit(g[1]), let v = rule.value else { return }
+            let t = dates.today
+            if unit == .month {
+                let (first, last) = DateMath.month(t.adding(.month, v).y, t.adding(.month, v).m)
+                add(span(p == 0 ? (first, CivilDay(first.y, first.m, 10)) : p == 1 ? (CivilDay(first.y, first.m, 11), CivilDay(first.y, first.m, 20)) : (CivilDay(first.y, first.m, 21), last), .relative, soft: true), range, definite: true)
+            } else {
+                add(span(yearPart(t.y + v, p), .relative, soft: true), range, definite: true)
+            }
         case .monthYear:
             guard let m = words.month(g[0]), let y = Int(g[1]) else { return }
             add(span(DateMath.month(y, m), .absolute), range, softens: true)
@@ -72,8 +81,7 @@ extension EnglishParse {
             choose(either { dates.nearSeason(first, $0) }, EnglishRuleName.absolute.seasonal, soft: true, range)
         case .yearPart:
             guard let p = words.parts[g[0]], let y = Int(g[1]) else { return }
-            let from = CivilDay(y, p == 0 ? 1 : p == 1 ? 5 : 10, 1)
-            add(span((from, p == 1 ? CivilDay(y, 8, 31) : p == 0 ? CivilDay(y, 3, 31) : CivilDay(y, 12, 31)), .absolute, soft: true), range)
+            add(span(yearPart(y, p), .absolute, soft: true), range)
         case .decade: decade(range, part: g[0], start: Int(g[1]))
         case .decadeShort:
             guard let n = Int(g[1]) else { return }
@@ -148,6 +156,11 @@ extension EnglishParse {
     }
 
     private func leading(_ s: String) -> Int? { Int(s.prefix { $0.isNumber }) }
+
+    /// 해의 초 · 중순 · 말(1–3월 · 5–8월 · 10–12월).
+    private func yearPart(_ y: Int, _ part: Int) -> (CivilDay, CivilDay) {
+        part == 0 ? (CivilDay(y, 1, 1), CivilDay(y, 3, 31)) : part == 1 ? (CivilDay(y, 5, 1), CivilDay(y, 8, 31)) : (CivilDay(y, 10, 1), CivilDay(y, 12, 31))
+    }
 
     // ── 날 · 달 · 날짜
 
@@ -281,11 +294,27 @@ extension EnglishParse {
         case 1:
             let near = dates.weekdayAfter(target), nextWeek = week.adding(.day, 7 + target)
             choose(near == nextWeek ? [one(near)] : [one(near), one(nextWeek)], rule, range, definite: true)
+        case 3: bareWeekday(range, target: target)
         default:
             let here = week.adding(.day, target)
             guard !(direction == .past && here > t), !(direction == .future && here < t) else { return unclear(range) }
             choose([one(here)], rule, range, definite: true)
         }
+    }
+
+    /// 앞말 없는 요일 — 그 마디의 시제가 분명할 때만 가장 가까운 그 쪽의 요일 · 오늘이 그 요일이거나 다른 날을 끼우는 말이 있으면 묻는다.
+    private mutating func bareWeekday(_ range: Range<Int>, target: Int) {
+        guard dates.today.weekday != target, !plain.has(words.weekdayGuard) else { return unclear(range) }
+        let start = plain.matches(words.weekdayBreak, in: 0..<range.lowerBound).last?.range.upperBound ?? 0
+        // 마디 첫머리의 요일은 뒤의 쉼표를 넘어 읽는다(「Saturday, we …」) — 앞에 말이 있으면 그 마디는 쉼표에서 끝난다.
+        let leading = !(start..<range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
+        let next = !leading ? range.upperBound : (range.upperBound..<plain.count).first { plain.work[$0].isLetter || plain.work[$0].isNumber } ?? plain.count
+        let end = plain.matches(words.weekdayBreak, in: next..<plain.count).first?.range.lowerBound ?? plain.count
+        let past = plain.has(words.past, in: start..<end), future = plain.has(words.future, in: start..<end)
+        let way: SpokenReading.Direction? = past != future ? (past ? .past : .future) : !past && direction == .future ? .future : nil
+        guard let way else { return unclear(range) }
+        let day = way == .past ? dates.weekdayBefore(target) : dates.weekdayAfter(target)
+        add(span((day, day), EnglishRuleName.relative.rawValue), range, definite: true)
     }
 
     private mutating func weekend(_ range: Range<Int>, way: Int) {
