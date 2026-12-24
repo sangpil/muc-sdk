@@ -11,6 +11,11 @@ public struct LanguageCode: RawRepresentable, Codable, Hashable, Sendable {
     /// 이 SDK 가 이름을 아는 언어 — 차례 그대로.
     public static let known: [LanguageCode] = [.korean, .english]
 
+    /// 그 언어인가 — 지역 · 글자 갈래가 붙은 표지(`ko-KR`)도 그 언어이고, 대소문자는 가리지 않는다.
+    func speaks(_ language: LanguageCode) -> Bool {
+        self == language || rawValue.prefix { $0 != "-" && $0 != "_" }.lowercased() == language.rawValue
+    }
+
     public init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
     public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
 }

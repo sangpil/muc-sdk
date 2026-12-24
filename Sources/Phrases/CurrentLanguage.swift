@@ -19,7 +19,8 @@ public final class CurrentLanguage: Observable, Sendable {
     private let registrar = ObservationRegistrar()
     private let state = Guarded(State())
 
-    private init() {}
+    /// 앱과 프로젝트는 `shared` 하나만 쓴다 — 바탕 언어를 바꾸는 시험만 제 것을 짓는다.
+    init() {}
 
     /// 지금 언어 — `override` 가 있으면 그것이다. 글이 아니라 언어로 갈리는 것(날짜 꼴 · 수 꼴)을 짓는 코드가 읽는다.
     public static var code: LanguageCode { shared.code }
@@ -45,27 +46,27 @@ public final class CurrentLanguage: Observable, Sendable {
     ///   - languages: 프로젝트가 다루는 언어 — 준비 중인 언어를 보려면 `opening(_:)` 으로 연 사본을 건넨다.
     ///   - device: 기기가 바라는 언어의 차례(`Locale.preferredLanguages`).
     public func use(_ choice: LanguageChoice, of languages: ProjectLanguages, device: [String]) {
-        let next = Self.resolve(choice, of: languages, device: device)
-        let before = state.withLock { $0 }
-        if before.base != languages.base {
-            registrar.withMutation(of: self, keyPath: \.base) { state.withLock { $0.base = languages.base } }
+        let next = State(code: Self.resolve(choice, of: languages, device: device), base: languages.base)
+        // 둘을 한 번에 바꾼 뒤에 알린다 — 함께 부른 다른 선택과 섞이지 않고, 알림을 듣고 곧바로 다시 읽는 화면이 새 값을 얻는다.
+        let before = state.withLock { state in
+            defer { state = next }
+            return state
         }
-        if before.code != next {
-            registrar.withMutation(of: self, keyPath: \.code) { state.withLock { $0.code = next } }
-        }
+        if before.base != next.base { registrar.withMutation(of: self, keyPath: \.base) {} }
+        if before.code != next.code { registrar.withMutation(of: self, keyPath: \.code) {} }
     }
 
     /// 고른 것 · 싣는 언어 · 기기의 언어에서 쓸 언어 하나 — 못 박은 언어를 싣지 않으면 기기의 언어를 따른다.
-    /// 기기의 언어 가운데 싣는 것이 하나도 없으면 영어(싣지 않으면 바탕 언어)다.
+    /// 기기의 언어 가운데 싣는 것이 하나도 없으면 영어(`en-US` 처럼 지역이 붙은 것도 · 싣지 않으면 바탕 언어)다.
     public static func resolve(_ choice: LanguageChoice, of languages: ProjectLanguages, device: [String]) -> LanguageCode {
         if case .fixed(let code) = choice, languages.shipping.contains(code) { return code }
-        // 시스템은 맞는 언어가 없으면 목록의 첫 언어를 준다 — 맞은 것인지 먼저 가른다
-        let wanted = Set(device.compactMap { Locale.Language(identifier: $0).languageCode })
-        guard languages.shipping.contains(where: { Locale.Language(identifier: $0.rawValue).languageCode.map(wanted.contains) ?? false }) else {
-            return languages.shipping.contains(.english) ? .english : languages.base
-        }
-        return Bundle.preferredLocalizations(from: languages.shipping.map(\.rawValue), forPreferences: device).first.map(LanguageCode.init(rawValue:)) ?? languages.base
+        let picked = Bundle.preferredLocalizations(from: [unmatched] + languages.shipping.map(\.rawValue), forPreferences: device).first
+        if let picked, picked != unmatched { return LanguageCode(rawValue: picked) }
+        return languages.shipping.contains(.english) ? .english : languages.shipping.first { $0.speaks(.english) } ?? languages.base
     }
+
+    /// 어느 언어도 아닌 표지(언어 없이 개인용 갈래만) — 시스템은 맞는 언어가 없으면 목록의 첫 것을 주므로, 맨 앞에 두면 「맞는 것이 없음」이 드러난다.
+    private static let unmatched = "x-none"
 }
 
 /// 잠금 하나로 지키는 값 — 화면과 뒤 일이 함께 읽고 쓴다.

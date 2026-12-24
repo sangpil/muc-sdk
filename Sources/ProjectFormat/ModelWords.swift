@@ -322,7 +322,7 @@ extension ModelWords {
 
     /// A language tag as bytes — ASCII letters lowered, `_` read as `-`, empty segments dropped, every segment closed by `-`,
     /// so that a byte prefix is a segment prefix (rule 28). No segment, or a tag too long — no bytes.
-    static func tag(_ language: String) -> [UInt8] {
+    package static func tag(_ language: String) -> [UInt8] {
         guard let language = short(language) else { return [] }
         return language.utf8.split { $0 == UInt8(ascii: "-") || $0 == UInt8(ascii: "_") }.flatMap { segment in
             segment.map { (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains($0) ? $0 | 0x20 : $0 } + [UInt8(ascii: "-")]

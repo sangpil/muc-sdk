@@ -31,7 +31,7 @@ Pin an exact version — the engine and your project must resolve the same one.
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.3.3"),
+    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.4.0"),
 ],
 targets: [
     .target(name: "MyScreens", dependencies: [
@@ -63,7 +63,7 @@ let package = Package(
         .trait(name: "ToolBuild", description: "Element marks for the engine's tools"),   // off by default · 기본 꺼짐
     ],
     dependencies: [
-        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.3.3",
+        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.4.0",
                  traits: [.trait(name: "ActiveMarks", condition: .when(traits: ["ToolBuild"]))]),
     ],
     targets: [
@@ -88,6 +88,7 @@ swift build                        # app build — marks are empty modifiers · 
 | `PreviewProtocol` | contract | Engine ⟂ preview host messages, framing, protocol version, style schema · 엔진 ⟂ 미리보기 호스트의 말 |
 | `SpokenTime` | contract | Reads the time a Korean sentence speaks of — `SpokenReading.read` (a span of days or a question) · `day` (one day) · `end` (the end day) · `ending` (the end day, also when only a length or "until now" is said — and whether the sentence said it) · `hasSpanSignal` · 말한 때 읽기 |
 | `SpokenFacts` | contract | Reads the money and the people a Korean sentence speaks of — `SpokenMoney` (amount · cadence · direction · whether it is the speaker's money), `SpokenPeople` (names · kin words, also matched against names a model gave), `SpokenNumber` (one number word) · 말한 돈과 사람 읽기 |
+| `Phrases` | contract | Your app's text in the language the person chose — `phrase(.Garden.title)` from String Catalogs, `CurrentLanguage` (switches without a relaunch), `PhraseTable` (keys that come from data), `KoreanParticle` (을 ⟂ 를 after a filled-in value), `PhraseForm` (checks one catalog text) · 화면의 글을 지금 언어로 |
 | `PreviewWire` | runtime (macOS) | Transport — Unix socket connection, shared memory · 전송 |
 | `PreviewHostKit` | runtime (macOS) | Preview host runtime — `PreviewHost.main(…)`, screen/session protocols, renderer, drawn text · background readback · 호스트 런타임 |
 | `TestScratch` | test · 시험 | Scratch folders and defaults for tests only · 시험의 임시 자리 한 벌 |
@@ -109,6 +110,38 @@ iOS · tvOS 에서 `DesignTokens` · `PreviewProtocol` 은 이 SDK 가 쓰는 �
 
 `SpokenFacts` keeps its words and patterns the same way, in `Sources/SpokenFacts/Resources/words.json`: `patterns` (name → regular expression, `{name}` slots as above; the slots `{nativeCount}` · `{nativeTens}` · `{approx}` are filled from the number table), `acts` (one pattern for each way money moves — where two match the same text, the earlier row wins), `cadence` (one pattern per repeat), `people` (kin words · titles · particles · common given names · words that are not names · surnames and name endings), `slang` (money spelled as it sounds → its plain spelling, the same number of letters), `days` (a spoken number of days → the number) and the single words `won` · `over` · `this` · `dayMark`. The values of number words live in one table shared by the modules that read speech, `Sources/SpokenBase/Resources/numbers.json` (`nativeCount` · `nativeOnes` · `nativeTens` · `sinoCount` · `sinoPlaces` · `sinoGroups` · `approxCounts`). A consumer that assembles its own app or tool carries both bundles, `muc-sdk_SpokenFacts` and `muc-sdk_SpokenBase` — without them the first read stops.
 `SpokenFacts` 도 낱말 · 꼴을 자원 파일 하나 `Sources/SpokenFacts/Resources/words.json` 에만 둔다: `patterns`(이름 → 정규식 · `{이름}` 끼움은 위와 같다 · `{nativeCount}` · `{nativeTens}` · `{approx}` 는 수 낱말 표에서 채운다) · `acts`(돈이 움직인 일마다 꼴 하나 — 같은 글에 둘이 맞으면 앞줄이 이긴다) · `cadence`(되풀이마다 꼴 하나) · `people`(사람 낱말 · 호칭 · 토씨 · 흔한 이름 · 이름이 아닌 낱말 · 성씨와 이름의 끝 글자) · `slang`(소리 나는 대로 적은 돈 → 글자 수가 같은 본말) · `days`(날을 센 낱말 → 수) · 낱말 하나씩 `won` · `over` · `this` · `dayMark`. 수 낱말의 값은 말을 읽는 모듈이 함께 쓰는 표 하나 `Sources/SpokenBase/Resources/numbers.json` 에 산다(`nativeCount` · `nativeOnes` · `nativeTens` · `sinoCount` · `sinoPlaces` · `sinoGroups` · `approxCounts`). 앱 · 도구를 제 손으로 조립하는 쪽은 번들 둘(`muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase`)을 함께 싣는다(없으면 첫 읽기에서 멈춘다).
+
+### Screen text · 화면의 글
+
+`Phrases` shows the texts of your String Catalogs (`.xcstrings`) in the language the person chose, and redraws the screens that read them when it changes — no relaunch. The texts and the list of languages are yours; the SDK only resolves them.
+`Phrases` 는 글 표(`.xcstrings`)의 글을 사람이 고른 언어로 보이고, 언어가 바뀌면 그 글을 읽은 화면을 다시 그린다(앱을 다시 켜지 않는다). 글과 언어 목록은 프로젝트의 것이고 SDK 는 푸는 손만 갖는다.
+
+```swift
+import Phrases
+
+// When the app starts, and whenever the person picks a language · 앱이 뜰 때와 언어를 고를 때마다
+CurrentLanguage.shared.use(LanguageChoice(stored: saved),                                   // "system" or a language tag
+                           of: ProjectLanguages(base: .korean, shipping: [.korean, .english]),
+                           device: Locale.preferredLanguages)
+
+// Garden.xcstrings — title · moved = "%1$(name)@{을|를} %2$(place)@{으로|로} 옮겼어요" / "Moved %1$(name)@ to %2$(place)@"
+Text(phrase(.Garden.title))
+Text(phrase(.Garden.moved(name: plant.name, place: bed.name)))
+```
+
+- **Names come from the catalog compiler** — for keys added by hand (`"extractionState" : "manual"`), in packages and in app targets. The package that holds a catalog needs `defaultLocalization` (your base language) and the catalog as a processed resource.
+  이름은 글 표 컴파일러가 낳는다 — 손으로 더한 열쇠(`"extractionState" : "manual"`)마다 · 패키지와 앱 타깃 모두. 글 표가 든 패키지는 `defaultLocalization`(바탕 언어)과 자원 처리(`.process`)가 있어야 한다.
+- **Write a value with its number and its name** — `%1$(name)@` for text, `%2$(count)lld` for an integer. Without a number the values are filled in the order they are written, and a language with another word order swaps them or crashes. An integer gets grouping commas, so pass a year as text. When a key takes values, write 「%」 as `%%` in every one of its texts, even in a language whose text leaves the values out; anywhere else write a single 「%」.
+  값은 번호와 이름을 함께 적는다 — 글 `%1$(name)@` · 정수 `%2$(count)lld`. 번호가 없으면 적힌 차례대로 채워져 어순이 다른 언어에서 뒤바뀌거나 멈춘다. 정수에는 천 단위 쉼표가 붙으니 해는 글로 건넨다. 열쇠에 값이 들면 「%」 를 그 열쇠의 모든 글에서(값을 쓰지 않는 언어의 글도) `%%` 로 적고, 그 밖에는 하나로 적는다.
+- **Korean particles are written as markers** — `{을|를}` · `{이|가}` · `{은|는}` · `{과|와}` · `{으로|로}` · `{이에요|예요}` · `{이나|나}`, chosen after the values are filled in. Any other braces stay as they are, and so does what a person typed — put such a value outside a plural variation.
+  한국어 조사는 표시로 적는다 — 위의 일곱뿐이고 값을 끼운 뒤에 고른다. 그 밖의 중괄호와 값으로 든 사람의 글은 그대로다(그런 값은 여러 말 꼴의 갈래 밖에 끼운다).
+- **A missing text falls to the base language** — not in the table, left blank, or (for a text that takes values) filled with its key by the compiler. Missing there too, the key itself is shown and a debug build stops. A base text must therefore differ from its key.
+  빠진 글은 바탕 언어로 떨어진다 — 표에 없음 · 비워 둠 · (값이 드는 글) 컴파일러가 열쇠로 채움. 바탕에도 없으면 열쇠가 보이고 디버그 빌드는 멈춘다. 그래서 바탕 언어의 글은 열쇠와 달라야 한다.
+- **Check your catalogs with `PhraseForm`** — it reads one text and lists its values, particle markers and faults, so a build script and the app agree.
+  글 표는 `PhraseForm` 으로 검사한다 — 글 하나의 값 끼움 · 조사 표시 · 틀린 꼴을 읽어, 빌드 스크립트와 앱이 같은 답을 얻는다.
+
+In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` reads another language inside that task only; before `use` is called the language is Korean. Every process has its own current language, so a widget or another extension calls `use` itself.
+시험과 미리보기에서는 `CurrentLanguage.$override.withValue(.english) { … }` 가 그 일 안에서만 다른 언어로 읽는다 · `use` 를 부르기 전의 언어는 한국어다 · 지금 언어는 프로세스마다 하나라 위젯 같은 확장은 저마다 `use` 를 부른다.
 
 ## Versioning · 판
 
@@ -204,6 +237,10 @@ iOS · tvOS 에서 `DesignTokens` · `PreviewProtocol` 은 이 SDK 가 쓰는 �
   SDK 8.3.2 는 8.2.1 의 답을 되돌린다 — 거리 뒤에 말한 때는 뒤에 물건이 와도 8.2.1 처럼 읽는다: 「3년 전, 그리고 그저께 책을 샀다」는 다시 묻고(`conflict`), 「3년 전에 이사한 뒤 어제 책을 샀다」는 어제다(8.3.1 은 묻지 않고 3년 전으로 답했다). 8.3.0 이 말한 「이름씨를 꾸미기만 하는 때는 답이 아니다」는 이제 그 때가 거리보다 앞에 설 때만이다: 「3년 전에 2080년에 지은 집을 팔았다」는 다시 2080년, 「며칠 전에 작년 옷을 버렸다」는 다시 작년이고, 「2080년에 지은 집을 3년 전에 팔았다」는 그대로 3년 전이다. 공개 이름 · 형식 · 프로토콜 판 13 은 그대로다.
 - **SDK 8.3.3 reads a day word only where it is written as one word.** 「그 제품을 샀다」 and 「서류를 적어 제출했다」 say no time, so they ask (`noExpression`); earlier versions joined 「그 제」 and 「어 제」 across the space and answered the day before yesterday and yesterday. A day word is also no longer missed when the next word begins with 날 or 야: 「오늘 날씨 좋았어」 is today and 「어제 야근했어」 is yesterday, while 「오늘날」 and 「그제야」 are still not days. Public names, formats and protocol version 13 stay.
   SDK 8.3.3 은 날 낱말을 한 낱말로 붙여 쓴 자리에서만 읽는다 — 「그 제품을 샀다」 · 「서류를 적어 제출했다」는 때를 말하지 않았으므로 묻는다(`noExpression` — 앞 판은 빈칸 너머의 「그 제」 · 「어 제」를 이어 그제 · 어제로 답했다). 뒤 낱말이 「날」 · 「야」로 시작해도 날을 놓치지 않는다: 「오늘 날씨 좋았어」는 오늘이고 「어제 야근했어」는 어제다(「오늘날」 · 「그제야」는 그대로 날이 아니다). 공개 이름 · 형식 · 프로토콜 판 13 은 그대로다.
+- **SDK 8.4 adds `Phrases`** — your app's text in the language the person chose, from String Catalogs. `phrase(_:)` takes the names the catalog compiler generates, `CurrentLanguage` switches the language without a relaunch (only the screens that read it redraw, and choosing the same language again tells no one), `PhraseTable` looks up keys that come from data, `KoreanParticle` picks a Korean particle from the sound the text before it ends with, and `PhraseForm` reports the texts that would show wrong. A text missing in the current language falls to the base language. How to write the catalogs is under [Screen text](#screen-text--화면의-글).
+  SDK 8.4 는 제품 `Phrases` 를 더한다 — 글 표의 글을 사람이 고른 언어로. `phrase(_:)` 는 글 표 컴파일러가 낳은 이름을 받고 · `CurrentLanguage` 는 앱을 다시 켜지 않고 언어를 바꾸며(읽은 화면만 다시 그린다 · 같은 언어를 다시 골라도 알리지 않는다) · `PhraseTable` 은 자료에서 온 열쇠를 찾고 · `KoreanParticle` 은 앞 글의 끝소리로 조사를 고르고 · `PhraseForm` 은 잘못 보일 글을 알린다. 지금 언어에 빠진 글은 바탕 언어로 떨어진다. 글 표를 적는 법은 [화면의 글](#screen-text--화면의-글).
+- **SDK 8.4 also lets the spoken readers take the language of the sentence**: the five calls of `SpokenReading` (`read(_:language:now:zone:context:direction:)` · `day` · `end` · `ending` · `hasSpanSignal`) and the three of `SpokenPeople`. The language is a tag (`ko` · `ko-KR`), read by the rules of the model-words contract. For a language this SDK does not read, `read` answers `ask` with the new reason `unreadLanguage`, so it is told apart from a sentence that says no time (`noExpression`); the other calls answer nothing — nil, `false` or an empty list. The calls that take no language read Korean as before, with the same answers as 8.3.3. Formats and protocol version 13 stay.
+  SDK 8.4 의 말 읽기는 문장의 언어를 받는다 — `SpokenReading` 의 손 다섯(`read(_:language:now:zone:context:direction:)` · `day` · `end` · `ending` · `hasSpanSignal`)과 `SpokenPeople` 의 손 셋. 언어는 표지(`ko` · `ko-KR`)이고 말 이름 표의 규칙으로 읽는다. 읽을 줄 모르는 언어면 `read` 가 `ask` 와 새 까닭 `unreadLanguage` 로 답해, 때를 말하지 않은 문장(`noExpression`)과 가린다 — 나머지 손은 답하지 않는다(nil · 거짓 · 빈 목록). 언어를 받지 않는 손은 앞 판처럼 한국어로 읽고 8.3.3 과 답이 같다. 형식 · 프로토콜 판 13 은 그대로다.
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
   형식은 칸 더하기로 자란다 — 모르는 키는 보존해 되쓰고, 열린 낱말은 모르는 낱말도 그대로 든다 · 어느 폼팩터도 필수가 아니다(맥 전용 · iPad 전용 · TV 전용도 형식으로는 선다 — 짓지 못하는 조합(TV 전용 같은)은 프로젝트 도구가 거절할 수 있다).
 - **A major version freezes the contract**: the public surface a project uses keeps compiling across 8.x (source · file · wire compatibility — the gate diagnoses API breakage against the previous tag). Breaking changes only in the next major version; additions (new types · methods · fields with defaults that do not touch the wire) bump the minor — a new field in a message raises the protocol version, and raising a format version makes the reader refuse files the previous version wrote (a model-words table of the previous version still reads, but SDKs already released refuse the new one): both are major versions; fixes bump the patch.

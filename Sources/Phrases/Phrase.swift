@@ -14,9 +14,9 @@ import Foundation
 /// 한국어 글의 조사 표시(「{을|를}」)는 값을 끼운 뒤의 앞 글을 보고 고른다.
 public func phrase(_ resource: LocalizedStringResource) -> String {
     let code = CurrentLanguage.code
-    if let text = PhraseShelf.text(resource, in: code), text != resource.key || code != CurrentLanguage.base { return text }
+    if let found = PhraseShelf.find(resource, in: code), !found.isKey || code != CurrentLanguage.base { return found.text }
     let base = CurrentLanguage.base
-    if base != code, let text = PhraseShelf.text(resource, in: base), text != resource.key { return text }
+    if base != code, let found = PhraseShelf.find(resource, in: base), !found.isKey { return found.text }
     assertionFailure("글 표 「\(resource.table ?? PhraseShelf.defaultTable)」의 「\(resource.key)」에 바탕 언어(\(base.rawValue))의 글이 없다")
     return resource.key
 }
@@ -41,8 +41,8 @@ public struct PhraseTable: Sendable {
     public func text(_ key: String) -> String? {
         let resource = LocalizedStringResource(String.LocalizationValue(key), table: name, bundle: place)
         let code = CurrentLanguage.code
-        if let text = PhraseShelf.text(resource, in: code) { return text }
+        if let found = PhraseShelf.find(resource, in: code) { return found.text }
         let base = CurrentLanguage.base
-        return base == code ? nil : PhraseShelf.text(resource, in: base)
+        return base == code ? nil : PhraseShelf.find(resource, in: base)?.text
     }
 }
