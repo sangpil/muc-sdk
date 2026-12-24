@@ -31,7 +31,7 @@ extension SpanReader {
         func early(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.early.months).adding(.day, $1.early.days) } }
         func late(from a: D) -> D { steps.reduce(a) { $0.adding(.month, $1.late.months).adding(.day, $1.late.days) } }
 
-        /// 두 달이 넘는 때(나이 · 해 · 철)를 한 달에 못 미치게 가는가 — 그 때를 벗어나지 않으니 구간을 며칠 밀지 않고 말한 때가 답이다.
+        /// 두 달이 넘는 때(나이 · 해 · 철)를 한 달에 못 미치게 가는가 — 그러면 구간을 며칠 밀지 않고 말한 때를 답으로 낸다(끝 무렵에서 센 날은 그 때를 며칠 넘을 수 있다).
         func stays(in said: S) -> Bool {
             let a = said.from
             return a.adding(.month, 2) <= said.to && early(from: a) > a.adding(.month, -1) && late(from: a) < a.adding(.month, 1)
