@@ -81,7 +81,7 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 앞 거리와 이 때 사이가 이음 말뿐이면 나란한 두 일의 때다 — 뒤의 때를 이름씨의 때로 가리지 않는다.
+    /// 앞 거리와 이 때 사이가 잇거나 고르거나 고쳐 말하는 낱말뿐이면 뒤의 때를 이름씨의 때로 가리지 않는다.
     @Test(arguments: [
         ("3년 전, 그리고 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
         ("3년 전 그리고 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
@@ -96,8 +96,17 @@ extension SaidBaseTests {
         ("며칠 전, 그리고 어제 약을 먹었다", "2096-10-09..2096-10-09 exact relative none"),
         ("며칠 전과 어제 약을 먹었다", "2096-10-09..2096-10-09 exact relative none"),
         ("며칠 전, 그리고 작년 옷을 버렸다", "2095-01-01..2095-12-31 year relative none"),
+        ("3년 전이랑 그저께 우물을 청소했다", "2096-10-08..2096-10-08 exact relative none"),
+        ("3년 전 아니 그저께 우물을 청소했다", "2096-10-08..2096-10-08 exact relative none"),
+        ("3년 전, 아니 그저께 약을 먹었다", "2096-10-08..2096-10-08 exact relative none"),
+        ("3년 전이 아니라 그저께 우물을 청소했다", "2096-10-08..2096-10-08 exact relative none"),
+        ("두 달 전 아니다 어제 약을 먹었다", "2096-10-09..2096-10-09 exact relative none"),
+        ("3년 전이나 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
+        ("3년 전 또는 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
+        ("3년 전 아니면 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
+        ("사흘 전인가 어제 약을 먹었다", "ask:conflict{2096-10-07..2096-10-07,2096-10-09..2096-10-09}"),
     ])
-    func aTimeJoinedToADistanceIsNotTheNouns(_ sentence: String, _ expect: String) {
+    func aTimePairedWithADistanceIsNotTheNouns(_ sentence: String, _ expect: String) {
         #expect(told(sentence, context: .empty) == expect, "\(sentence)")
     }
 

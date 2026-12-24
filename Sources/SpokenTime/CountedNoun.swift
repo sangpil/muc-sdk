@@ -42,10 +42,13 @@ extension SpanReader {
         }
         let unread = SpanReader.ends(body, Rx.all(body, p.agoUnread)).filter(free)
         let agos = unread + times.filter(isAgo).map(\.hi).filter(free)
-        // 앞 거리와 이 때 사이가 이음 말뿐이면 나란한 두 일의 때다(「3년 전, 그리고 그저께 책을 샀다」 · 「3년 전과 그저께 …」)
+        // 앞 거리와 이 때 사이가 잇거나 고르거나 고쳐 말하는 낱말뿐이면 이 때는 이름씨의 때가 아니다(「3년 전, 그리고 그저께 책을 샀다」 · 「3년 전 아니 그저께 …」)
+        let paired = { (between: String) in
+            Rx.has(between, p.joinedToAgo) || Rx.has(between, p.stepInstead) || Rx.groups(between, p.choiceBetween)?.contains { !$0.isEmpty } ?? false
+        }
         let shares = { (m: Mention) in
             let before = agos.filter { $0 <= m.lo && !closed($0..<m.lo) }
-            return !before.isEmpty && !before.contains { Rx.has(String(sentence[$0..<m.lo]), p.joinedToAgo) }
+            return !before.isEmpty && !before.contains { paired(String(sentence[$0..<m.lo])) }
         }
         var stands = !unread.isEmpty
         for time in times.sorted(by: { ($0.mask.last?.upperBound ?? 0) > ($1.mask.last?.upperBound ?? 0) }) {
