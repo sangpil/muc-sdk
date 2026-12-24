@@ -337,8 +337,32 @@ struct DayReader: Sendable {
         for o in words.dayOffset where Rx.holds(text, o.word) {
             guard let m = Rx.first(text, o.word + p.dayWordGuard) else { continue }
             part = DayReader.at(SpanReader.stripped(text, m.range, in: t), in: t)
-            return add(.day, o.value).map(exact)
+            guard let day = add(.day, o.value) else { return nil }
+            return sameDay(day, part, after: String(text[..<m.range.lowerBound]), now: now) ?? exact(day)
         }
         return nil
     }
+
+    /// 해 · 달을 말한 때에 맞닿은(사이에 빈칸 · 「의 · 바로 · 딱」만) 날 낱말 = 그 해 · 그 달의 같은 날(「3년 전 오늘 · 작년 오늘 · 지난달의 어제」) — 그 달에 없는 날이면 그 달까지 · 어림한 때(「두세 해 전」)면 그 때까지.
+    ///   수식 없는 달(「12월 오늘」)과 다른 말에 이어진 「N년 뒤」(「입사하고 3년 뒤 오늘」)에는 잇지 않는다.
+    private func sameDay(_ day: Date, _ at: Range<Int>, after head: String, now: Date) -> Hit? {
+        guard let gap = Rx.first(head, p.dayHead)?.range else { return nil }
+        let said = head[..<gap.lowerBound].split(separator: " "), end = at.lowerBound - Rx.strip(String(head[gap])).count
+        for k in stride(from: min(DayReader.headWords, said.count), through: 1, by: -1) {
+            let near = said.suffix(k).joined(separator: " "), count = Rx.strip(near).count
+            guard var h = hit(near, now: now), !h.bare, SpanReader.joined(h.parts) == [0..<count] else { continue }
+            if let r = words.reach(near, "fromNow", p.fromNow), r.way != words.before, k < said.count { return nil }
+            h.parts = [(end - count)..<at.upperBound]
+            guard h.day.precision == .year || h.day.precision == .month, !h.fuzzy else { return h.day.precision == .exact ? nil : h }
+            // 날 낱말이 달 · 해를 넘으면(1월 1일의 「작년 어제」) 말한 해 · 달도 그만큼 옮긴다
+            let (ny, nm, _) = ymd(now), (dy, dm, dd) = ymd(day)
+            let months = h.day.year * 12 + (h.day.precision == .year ? nm : h.day.month) - 1 + (dy - ny) * 12 + dm - nm
+            let date = noon(months / 12, months % 12 + 1, dd), stands = ymd(date).2 == dd
+            h.day = stands ? make(date, .exact) : make(noon(months / 12, months % 12 + 1, 1), .month)
+            return h
+        }
+        return nil
+    }
+    /// 날 낱말에 맞닿은 때로 보는 낱말 수 — 「1 년 2 개월 전」까지.
+    private static let headWords = 5
 }

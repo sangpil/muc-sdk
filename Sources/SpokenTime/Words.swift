@@ -15,7 +15,7 @@ struct Words: Decodable, Sendable {
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
         let countWord, countUnit, compoundTen, compoundOne, roundTens, compoundNumber, farCompound, vagueNumber, vagueUnit, splitTens, splitSino, splitGlued, joinNative, joinSino, topicHead, metAfter, numberStart, monthCountWord, numberWord, notThisUnit, notThisWeek, notOneWeek, notFewDays, weekNoun, withinTail, durationLead, thisWithin: String
         let distCount, distTerm, distLink, distChain, distParts, fromNow, withinNow, agoMonth, periodLead, rateLink, spacedUnit: String
-        let weekDay, thisWeekday, lastWeekday, dayWordGuard: String
+        let weekDay, thisWeekday, lastWeekday, dayWordGuard, dayHead: String
         let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others, othersPerson, possessive, familyShared, personOwned, selfSaid: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String

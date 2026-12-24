@@ -130,6 +130,29 @@ extension SaidTimesTests {
         Said("지난 주에 심었다", "2040-10-01..2040-10-07 month relative none"),
     ])
     func dayWordsAreOneWord(_ r: Said) { r.check() }
+
+    /// 해 · 달을 말한 때에 맞닿은 날 낱말은 그 해 · 그 달의 같은 날이다 — 그 달에 없는 날이면 그 달까지 · 사이에 다른 말이 서거나 수식 없는 달이면 잇지 않는다.
+    @Test(arguments: [
+        Said("4년 전 오늘 우물을 팠다", "2036-10-10..2036-10-10 exact relative none"),
+        Said("작년 오늘 날씨도 추웠다", "2039-10-10..2039-10-10 exact relative none"),
+        Said("작년 오늘 야근하다 쓰러졌다", "2039-10-10..2039-10-10 exact relative none"),
+        Said("2033년 오늘 우물을 팠다", "2033-10-10..2033-10-10 exact relative none"),
+        Said("내년 오늘 만나자", "2041-10-10..2041-10-10 exact relative none", direction: .future),
+        Said("1년 뒤 오늘 만나자", "2041-10-10..2041-10-10 exact relative none", direction: .future),
+        Said("지난달 오늘 우물을 팠다", "2040-09-10..2040-09-10 exact relative none"),
+        Said("1년 2개월 전 오늘 우물을 팠다", "2039-08-10..2039-08-10 exact relative none"),
+        Said("작년의 오늘을 떠올린다", "2039-10-10..2039-10-10 exact relative none"),
+        Said("꼭 십 년 전 바로 어제 우물을 팠다", "2030-10-09..2030-10-09 exact relative none"),
+        Said("두세 해 전 오늘 우물을 팠다", "2037-01-01..2038-12-31 period relative soft"),
+        Said("작년 오늘이나 재작년 오늘 만났다", "ask:conflict", ["2039-10-10..2039-10-10", "2038-10-10..2038-10-10"]),
+        Said("4년 전 오늘부터 작년 오늘까지 섬에 살았다", "2036-10-10..2039-10-10 period relative none"),
+        Said("작년 어제 우물을 팠다", "2039-12-31..2039-12-31 exact relative none", now: "2041-01-01"),
+        Said("지난달 오늘 우물을 팠다", "2040-11-01..2040-11-30 month relative none", now: "2040-12-31"),
+        Said("작년에 산 옷을 오늘 입었다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("우물을 파고 4년 뒤 오늘 메웠다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("회비 9월 오늘 냈다", "2040-10-10..2040-10-10 exact relative none"),
+    ])
+    func sameDayOfThatYear(_ r: Said) { r.check() }
     /// 띄어 쓴 「엊 그제」도 말한 낱말 전부를 낸다.
     @Test func spacedDayWordPhrase() {
         guard case .span(let s) = spoken("엊 그제 심었다") else { Issue.record("때를 읽지 못했다"); return }
