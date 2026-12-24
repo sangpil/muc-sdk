@@ -40,7 +40,7 @@ public struct PhraseForm: Hashable, Sendable {
             public init(rawValue: String) { self.rawValue = rawValue }
             /// 글.
             public static let text = Kind(rawValue: "@")
-            /// 정수 — 그 언어의 천 단위 쉼표가 붙는다.
+            /// 정수 — 천 단위 쉼표가 붙는다(「2,026」). 해처럼 쉼표 없이 보일 수는 글로 지어 `@` 로 끼운다.
             public static let integer = Kind(rawValue: "lld")
             /// 이 SDK 가 아는 낱말 — 차례 그대로.
             public static let known: [Kind] = [.text, .integer]
@@ -59,7 +59,7 @@ public struct PhraseForm: Hashable, Sendable {
         public struct Reason: RawRepresentable, Codable, Hashable, Sendable {
             public let rawValue: String
             public init(rawValue: String) { self.rawValue = rawValue }
-            /// 번호가 없다 — 「%(name)@」 · 「%@」 · 「%lld」.
+            /// 번호가 없다 — 「%(name)@」 · 「%@」 · 「%lld」. 번호는 1부터다(「%0$(name)@」도 없는 것이다).
             public static let unnumbered = Reason(rawValue: "unnumbered")
             /// 이름이 없다 — 「%1$@」.
             public static let unnamed = Reason(rawValue: "unnamed")
@@ -67,16 +67,22 @@ public struct PhraseForm: Hashable, Sendable {
             public static let misplacedNumber = Reason(rawValue: "misplacedNumber")
             /// 모르는 값 꼴 — 「%1$(ratio)f」. 소수 · 때 · 돈은 글로 지어 `@` 로 끼운다.
             public static let unknownKind = Reason(rawValue: "unknownKind")
-            /// 같은 번호가 이름이나 꼴이 다른 값을 가리킨다 — 「%1$(a)@ %1$(b)lld」.
+            /// 번호와 이름이 하나씩 짝이 아니다 — 「%1$(a)@ %1$(b)@」 · 「%1$(a)@ %2$(a)@」 — 거나 한 값의 꼴이 둘이다 — 「%1$(a)@ %1$(a)lld」.
             public static let conflictingSlots = Reason(rawValue: "conflictingSlots")
             /// 값이 드는 글의 홀로 선 「%」 — 「%%」 로 적는다.
             public static let barePercent = Reason(rawValue: "barePercent")
             /// 여러 말 꼴의 갈래 밖에 적힌 「%arg」.
             public static let strayArgument = Reason(rawValue: "strayArgument")
-            /// 닫힌 목록(`KoreanParticle.markers`)에 없는 조사 표시 — 「{를|을}」.
+            /// 닫힌 목록(`KoreanParticle.markers`)에 없는 조사 표시 — 「{를|을}」 · 한쪽 괄호가 빠진 「{을|를」.
             public static let unknownParticle = Reason(rawValue: "unknownParticle")
+            /// 값 끼움이 되다 만 토막 — 「%1(name)@」 · 「%1$(name)」 · 「% 1$(name)@」. 값이 끼지 않고 글자 그대로 나온다.
+            public static let brokenSlot = Reason(rawValue: "brokenSlot")
+            /// 값이 들지 않는 글의 「%%」 — 두 글자가 그대로 보인다. 「%」 하나로 적는다.
+            public static let doubledPercent = Reason(rawValue: "doubledPercent")
             /// 이 SDK 가 아는 낱말 — 차례 그대로.
-            public static let known: [Reason] = [.unnumbered, .unnamed, .misplacedNumber, .unknownKind, .conflictingSlots, .barePercent, .strayArgument, .unknownParticle]
+            public static let known: [Reason] = [
+                .unnumbered, .unnamed, .misplacedNumber, .unknownKind, .conflictingSlots, .barePercent, .strayArgument, .unknownParticle, .brokenSlot, .doubledPercent,
+            ]
             public init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
             public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
         }
@@ -92,59 +98,82 @@ struct PhraseFormReader {
 
     private var rest: Substring
     private let inSubstitution: Bool
-    private var barePercents: [PhraseForm.Fault] = []
+    /// 값이 드는 글인가 — 바르든 틀리든 값 끼움이 하나라도 섰다. 값이 들면 「%」 를 「%%」 로 적고, 들지 않으면 글자 그대로 「%」 로 적는다.
+    private var takesValues: Bool
+    private var singles: [PhraseForm.Fault] = []
+    private var doubles: [PhraseForm.Fault] = []
 
     init(_ text: String, inSubstitution: Bool) {
         rest = text[...]
         self.inSubstitution = inSubstitution
+        takesValues = inSubstitution
     }
 
     mutating func read() {
-        while let next = rest.firstIndex(where: { $0 == "%" || $0 == "{" }) {
+        while let next = rest.firstIndex(where: { "%{$|".contains($0) }) {
             rest = rest[next...]
-            if rest.first == "%" { readValue() } else { readBrace() }
+            switch rest.first {
+            case "%": readValue()
+            case "$": readLoose(/\$\([^()%]*\)(?:@|l{0,2}d)?/, .brokenSlot)     // 「%」 가 빠진 값 끼움
+            case "|": readLoose(/\|[^{}|\s]*\}/, .unknownParticle)             // 여는 괄호가 빠진 조사 표시
+            default: readBrace()
+            }
         }
-        // 값이 들지 않는 글의 「%」 는 글자다 — 값이 드는 글에서만 「%%」 로 적는다
-        if !slots.isEmpty || !substitutions.isEmpty || inSubstitution { faults += barePercents }
+        faults += takesValues ? singles : doubles
     }
 
     // MARK: 값 끼움
 
     private mutating func readValue() {
-        if rest.hasPrefix("%%") { rest = rest.dropFirst(2); return }
+        if rest.hasPrefix("%%") {
+            doubles.append(.init(text: "%%", reason: .doubledPercent))
+            rest = rest.dropFirst(2)
+            return
+        }
         if rest.hasPrefix("%arg") {
             if !inSubstitution { faults.append(.init(text: "%arg", reason: .strayArgument)) }
+            takesValues = true
             rest = rest.dropFirst(4)
             return
         }
         if let match = rest.prefixMatch(of: /%(?:[0-9]+\$)?#@(?<name>[^@%]+)@/) {
             substitutions.append(String(match.output.name))
+            takesValues = true
             rest = rest[match.range.upperBound...]
             return
         }
         let slot = /%(?:(?<number>[0-9]+)\$)?(?:\((?<name>[^()%]*)\))?(?:(?<late>[0-9]+)\$)?(?<flags>[-+#0' ]*[0-9]*(?:\.[0-9]*)?)(?<kind>(?:hh|h|ll|l|q|L|z|t|j)?[@a-zA-Z])/
-        guard let match = rest.prefixMatch(of: slot) else {
-            barePercents.append(.init(text: "%", reason: .barePercent))
-            rest = rest.dropFirst()
-            return
-        }
+        guard let match = rest.prefixMatch(of: slot) else { return readPercent() }
         let out = match.output, written = String(out.0)
-        let marked = out.number != nil || out.name != nil || out.late != nil
         // 「100% full」 — 빈칸 뒤의 글자는 번호도 이름도 없으면 값 꼴이 아니라 글이다
-        if !marked, out.flags.contains(" ") {
-            barePercents.append(.init(text: "%", reason: .barePercent))
-            rest = rest.dropFirst()
-            return
-        }
+        if out.number == nil, out.name == nil, out.late == nil, out.flags.contains(" ") { return readPercent() }
+        takesValues = true
         rest = rest[match.range.upperBound...]
         let kind = PhraseForm.Slot.Kind(rawValue: String(out.flags + out.kind))
         if out.late != nil { return faults.append(.init(text: written, reason: .misplacedNumber)) }
         guard let number = out.number.flatMap({ Int($0) }), number > 0 else { return faults.append(.init(text: written, reason: .unnumbered)) }
-        guard let name = out.name, !name.isEmpty else { return faults.append(.init(text: written, reason: .unnamed)) }
+        guard let name = out.name.map(String.init), !name.isEmpty else { return faults.append(.init(text: written, reason: .unnamed)) }
         guard PhraseForm.Slot.Kind.known.contains(kind) else { return faults.append(.init(text: written, reason: .unknownKind)) }
-        let found = PhraseForm.Slot(number: number, name: String(name), kind: kind)
-        if slots.contains(where: { $0.number == number && $0 != found }) { return faults.append(.init(text: written, reason: .conflictingSlots)) }
+        let found = PhraseForm.Slot(number: number, name: name, kind: kind)
+        if slots.contains(where: { ($0.number == number || $0.name == name) && $0 != found }) { return faults.append(.init(text: written, reason: .conflictingSlots)) }
         slots.append(found)
+    }
+
+    /// 값 끼움으로 읽히지 않는 「%」 — 되다 만 값 끼움이거나, 글자 「%」 다(「100% (전체)」 · 「50% $5」).
+    private mutating func readPercent() {
+        let afterDigit = rest.startIndex > rest.base.startIndex && rest.base[rest.base.index(before: rest.startIndex)].isNumber
+        let broken = rest.prefixMatch(of: /%[-+#' ]*[0-9]*\$ *(?:\([^()%]*\)(?: *(?:@|l{0,2}d))?|\([^()%\s]*)/)
+            ?? rest.prefixMatch(of: /%[-+#']*[0-9]+\$/)
+            ?? rest.prefixMatch(of: /%[0-9 ]*\([^()%]*\) *(?:@|l{0,2}d\b)/)
+            ?? (afterDigit ? nil : rest.prefixMatch(of: /%[0-9]*\([^()%]*\)/))
+        if let broken {
+            faults.append(.init(text: String(broken.output), reason: .brokenSlot))
+            takesValues = true
+            rest = rest[broken.range.upperBound...]
+        } else {
+            singles.append(.init(text: "%", reason: .barePercent))
+            rest = rest.dropFirst()
+        }
     }
 
     // MARK: 조사 표시
@@ -153,13 +182,21 @@ struct PhraseFormReader {
         if let pair = KoreanParticle.pair(leading: rest) {
             particles.append(pair.marker)
             rest = rest.dropFirst(pair.marker.count)
+        } else if rest.prefixMatch(of: /\{[^{}|]*\|[^{}]*\}/) != nil {
+            readLoose(/\{[^{}|]*\|[^{}]*\}/, .unknownParticle)
+        } else {
+            readLoose(/\{[^{}|\s]*\|[^{}|\s]*/, .unknownParticle)                 // 닫는 괄호가 빠진 조사 표시
+        }
+    }
+
+    /// 틀린 토막이면 알리고 건너뛴다 — 아니면 글자 하나를 지난다.
+    private mutating func readLoose(_ pattern: Regex<Substring>, _ reason: PhraseForm.Fault.Reason) {
+        guard let match = rest.prefixMatch(of: pattern) else {
+            rest = rest.dropFirst()
             return
         }
-        if let match = rest.prefixMatch(of: /\{[^{}|]*\|[^{}]*\}/) {
-            faults.append(.init(text: String(match.output), reason: .unknownParticle))
-            rest = rest[match.range.upperBound...]
-            return
-        }
-        rest = rest.dropFirst()
+        faults.append(.init(text: String(match.output), reason: reason))
+        if reason == .brokenSlot { takesValues = true }
+        rest = rest[match.range.upperBound...]
     }
 }

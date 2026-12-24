@@ -100,7 +100,7 @@ public enum KoreanParticle {
         /// 소리로 읽지 않는 끝 글자 — 빈칸 · 닫는 괄호 · 낫표 · 따옴표.
         private static func isPassedOver(_ scalar: Unicode.Scalar) -> Bool {
             switch scalar {
-            case ")", "]", "」", "』", "\u{201D}", "\u{2019}", "\"", "'", "\t": true
+            case ")", "]", "」", "』", "\u{201D}", "\u{2019}", "\"", "'", "\t", "\u{200B}": true
             default: scalar.properties.generalCategory == .spaceSeparator
             }
         }

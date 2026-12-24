@@ -27,6 +27,15 @@ struct LanguageChoiceTests {
         #expect(CurrentLanguage.resolve(.fixed(chinese), of: three, device: ["ko-KR"]) == chinese)
     }
 
+    /// 표지의 글자가 달라도 시스템이 같은 말로 보는 것은 맞은 것이고, 글자 갈래가 다른 것은 맞지 않은 것이다.
+    @Test func theSystemDecidesWhatMatches() {
+        let shipped = ProjectLanguages(base: .korean, shipping: ["ko", "zh-Hant", "no", "en"].map(LanguageCode.init(rawValue:)))
+        for (device, want) in [("yue-Hant-HK", "zh-Hant"), ("nb-NO", "no"), ("ko_KR", "ko"), ("zh-Hans-CN", "en"), ("xx", "en"), ("", "en")] {
+            #expect(CurrentLanguage.resolve(.system, of: shipped, device: [device]).rawValue == want, "\(device)")
+        }
+        #expect(CurrentLanguage.resolve(.system, of: shipped, device: ["zh-Hans-CN", "ko-KR"]) == .korean)
+    }
+
     @Test func aFixedLanguageWinsWhenItShips() {
         #expect(CurrentLanguage.resolve(.fixed(.english), of: both, device: ["ko-KR"]) == .english)
         #expect(CurrentLanguage.resolve(.fixed(japanese), of: both, device: ["ko-KR"]) == .korean)
@@ -74,6 +83,18 @@ struct LanguageChoiceTests {
         #expect(before == "정원" && !told.raised, "같은 언어를 다시 골랐는데 화면에 알렸다")
         CurrentLanguage.shared.use(.fixed(.english), of: both, device: ["ko-KR"])
         #expect(told.raised && phrase(.Garden.title) == "Garden")
+    }
+
+    /// 바탕 언어로 떨어진 글은 바탕 언어가 바뀔 때도 다시 그려진다.
+    @Test func aReaderThatFellToTheBaseIsToldWhenTheBaseChanges() {
+        defer { Self.restore() }
+        CurrentLanguage.shared.use(.fixed(.english), of: both, device: ["ko-KR"])
+        let told = Told(), untouched = Told()
+        let fell = withObservationTracking { phrase(.Garden.onlyBase) } onChange: { told.raise() }
+        let own = withObservationTracking { phrase(.Garden.title) } onChange: { untouched.raise() }
+        CurrentLanguage.shared.use(.fixed(.english), of: ProjectLanguages(base: .english, shipping: [.english]), device: ["ko-KR"])
+        #expect(fell == "옮기지 않은 글" && own == "Garden" && told.raised && !untouched.raised)
+        #expect(CurrentLanguage.base == .english && CurrentLanguage.code == .english)
     }
 
     @Test func anOverrideDoesNotFollowTheScreen() {

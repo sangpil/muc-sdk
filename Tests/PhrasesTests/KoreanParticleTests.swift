@@ -21,6 +21,7 @@ struct KoreanParticleTests {
         #expect(object("강당(별관)") == "을" && object("“나무”") == "를" && object("[연못]") == "을" && object("'나무'") == "를" && object("\"연못\"") == "을")
         #expect(toward("12월 19일 (금)") == "으로" && toward("『집』") == "으로" && toward("물 줌 ") == "으로")
         #expect(object("「10」") == "을" && toward("(제주로)") == "로")
+        for space in ["\t", "\u{A0}", "\u{2003}", "\u{200B}", "\u{3000}"] { #expect(object("연못\(space)") == "을") }
     }
 
     @Test func numbersAreReadAloud() {

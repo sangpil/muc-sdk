@@ -22,7 +22,17 @@ struct PhraseTests {
     @Test func aMissingTranslationFallsToTheBase() {
         #expect(speaking(.english) { phrase(.Garden.onlyBase) } == "옮기지 않은 글")
         #expect(speaking(.english) { phrase(.Garden.onlyBaseWithName(name: "책")) } == "책은 옮기지 않은 글")
+        #expect(speaking(.english) { phrase(.Garden.leftBlank) } == "비워 둔 글")
+        #expect(speaking(.english) { phrase(.Garden.leftBlankWithName(name: "책")) } == "책은 비워 둔 글")
     }
+
+    #if os(macOS) && DEBUG && compiler(>=6.2)
+    /// 바탕 언어에도 없는 글은 화면이 비지 않게 열쇠를 돌려주지만, 디버그 빌드는 그 자리에서 멈춰 알린다.
+    @Test func aTextMissingInTheBaseStopsADebugBuild() async {
+        #expect(speaking(.english) { phrase(.Garden.onlyEnglish) } == "Not written yet")
+        await #expect(processExitsWith: .failure) { _ = phrase(.Garden.onlyEnglish) }
+    }
+    #endif
 
     /// 어순이 다른 언어에서도 번호가 값을 가리킨다.
     @Test func orderAndPlurals() {
@@ -40,6 +50,24 @@ struct PhraseTests {
         }
     }
 
+    /// 수에는 천 단위 쉼표가 붙는다 — 해처럼 쉼표 없이 보일 수는 글로 끼운다.
+    @Test func numbersAreGrouped() {
+        #expect(speaking(.korean) { phrase(.Garden.daysLeft(days: 2026)) } == "2,026일 남음")
+        #expect(speaking(.english) { phrase(.Garden.daysLeft(days: 2026)) } == "2,026 days left")
+        #expect(speaking(.korean) { phrase(.Garden.until(when: "2026")) } == "2026으로 미뤘어요")
+    }
+
+    /// 기기마다 다른 글 — 시스템이 이 기기의 것을 고른다.
+    @Test func textsThatDifferByDevice() {
+        #if os(macOS)
+        let want = (ko: "클릭하세요", en: "Click")
+        #else
+        let want = (ko: "누르세요", en: "Tap")
+        #endif
+        #expect(speaking(.korean) { phrase(.Garden.choose) } == want.ko && speaking(.english) { phrase(.Garden.choose) } == want.en)
+        #expect(speaking(.korean) { phrase(.Garden.chooseNamed(name: "연못")) } == "연못을 \(want.ko)" && speaking(.english) { phrase(.Garden.chooseNamed(name: "Pond")) } == "\(want.en) Pond")
+    }
+
     @Test func bracesThatAreNotMarkersStay() {
         #expect(speaking(.korean) { phrase(.Garden.braces) } == "{그대로} 두는 괄호")
         #expect(speaking(.english) { phrase(.Garden.braces) } == "{kept} braces")
@@ -53,5 +81,38 @@ struct PhraseTests {
         #expect(speaking(.english) { names.text("Moss") } == "이끼")
         #expect(speaking(.english) { names.text("Unheard") } == nil)
         #expect(speaking(.english) { names.text("water.full") } == "100% water")
+        #expect(speaking(.english) { names.text("Fern") } == "고사리")
+        #expect(speaking(.korean) { names.text("Reed") } == nil && speaking(.english) { names.text("Reed") } == "Reed")
+    }
+
+    /// 여러 스레드가 다른 언어로 함께 불러도 섞이지 않는다.
+    @Test func manyAtOnce() async {
+        let wrong = await withTaskGroup(of: Bool.self) { group in
+            for i in 0..<4_000 {
+                group.addTask {
+                    let korean = i % 2 == 0, days = i % 900 + 2
+                    return speaking(korean ? .korean : .english) {
+                        phrase(.Garden.title) != (korean ? "정원" : "Garden") || phrase(.Garden.daysLeft(days: days)) != (korean ? "\(days)일 남음" : "\(days) days left")
+                    }
+                }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(wrong == 0)
+    }
+
+    /// 화면 한 장이 글을 수백 번 푼다 — 최적화하지 않은 빌드에서도 상수는 1µs · 값이 드는 글은 100µs 를 넘지 않는다.
+    @Test func phrasesAreCheapInADebugBuild() {
+        /// 묶음 하나를 한 번에 쉬지 않고 돈 가장 빠른 값 — 바쁜 기기에서는 잣대 안에 들 때까지 다시 잰다.
+        func fastest(_ count: Int, within limit: Duration, _ body: () -> Void) -> Duration {
+            var best = Duration.seconds(1)
+            for _ in 0..<200 where best > limit { best = min(best, ContinuousClock().measure { for _ in 0..<count { body() } } / count) }
+            return best
+        }
+        speaking(.korean) {
+            let constant = fastest(500, within: .microseconds(1)) { _ = phrase(.Garden.title) }
+            let value = fastest(50, within: .microseconds(100)) { _ = phrase(.Garden.moved(name: "연꽃", place: "부산")) }
+            #expect(constant <= .microseconds(1) && value <= .microseconds(100), "상수 \(constant) · 값 끼움 \(value)")
+        }
     }
 }

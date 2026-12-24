@@ -59,13 +59,13 @@ public final class CurrentLanguage: Observable, Sendable {
     /// 기기의 언어 가운데 싣는 것이 하나도 없으면 영어(싣지 않으면 바탕 언어)다.
     public static func resolve(_ choice: LanguageChoice, of languages: ProjectLanguages, device: [String]) -> LanguageCode {
         if case .fixed(let code) = choice, languages.shipping.contains(code) { return code }
-        // 시스템은 맞는 언어가 없으면 목록의 첫 언어를 준다 — 맞은 것인지 먼저 가른다
-        let wanted = Set(device.compactMap { Locale.Language(identifier: $0).languageCode })
-        guard languages.shipping.contains(where: { Locale.Language(identifier: $0.rawValue).languageCode.map(wanted.contains) ?? false }) else {
-            return languages.shipping.contains(.english) ? .english : languages.base
-        }
-        return Bundle.preferredLocalizations(from: languages.shipping.map(\.rawValue), forPreferences: device).first.map(LanguageCode.init(rawValue:)) ?? languages.base
+        let picked = Bundle.preferredLocalizations(from: [unmatched] + languages.shipping.map(\.rawValue), forPreferences: device).first
+        if let picked, picked != unmatched { return LanguageCode(rawValue: picked) }
+        return languages.shipping.contains(.english) ? .english : languages.base
     }
+
+    /// 어느 언어와도 맞지 않는 표지(ISO 639 「말이 아님」) — 시스템은 맞는 언어가 없으면 목록의 첫 것을 주므로, 맨 앞에 두면 「맞는 것이 없음」이 드러난다.
+    private static let unmatched = "zxx"
 }
 
 /// 잠금 하나로 지키는 값 — 화면과 뒤 일이 함께 읽고 쓴다.
