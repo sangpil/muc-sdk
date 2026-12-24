@@ -444,10 +444,14 @@ const englishSelfOK = JSON.stringify(englishSample.map((l) => l.line)) === JSON.
 if (!englishSelfOK) failures.push(`⑪ 영어 낱말 가르기 자체 시험 어긋남 — 잡힌 줄 [${englishSample.map((l) => l.line).join(" · ")}]`);
 const englishHits = [];
 let englishFiles = 0;
+let englishUnpaired = 0;
 for (const m of resourced) {
   const folder = join(ROOT, "Sources", m, "English");
   const resource = join(ROOT, "Sources", m, "Resources", "words.en.json");
-  if (existsSync(folder) !== existsSync(resource)) failures.push(`⑪ ${m} 의 영어 폴더와 words.en.json 이 짝이 아닙니다`);
+  if (existsSync(folder) !== existsSync(resource)) {
+    englishUnpaired += 1;
+    failures.push(`⑪ ${m} 의 영어 폴더와 words.en.json 이 짝이 아닙니다`);
+  }
   if (!existsSync(folder) || !existsSync(resource)) continue;
   // 자원 열쇠 이름 · 자원 파일의 이름과 꼴
   const allowed = new Set([...resourceKeys(JSON.parse(readFileSync(resource, "utf8"))), "words.en", "json"]);
@@ -458,7 +462,7 @@ for (const m of resourced) {
 }
 if (!englishFiles) failures.push("⑪ 잰 영어 읽개 파일 0 — `Sources/*/English/` 와 words.en.json 의 자리를 확인하세요");
 if (englishHits.length) failures.push(`⑪ 영어 읽개 코드의 글자 리터럴에 낱말 ${englishHits.length} — 낱말은 자원 파일로:\n    ${englishHits.join("\n    ")}`);
-console.log(`  ${englishHits.length || !englishSelfOK || !englishFiles ? "✗" : "✓"} ⑪ 영어 읽개의 낱말은 자원에만 — 파일 ${englishFiles} · 글자 리터럴의 낱말 ${englishHits.length}`);
+console.log(`  ${englishHits.length || englishUnpaired || !englishSelfOK || !englishFiles ? "✗" : "✓"} ⑪ 영어 읽개의 낱말은 자원에만 — 파일 ${englishFiles} · 글자 리터럴의 낱말 ${englishHits.length}`);
 
 if (failures.length) {
   for (const f of failures) console.error(`✗ ${f}`);
