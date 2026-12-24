@@ -29,61 +29,79 @@ struct EnglishWords: Decodable, Sendable {
     }
     struct Event: Decodable, Sendable { let key: String; let shape: String }
 
+    /// 낱말의 값 — 수 · 달 · 요일 · 계절 · 단위 · 나잇대 · 토막.
+    struct Values: Decodable, Sendable {
+        var numbers: [String: Int], months: [String: Int], weekdays: [String: Int], seasons: [String: Int]
+        var units: [String: Int], bands: [String: Int], parts: [String: Int]
+    }
+    /// 글을 가르는 꼴 — 따옴표 · 마디 · 고친 말 · 「since」.
+    struct Frame: Decodable, Sendable {
+        var quotes: String, clauseEnd: String, clauseStart: String
+        var correction: String, correctionGap: String
+        var since: String, sinceWord: String, thisBefore: String
+        /// 견줌에 딸려 가려지면 안 되는 날(그 문장은 묻는다).
+        var comparedDate: String
+    }
+    /// 문장의 시제와 임자말.
+    struct Tense: Decodable, Sendable {
+        var past: String, future: String
+        /// 지난 일 낱말이 곁에 있어도 앞일일 수 있는 낱말(초대 · 약속 · 현재형 일정).
+        var prospective: String
+        /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
+        var subjectless: String
+    }
+    /// 토막의 앞뒤 낱말 — 상한 · 꾸밈 · 흐림 · 연대가 아니게 하는 말.
+    struct Around: Decodable, Sendable {
+        var bounded: String, descriptiveBefore: String, asOf: String, possessiveAfter: String
+        var determinerBefore: String, nounAfter: String, relative: String
+        var softWord: String, softBefore: String, softAfter: String
+        var notDecade: String
+    }
+    /// 누구의 일인가 · 나이.
+    struct People: Decodable, Sendable {
+        var firstPerson: String, otherPerson: String, othersEvent: String, firstChild: String, notAge: String
+        /// 마디 첫머리의 「at 25」 뒤에 설 수 있는 것(나를 이르는 말 · 글 끝) · 「at 25」 를 값으로 만드는 낱말.
+        var selfSubject: String, notAgeValue: String
+    }
+    /// 길이와 끝.
+    struct Lengths: Decodable, Sendable {
+        /// 하지 않은 일 — 그 문장의 길이로는 끝을 세지 않는다.
+        var negation: String
+        var nights: String
+        /// 둘 가운데 하나인 박 수 — 고르지 않는다.
+        var nightsRange: String
+        var forLength: String, untilNow: String, spanSignal: String
+    }
+
     var normalize: [String: String]
     var fragments: [String: String]
-    var numbers: [String: Int]
-    var months: [String: Int]
-    var weekdays: [String: Int]
-    var seasons: [String: Int]
-    var units: [String: Int]
-    var bands: [String: Int]
-    var parts: [String: Int]
     var events: [Event]
-    var quotes: String
-    var clauseEnd: String
-    var clauseStart: String
-    var past: String
-    var future: String
-    var correction: String
-    /// 지난 일 낱말이 곁에 있어도 앞일일 수 있는 낱말(초대 · 약속 · 현재형 일정).
-    var prospective: String
-    /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
-    var subjectless: String
-    var thisBefore: String
-    /// 견줌에 딸려 가려지면 안 되는 날(그 문장은 묻는다).
-    var comparedDate: String
-    var correctionGap: String
-    var since: String
-    var sinceWord: String
-    var bounded: String
-    var descriptiveBefore: String
-    var asOf: String
-    var possessiveAfter: String
-    var determinerBefore: String
-    var nounAfter: String
-    var relative: String
-    var softWord: String
-    var softBefore: String
-    var softAfter: String
-    var firstPerson: String
-    var otherPerson: String
-    var othersEvent: String
-    var firstChild: String
-    var notAge: String
-    /// 마디 첫머리의 「at 25」 뒤에 설 수 있는 것(나를 이르는 말 · 글 끝) · 「at 25」 를 값으로 만드는 낱말.
-    var selfSubject: String
-    var notAgeValue: String
-    /// 하지 않은 일 — 그 문장의 길이로는 끝을 세지 않는다.
-    var negation: String
-    var notDecade: String
     var rules: [Rule]
-    var nights: String
-    /// 둘 가운데 하나인 박 수 — 고르지 않는다.
-    var nightsRange: String
-    var forLength: String
-    var untilNow: String
-    var spanSignal: String
     var leftovers: [String]
+    var values: Values
+    var frame: Frame
+    var tense: Tense
+    var around: Around
+    var people: People
+    var lengths: Lengths
+
+    private enum Key: String, CodingKey { case normalize, fragments, events, rules, leftovers }
+
+    /// 자원의 칸은 한 겹이다 — 묶음마다 제 칸을 같은 자리에서 읽는다.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        normalize = try c.decode([String: String].self, forKey: .normalize)
+        fragments = try c.decode([String: String].self, forKey: .fragments)
+        events = try c.decode([Event].self, forKey: .events)
+        rules = try c.decode([Rule].self, forKey: .rules)
+        leftovers = try c.decode([String].self, forKey: .leftovers)
+        values = try Values(from: decoder)
+        frame = try Frame(from: decoder)
+        tense = try Tense(from: decoder)
+        around = try Around(from: decoder)
+        people = try People(from: decoder)
+        lengths = try Lengths(from: decoder)
+    }
 
     static var resourceURL: URL? { Bundle.module.url(forResource: "words.en", withExtension: "json") }
 
@@ -103,13 +121,13 @@ struct EnglishWords: Decodable, Sendable {
         for i in w.rules.indices { w.rules[i].shape = try fill(w.rules[i].shape) }
         w.events = try w.events.map { Event(key: $0.key, shape: try fill("{" + $0.shape + "}")) }
         w.leftovers = try w.leftovers.map(fill)
-        w.comparedDate = try fill(w.comparedDate)
-        w.prospective = try fill(w.prospective)
-        w.nights = try fill(w.nights)
-        w.nightsRange = try fill(w.nightsRange)
-        w.forLength = try fill(w.forLength)
-        w.untilNow = try fill(w.untilNow)
-        w.spanSignal = try fill(w.spanSignal)
+        w.frame.comparedDate = try fill(w.frame.comparedDate)
+        w.tense.prospective = try fill(w.tense.prospective)
+        w.lengths.nights = try fill(w.lengths.nights)
+        w.lengths.nightsRange = try fill(w.lengths.nightsRange)
+        w.lengths.forLength = try fill(w.lengths.forLength)
+        w.lengths.untilNow = try fill(w.lengths.untilNow)
+        w.lengths.spanSignal = try fill(w.lengths.spanSignal)
         return w
     }
 
@@ -118,11 +136,11 @@ struct EnglishWords: Decodable, Sendable {
         if let n = Int(text) { return n }
         var sum = 0
         for word in text.split(whereSeparator: { $0 == " " || $0 == "-" }) {
-            guard let n = numbers[String(word)] else { return nil }
+            guard let n = values.numbers[String(word)] else { return nil }
             sum += n
         }
         return sum > 0 ? sum : nil
     }
-    func month(_ text: String) -> Int? { months[text.trimmingCharacters(in: CharacterSet(charactersIn: "."))] }
-    func unit(_ text: String) -> DistanceUnit? { units[text].flatMap(DistanceUnit.init(rawValue:)) }
+    func month(_ text: String) -> Int? { values.months[text.trimmingCharacters(in: CharacterSet(charactersIn: "."))] }
+    func unit(_ text: String) -> DistanceUnit? { values.units[text].flatMap(DistanceUnit.init(rawValue:)) }
 }

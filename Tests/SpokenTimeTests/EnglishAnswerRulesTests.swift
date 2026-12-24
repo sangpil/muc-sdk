@@ -4,10 +4,10 @@ import Testing
 
 // 영어 답 규칙 — 규칙 한 줄마다 문장 셋. 답은 「첫 날..끝 날 규칙 soft|none」 · 묻기 「ask:까닭[:키]」. 기준 시각 2040-10-10(수요일).
 
-private let born: SpokenReading.Context = .init(birth: day("2000-05-10"))
-private let lived: SpokenReading.Context = .init(birth: day("2000-05-10"), anchors: [
-    .init(key: "wedding", start: day("2025-06-14")), .init(key: "childbirth", start: day("2030-02-02")),
-    .init(key: "retirement", start: day("2038-03-31")), .init(key: "first-job", start: day("2022-01-03")),
+private let born: SpokenReading.Context = .init(birth: day("1980-05-10"))
+private let lived: SpokenReading.Context = .init(birth: day("1980-05-10"), anchors: [
+    .init(key: "wedding", start: day("2015-06-14")), .init(key: "childbirth", start: day("2018-02-02")),
+    .init(key: "retirement", start: day("2038-03-31")), .init(key: "first-job", start: day("2012-01-03")),
 ])
 
 private func ruled(_ sentence: String, _ context: SpokenReading.Context, direction: SpokenReading.Direction = .past) -> String {
@@ -120,14 +120,14 @@ private func life(_ from: String, _ to: String? = nil) -> String { "\(from)..\(t
     }
 
     @Test func agesCountFromBirthdays() {
-        let at25 = "2025-05-10..2026-05-09 age none"
+        let at25 = "2005-05-10..2006-05-09 age none"
         rows([("I learned to swim at 25.", at25), ("When I was 25 I moved.", at25), ("At age 25 I baked my first loaf.", at25)], born)
         rows([
-            ("I kept bees in my twenties.", soft("2020-05-10", "2030-05-09", "ageBand")),
-            ("I kept bees in my early twenties.", soft("2020-05-10", "2024-05-09", "ageBand")),
-            ("I kept bees in my mid twenties.", soft("2024-05-10", "2027-05-09", "ageBand")),
-            ("I kept bees in my late twenties.", soft("2027-05-10", "2030-05-09", "ageBand")),
-            ("I kept bees in my teens.", soft("2013-05-10", "2020-05-09", "ageBand")),
+            ("I kept bees in my twenties.", soft("2000-05-10", "2010-05-09", "ageBand")),
+            ("I kept bees in my early twenties.", soft("2000-05-10", "2004-05-09", "ageBand")),
+            ("I kept bees in my mid twenties.", soft("2004-05-10", "2007-05-09", "ageBand")),
+            ("I kept bees in my late twenties.", soft("2007-05-10", "2010-05-09", "ageBand")),
+            ("I kept bees in my teens.", soft("1993-05-10", "2000-05-09", "ageBand")),
             ("The year I turned 25 was busy.", "ask:conflict"),
         ], born)
         rows([
@@ -145,69 +145,69 @@ private func life(_ from: String, _ to: String? = nil) -> String { "\(from)..\(t
 
     @Test func aDayAtAnEvent() {
         rows([
-            ("We danced the day we got married.", life("2025-06-14")), ("It rained when we got married.", life("2025-06-14")),
-            ("It rained on my wedding day.", life("2025-06-14")), ("We wept the day our daughter was born.", life("2030-02-02")),
+            ("We danced the day we got married.", life("2015-06-14")), ("It rained when we got married.", life("2015-06-14")),
+            ("It rained on my wedding day.", life("2015-06-14")), ("We wept the day our daughter was born.", life("2018-02-02")),
         ], lived)
     }
 
     @Test func theYearOfAnEvent() {
         rows([
-            ("We travelled a lot the year we got married.", life("2025-01-01", "2025-12-31")),
+            ("We travelled a lot the year we got married.", life("2015-01-01", "2015-12-31")),
             ("The year I retired we built a shed.", life("2038-01-01", "2038-12-31")),
-            ("We slept little the year our son was born.", life("2030-01-01", "2030-12-31")),
+            ("We slept little the year our son was born.", life("2018-01-01", "2018-12-31")),
         ], lived)
     }
 
     @Test func afterAndBeforeAnEventAreAYear() {
         rows([
-            ("We painted the door after we got married.", life("2025-06-14", "2026-06-13")),
+            ("We painted the door after we got married.", life("2015-06-14", "2016-06-13")),
             ("I took up pottery after I retired.", life("2038-03-31", "2039-03-30")),
-            ("We moved house after the baby was born.", life("2030-02-02", "2031-02-01")),
-            ("We saved hard before we got married.", life("2024-06-14", "2025-06-13")),
+            ("We moved house after the baby was born.", life("2018-02-02", "2019-02-01")),
+            ("We saved hard before we got married.", life("2014-06-14", "2015-06-13")),
             ("I took long walks before I retired.", life("2037-03-31", "2038-03-30")),
-            ("We fixed the porch before our son was born.", life("2029-02-02", "2030-02-01")),
+            ("We fixed the porch before our son was born.", life("2017-02-02", "2018-02-01")),
         ], lived)
     }
 
     @Test func rightAfterAndJustBeforeAreThreeMonths() {
         rows([
-            ("We painted the door right after we got married.", life("2025-06-14", "2025-09-13")),
+            ("We painted the door right after we got married.", life("2015-06-14", "2015-09-13")),
             ("We fixed the porch just before I retired.", life("2037-12-31", "2038-03-30")),
-            ("We slept little shortly after our daughter was born.", life("2030-02-02", "2030-05-01")),
-            ("We called everyone soon after our son was born.", life("2030-02-02", "2030-05-01")),
-            ("We packed immediately before our wedding.", life("2025-03-14", "2025-06-13")),
+            ("We slept little shortly after our daughter was born.", life("2018-02-02", "2018-05-01")),
+            ("We called everyone soon after our son was born.", life("2018-02-02", "2018-05-01")),
+            ("We packed immediately before our wedding.", life("2015-03-14", "2015-06-13")),
         ], lived)
     }
 
     @Test func countedDaysAndWeeksFromAnEventAreOneDay() {
         rows([
-            ("We flew out 3 days after we got married.", life("2025-06-17")),
+            ("We flew out 3 days after we got married.", life("2015-06-17")),
             ("I sold the van 2 weeks after I retired.", life("2038-04-14")),
-            ("We tidied up 10 days before our wedding.", life("2025-06-04")),
-            ("We flew out a week after we got married.", life("2025-06-21")),
-            ("We booked the hall 3 wks before our wedding.", life("2025-05-24")),
+            ("We tidied up 10 days before our wedding.", life("2015-06-04")),
+            ("We flew out a week after we got married.", life("2015-06-21")),
+            ("We booked the hall 3 wks before our wedding.", life("2015-05-24")),
         ], lived)
     }
 
     @Test func countedMonthsFromAnEventAreTheCalendarMonth() {
         rows([
-            ("We planted the tree 2 months after we got married.", life("2025-08-01", "2025-08-31")),
-            ("We picked a cake one month before our wedding.", life("2025-05-01", "2025-05-31")),
-            ("I got the desk by the window 3 months into my first job.", life("2022-04-01", "2022-04-30")),
+            ("We planted the tree 2 months after we got married.", life("2015-08-01", "2015-08-31")),
+            ("We picked a cake one month before our wedding.", life("2015-05-01", "2015-05-31")),
+            ("I got the desk by the window 3 months into my first job.", life("2012-04-01", "2012-04-30")),
             ("A month after I retired we adopted a dog.", life("2038-04-01", "2038-04-30")),
-            ("Six months after our son was born we moved.", life("2030-08-01", "2030-08-31")),
-            ("The month we got married was hot.", life("2025-06-01", "2025-06-30")),
-            ("We slept little the month our son was born.", life("2030-02-01", "2030-02-28")),
+            ("Six months after our son was born we moved.", life("2018-08-01", "2018-08-31")),
+            ("The month we got married was hot.", life("2015-06-01", "2015-06-30")),
+            ("We slept little the month our son was born.", life("2018-02-01", "2018-02-28")),
         ], lived)
     }
 
     @Test func countedYearsFromAnEventAreTheCalendarYear() {
         rows([
-            ("We bought the boat 2 years after we got married.", life("2027-01-01", "2027-12-31")),
-            ("We rented a flat a year before our wedding.", life("2024-01-01", "2024-12-31")),
+            ("We bought the boat 2 years after we got married.", life("2017-01-01", "2017-12-31")),
+            ("We rented a flat a year before our wedding.", life("2014-01-01", "2014-12-31")),
             ("I wrote the book 2 years after I retired.", life("2040-01-01", "2040-12-31")),
-            ("We moved the year after we got married.", life("2026-01-01", "2026-12-31")),
-            ("We moved the year before we got married.", life("2024-01-01", "2024-12-31")),
+            ("We moved the year after we got married.", life("2016-01-01", "2016-12-31")),
+            ("We moved the year before we got married.", life("2014-01-01", "2014-12-31")),
         ], lived)
     }
 

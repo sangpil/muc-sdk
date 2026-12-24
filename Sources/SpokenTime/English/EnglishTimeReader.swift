@@ -57,8 +57,8 @@ struct EnglishTimeReader: LanguageTimeReader {
     func hasSpanSignal(_ sentence: String) -> Bool {
         let words = EnglishWords.shared
         var text = EnglishText(sentence, words: words)
-        for m in text.matches(words.quotes) { text.hide(m.range) }
-        return text.has(words.spanSignal)
+        for m in text.matches(words.frame.quotes) { text.hide(m.range) }
+        return text.has(words.lengths.spanSignal)
     }
 }
 
@@ -134,11 +134,11 @@ extension EnglishParse {
         return said
     }
 
-    var negated: Bool { plain.has(words.negation) }
+    var negated: Bool { plain.has(words.lengths.negation) }
 
     /// 「지금까지」가 읽은 때 바로 뒤에 붙어 있다.
     var runsToNow: Bool {
-        plain.matches(words.untilNow).contains { said in
+        plain.matches(words.lengths.untilNow).contains { said in
             finds.contains { f in
                 f.range.upperBound <= said.range.lowerBound
                     && !(f.range.upperBound..<said.range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
@@ -148,8 +148,8 @@ extension EnglishParse {
 
     /// 「N nights」 하나 — 둘 이상이면 고르지 않는다.
     func nights() -> Int? {
-        let found = plain.matches(words.nights)
-        guard found.count == 1, !plain.has(words.nightsRange), let n = words.number(found[0].groups[0]), n > 0 else { return nil }
+        let found = plain.matches(words.lengths.nights)
+        guard found.count == 1, !plain.has(words.lengths.nightsRange), let n = words.number(found[0].groups[0]), n > 0 else { return nil }
         return n
     }
 
@@ -165,7 +165,7 @@ extension EnglishParse {
     }
     /// 「for N units」 하나 — 둘 이상이면 고르지 않는다.
     func length() -> (Int, DistanceUnit)? {
-        let found = plain.matches(words.forLength)
+        let found = plain.matches(words.lengths.forLength)
         guard found.count == 1, let n = words.number(found[0].groups[0]), let unit = words.unit(found[0].groups[1]), (1...2000).contains(n) else { return nil }
         return (n, unit)
     }

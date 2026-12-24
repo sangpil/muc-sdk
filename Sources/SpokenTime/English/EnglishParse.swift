@@ -61,12 +61,12 @@ struct EnglishParse {
         self.context = context
         dates = EnglishDates(zone: zone, now: now)
         var t = EnglishText(sentence, words: words)
-        for m in t.matches(words.quotes) { t.hide(m.range) }
+        for m in t.matches(words.frame.quotes) { t.hide(m.range) }
         text = t
         plain = t
-        let past = t.has(words.past), future = t.has(words.future)
+        let past = t.has(words.tense.past), future = t.has(words.tense.future)
         callerFuture = direction == .future
-        self.direction = past && !future && !t.has(words.prospective) ? .past : future && !past ? .future : callerFuture ? .future : nil
+        self.direction = past && !future && !t.has(words.tense.prospective) ? .past : future && !past ? .future : callerFuture ? .future : nil
         run()
     }
 
@@ -92,11 +92,11 @@ struct EnglishParse {
         var i = 0
         while i + 1 < finds.count {
             let gap = finds[i].range.upperBound..<finds[i + 1].range.lowerBound
-            let marks = plain.matches(words.correction, in: gap)
+            let marks = plain.matches(words.frame.correction, in: gap)
             guard !marks.isEmpty else { i += 1; continue }
             var rest = plain
             for m in marks { rest.hide(m.range) }
-            if rest.string(gap).replacingOccurrences(of: String(EnglishText.blank), with: " ").range(of: words.correctionGap, options: .regularExpression) != nil {
+            if rest.string(gap).replacingOccurrences(of: String(EnglishText.blank), with: " ").range(of: words.frame.correctionGap, options: .regularExpression) != nil {
                 finds.remove(at: i)
             } else {
                 i += 1
@@ -112,15 +112,15 @@ struct EnglishParse {
             let before = plain.string(start..<f.range.lowerBound)
             let after = plain.string(f.range.upperBound..<plain.count)
             let has = { (s: String, p: String) in s.range(of: p, options: .regularExpression) != nil }
-            let soft = f.softens && (has(before, words.softBefore) || has(after, words.softAfter) || has(plain.string(f.range), words.softWord))
+            let soft = f.softens && (has(before, words.around.softBefore) || has(after, words.around.softAfter) || has(plain.string(f.range), words.around.softWord))
             if soft, case .span(let a, let b, let rule, _) = f.value { f.value = .span(a, b, rule: rule, soft: true) }
-            if case .span = f.value, f.head == nil, has(before, words.bounded) {
+            if case .span = f.value, f.head == nil, has(before, words.around.bounded) {
                 f.value = .ask(.unbounded, key: nil, rule: EnglishRuleName.vague.rawValue)
             }
-            let described = has(after, words.possessiveAfter)
-                || (!soft && has(before, words.descriptiveBefore) && !has(before, words.asOf))
-                || (has(before, words.determinerBefore) && has(after, words.nounAfter))
-                || has(before, words.relative)
+            let described = has(after, words.around.possessiveAfter)
+                || (!soft && has(before, words.around.descriptiveBefore) && !has(before, words.around.asOf))
+                || (has(before, words.around.determinerBefore) && has(after, words.around.nounAfter))
+                || has(before, words.around.relative)
             if described { blocked = true }
             finds[i] = f
         }
@@ -132,7 +132,7 @@ struct EnglishParse {
             let f = finds[i]
             if case .ask = f.value { return false }
             let before = plain.string(clauseStart(before: f.range.lowerBound)..<f.range.lowerBound)
-            return before.range(of: words.since, options: .regularExpression) != nil || plain.string(f.range).range(of: words.sinceWord, options: .regularExpression) != nil
+            return before.range(of: words.frame.since, options: .regularExpression) != nil || plain.string(f.range).range(of: words.frame.sinceWord, options: .regularExpression) != nil
         }
         guard !since.isEmpty else { return }
         if since.count < finds.count {
@@ -144,11 +144,11 @@ struct EnglishParse {
 
     /// 토막이 든 마디의 시작.
     func clauseStart(before index: Int) -> Int {
-        plain.matches(words.clauseStart, in: 0..<index).last?.range.upperBound ?? 0
+        plain.matches(words.frame.clauseStart, in: 0..<index).last?.range.upperBound ?? 0
     }
     /// 그 자리 뒤 마디의 끝.
     func clauseEnd(after index: Int) -> Int {
-        plain.matches(words.clauseEnd, in: index..<plain.count).first?.range.lowerBound ?? plain.count
+        plain.matches(words.frame.clauseEnd, in: index..<plain.count).first?.range.lowerBound ?? plain.count
     }
 
     // ── 토막 넣기

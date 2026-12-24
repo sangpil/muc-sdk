@@ -150,7 +150,7 @@
 읽을 줄 아는 언어 — 한국어(`ko`) · 영어(`en`). 언어를 더하는 자리는 등록부 `TimeReaders.all`([LanguageTimeReader.swift](../Sources/SpokenTime/LanguageTimeReader.swift)) 한 줄이다.
 
 **영어** — 닫힌 꼴만 읽고, 문장의 때 낱말(수 · 달 · 요일 · 때 낱말)을 읽은 꼴이 남김없이 설명할 때만 답한다. 하나라도 남거나 두 읽기 · 두 때면 묻는다(`conflict` — 후보가 서면 `candidates` 에 담는다 · 끝 없는 때는 `unbounded` · 때 낱말이 없으면 `noExpression`).
-읽는 꼴 — ① today · yesterday · tomorrow · last night · the day before yesterday ② N days · weeks ago · in N days ③ N months · years ago · last · this · next month · year ④ May 3, 2020 · 3 May 2020 · 2020-05-03 ⑤ May 2020 · in 2019 · back in 2019 ⑥ May 3 · in May(해 없음 — 후보로 묻는다) ⑦ last summer · summer of 2019(흐린 구간)
+읽는 꼴 — ① today · yesterday · tomorrow · last night · the day before yesterday ② N days · weeks ago · in N days ③ N months · years ago · last · this · next month · year ④ May 3, 2019 · 3 May 2019 · 2019-05-03 ⑤ May 2019 · in 2019 · back in 2019 ⑥ May 3 · in May(해 없음 — 후보로 묻는다) ⑦ last summer · summer of 2019(흐린 구간)
 ⑧ from A to B · A – B · between A and B ⑨ when I was 25 · at 25 · at age 25(생일부터 한 해 — 생년이 없으면 `needsBirth`) ⑩ in my twenties · in my early 30s ⑪ in the 90s · in the 1990s ⑫ N days · months · years after we got married · before I retired(기준 사건 — 없으면 `needsAnchor`). 그 밖에 last · this · next 주 · 요일 · 주말, 앞말 없는 요일(문장 첫머리 · 「on + 요일」 꼴 — 후보로 묻는다).
 
 **영어의 방향** — 해 없는 날 · 달 · 계절 · 앞말 없는 요일의 해(날)는 문장의 시제로 정하지 않는다. `ask`(`conflict`)에 가장 가까운 지난 것 · 가장 가까운 앞의 것(오늘을 품으면 그것도)을 이 차례로 `candidates` 에 담고, 부르는 쪽이 `.future` 를 넘기면 앞의 것으로 답한다(기본 `.past` 는 근거가 아니다). 두 세기가 서는 두 자리 해(「5/13/28」)와 지금 · 앞의 두 자리 연대(「the 30s」)도 같다. 앱은 후보를 날 단추로 보이고 누른 날로 지난 일인지 앞일인지까지 정한다. 시제는 말이 해를 정한 때(「this May」)와 어긋날 때 답을 물음으로 바꾸고, 「in N days」 가 길이인지 때인지를 가르는 데만 쓴다.
