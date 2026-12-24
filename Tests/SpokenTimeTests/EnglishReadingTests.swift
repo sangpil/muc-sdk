@@ -339,6 +339,23 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
         #expect(english("We will meet this May 15.", now: "2026-06-01").hasPrefix("ask:"))
     }
 
+    /// 해를 시제로 정하는 날 — 시제가 그 때의 것이 아니면 묻는다.
+    @Test func yearsAreNotGuessedFromAnotherWord() {
+        for sentence in [
+            "I'll never forget June 5, the best day.", "I want to remember June 5 forever.", "Let's not forget June 5.",
+            "We picked June 5 for the party.", "We finally settled on May 20.", "The reunion moved to August 8.", "I told my boss my last day is June 30.",
+            "We finished the paperwork, trip on June 5.", "Got the job! Starting June 3.", "Bought flights, leaving June 5.",
+        ] {
+            let got = english(sentence, "born")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+        expect([
+            ("We went to the coast on June 5.", exactly("2040-06-05", "absolute")),
+            ("Sam and I will hike on June 5.", exactly("2041-06-05", "absolute")),
+            ("On June 5, we moved in.", exactly("2040-06-05", "absolute")),
+        ])
+    }
+
     /// 틀리게 읽던 말 — 바른 날을 낸다.
     @Test func wordsReadCorrectedly() {
         expect([

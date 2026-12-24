@@ -151,7 +151,8 @@ struct EnglishParse {
     func clause(around range: Range<Int>, breaks: String) -> Range<Int> {
         let start = plain.matches(breaks, in: 0..<range.lowerBound).last?.range.upperBound ?? 0
         let spoken = { (i: Int) -> Bool in plain.work[i].isLetter || plain.work[i].isNumber }
-        let next = (start..<range.lowerBound).contains(where: spoken) ? range.upperBound : (range.upperBound..<plain.count).first(where: spoken) ?? plain.count
+        let leading = plain.string(start..<range.lowerBound).range(of: words.leadIn, options: .regularExpression) != nil
+        let next = !leading ? range.upperBound : (range.upperBound..<plain.count).first(where: spoken) ?? plain.count
         let end = plain.matches(breaks, in: next..<plain.count).first?.range.lowerBound ?? plain.count
         return start..<max(end, range.upperBound)
     }

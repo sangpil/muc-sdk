@@ -51,6 +51,8 @@ struct EnglishWords: Decodable, Sendable {
     var commemorative: String
     /// 해 없는 때의 시제를 보는 마디의 가름.
     var dateBreak: String
+    /// 마디 첫머리의 때 앞에 설 수 있는 말(「On June 5, we …」).
+    var leadIn: String
     /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
     var subjectless: String
     var thisBefore: String
