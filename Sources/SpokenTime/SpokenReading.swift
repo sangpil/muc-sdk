@@ -1,9 +1,9 @@
 import Foundation
-import SpokenBase
 
 // 모듈 `SpokenTime` — 계약 갈래(플랫폼 중립 · iOS · macOS · tvOS). 모듈 지도는 `Docs/SDK.md` §2.
-//   무엇       : 말한 때 읽기 — 한국어 문장 하나 + 기준 시각 + 시간대(+ 생년 · 기준 사건 · 방향)를 날의 구간 · 앵커 날 · 정밀도로(`read`) ·
+//   무엇       : 말한 때 읽기 — 문장 하나 + 기준 시각 + 시간대(+ 생년 · 기준 사건 · 방향)를 날의 구간 · 앵커 날 · 정밀도로(`read`) ·
 //                 날 하나로(`day`) · 말한 끝 날로(`end`) · 길이 · 「지금까지」로 센 끝까지(`ending`) 푼다 · 기간 신호(`hasSpanSignal`). 모델 없이 · 결정적.
+//                 읽는 언어는 한국어 하나다(등록부 `TimeReaders` 의 줄마다 하나) — 문장의 언어는 부르는 쪽이 `language:` 로 알리고, 언어를 받지 않는 함수는 한국어로 읽는다.
 //   누가 부르나 : 엔진의 데이터 도구(문장에서 레코드 뽑기) · 프로젝트의 앱(기록 입력의 때 칸).
 //   지키는 것   : 낱말 · 꼴은 모듈 자원 `Resources/words.json` 한 파일에만 산다(주석 밖 코드에 ASCII 밖 글자 0 — 게이트 `qa-sdk-build` ⑩) ·
 //                 날은 기준 시간대의 정오다(시간대가 날 경계를 흔들어도 날이 바뀌지 않게) · 앵커는 늘 구간의 첫 날 · 정밀도는 구간의 폭에서 · 못 읽으면 지어내지 않고 까닭을 낸다.
@@ -41,11 +41,15 @@ public enum SpokenReading: Sendable, Hashable {
     ///   - context: 생년 · 기준 사건(나이 · 학년 · 「결혼하고 나서」 같은 때) — 없으면 그런 때는 `.ask` 로 묻는다.
     ///   - direction: 문장이 지난 일인가 앞일인가(기본 지난 일 — `Direction`).
     public static func read(_ sentence: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
-        var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let sentence = Hangul.composed(sentence)
-        reader.renamed = DayReader.renamed(sentence, words: .shared)
-        let text = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: context) }
-        return reader.read(text, now: now, context: context)
+        read(sentence, language: TimeReaders.korean, now: now, zone: zone, context: context, direction: direction)
+    }
+
+    /// 문장 하나를 그 언어로 읽는다 — 읽을 줄 모르는 언어면 때를 찾지 않고 `.ask`(까닭 `unreadLanguage`)다. 「때를 말하지 않음」(`noExpression`)과 다른 답이다.
+    /// - Parameter language: 문장의 언어 표지(`ko` · `ko-KR` — `ModelWords` 가 받는 꼴과 같다). 글자를 보고 짐작하지 않는다 — 무슨 언어인지는 부르는 쪽이 정한다.
+    ///   나머지 인자와 답은 언어를 받지 않는 `read` 와 같다.
+    public static func read(_ sentence: String, language: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
+        guard let reader = TimeReaders.all[language] else { return .ask(Ask(reason: .unreadLanguage, anchorKey: nil, rule: "none")) }
+        return reader.read(sentence, now: now, zone: zone, context: context, direction: direction)
     }
 
     /// 문장 하나를 날 하나로 읽는다 — 같은 글 · 같은 방향 · 빈 맥락의 `read` 가 낸 저장 꼴(앵커 · 정밀도) 그대로다(셈은 `read` 한 벌):
@@ -53,9 +57,12 @@ public enum SpokenReading: Sendable, Hashable {
     /// `read` 가 묻기 · 되풀이면 nil(나이 · 학년 · 기준 사건 같은 때는 맥락이 있는 `read` 로). 예외 하나 — 「A부터 B까지」가 서면 A 의 제 꼴(끝은 `end` 가 B 를 읽는다).
     /// - Parameter direction: 방향(`Direction` — `read` 와 같은 뜻).
     public static func day(_ sentence: String, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let text = DayReader.masked(Hangul.composed(sentence), words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
-        return reader.storedDay(text, now: now)
+        day(sentence, language: TimeReaders.korean, now: now, zone: zone, direction: direction)
+    }
+
+    /// 문장 하나를 그 언어로 읽은 날 하나 — 읽을 줄 모르는 언어면 nil(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
+    public static func day(_ sentence: String, language: String, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
+        TimeReaders.all[language]?.day(sentence, now: now, zone: zone, direction: direction)
     }
 
     /// 문장이 말한 끝 날 — 말한 끝만(지어내지 않는다): 「A부터 B까지」 = B(빠진 해 · 달은 시작에서 잇고, 이은 끝이 시작보다 앞이면 빠진 쪽의 윗 단위를
@@ -66,23 +73,20 @@ public enum SpokenReading: Sendable, Hashable {
     ///   - start: 시작 날(보통 같은 문장의 `day`) — 그 연 · 월 · 일로 센다(다른 시간대에서 지은 날이어도 날이 어긋나지 않는다).
     ///   - direction: 방향 — 끝을 문장 그대로 읽을 때(시작이 없거나 끝에 해 · 달이 있을 때) `day` 와 같은 뜻.
     public static func end(_ sentence: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        let read = endText(sentence, now: now, zone: zone, direction: direction)
-        return DayReader(zone: zone, words: .shared).resolveEnd(read.text, start: start, now: now, future: direction == .future, counted: read.counted)
+        end(sentence, language: TimeReaders.korean, start: start, now: now, zone: zone, direction: direction)
     }
 
-    /// 끝 날 손이 읽는 글 — 「A부터 B까지」의 B 가 앞 사건에서 센 때면 센 토막을 자리표로 바꾼 글과 그 답을 든 손(`day` 와 같은 셈 · 빈 맥락) · 그 밖은 말한 글 그대로.
-    static func endText(_ sentence: String, now: Date, zone: TimeZone, direction: Direction) -> (text: String, counted: SpanReader?) {
-        var reader = SpanReader(zone: zone, words: .shared, direction: direction)
-        let sentence = Hangul.composed(sentence)
-        let marked = DayReader.masked(sentence, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
-        return reader.endsCounted(marked) ? (marked, reader) : (DayReader.masked(sentence, words: .shared), nil)
+    /// 문장이 그 언어로 말한 끝 날 — 읽을 줄 모르는 언어면 nil(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
+    public static func end(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
+        TimeReaders.all[language]?.end(sentence, start: start, now: now, zone: zone, direction: direction)
     }
 
     /// 문장에 기간 신호가 있는가 — 「N박」(낱말 경계 · 빈칸을 뺀 글에서) · 「동안」 · 「…부터 …까지」(빈칸이 있는 글에서 — 「운동 안 했다」는 아니다) ·
     /// 문장의 때를 구간으로 여는 달력 물결(「5월 3일~8일」).
-    public static func hasSpanSignal(_ sentence: String) -> Bool {
-        DayReader.spanSignal(DayReader.masked(Hangul.composed(sentence), words: .shared), words: .shared)
-    }
+    public static func hasSpanSignal(_ sentence: String) -> Bool { hasSpanSignal(sentence, language: TimeReaders.korean) }
+
+    /// 문장에 그 언어의 기간 신호가 있는가 — 읽을 줄 모르는 언어면 거짓(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
+    public static func hasSpanSignal(_ sentence: String, language: String) -> Bool { TimeReaders.all[language]?.hasSpanSignal(sentence) ?? false }
 
     /// Whether the sentence speaks of something past or something ahead. The caller passes it from its own classification of the sentence;
     /// the reader does not guess it. A modifier the sentence states (last · next · this year …) always wins over the hint.
@@ -178,8 +182,10 @@ public enum SpokenReading: Sendable, Hashable {
             public static let needsAnchor = Reason(rawValue: "needsAnchor")
             /// 한 마디에 겹치지 않는 사건의 때가 둘 이상이다 — 고르지 않는다(`candidates`).
             public static let conflict = Reason(rawValue: "conflict")
+            /// 문장의 언어를 읽을 줄 모른다 — 때를 말했는지도 모른다(언어를 받는 `read` 만 낸다).
+            public static let unreadLanguage = Reason(rawValue: "unreadLanguage")
             /// 이 SDK 가 아는 낱말 — 차례 그대로.
-            public static let known: [Reason] = [.noExpression, .unbounded, .needsBirth, .needsAnchor, .conflict]
+            public static let known: [Reason] = [.noExpression, .unbounded, .needsBirth, .needsAnchor, .conflict, .unreadLanguage]
             public init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
             public func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
         }
@@ -187,7 +193,7 @@ public enum SpokenReading: Sendable, Hashable {
         /// `needsAnchor` 면 그 기준 사건의 키(`Context.Anchor.key` 와 같은 낱말). 앞 사건에서 센 때의 `conflict` 도 그 사건의 키를 든다.
         /// The anchor the reading needs; a `conflict` about a time counted from an anchor names that anchor too.
         public let anchorKey: String?
-        /// 읽은 규칙의 이름(`Span.rule` 과 같은 낱말 · 때 표현이 없으면 `none` · 끝 없는 때는 `vague` · 때가 둘이면 `conflict`).
+        /// 읽은 규칙의 이름(`Span.rule` 과 같은 낱말 · 때 표현이 없거나 읽을 줄 모르는 언어면 `none` · 끝 없는 때는 `vague` · 때가 둘이면 `conflict`).
         public let rule: String
         /// `conflict` 면 겹치지 않는 때들 — 문장에 나온 차례(읽는 차례 · 이른 차례가 아니다) · 그 밖의 까닭은 빈 목록.
         /// 앞 사건에서 센 때의 `conflict` 는 같은 키의 사건마다 센 구간(이른 차례 · 같은 구간은 하나 · 지난 일이면 센 날이 지난 것만 — 하나만 남으면 묻지 않는다) · 센 날이 오늘 뒤뿐이면 빈 목록.

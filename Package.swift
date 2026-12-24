@@ -101,7 +101,8 @@ let package = Package(
         .testTarget(name: "LaunchTraceTests", dependencies: ["LaunchTrace"]),
         .testTarget(name: "SpokenTimeTests", dependencies: ["SpokenTime", "SpokenBase"]),
         .testTarget(name: "SpokenFactsTests", dependencies: ["SpokenFacts"]),
-        .testTarget(name: "SpokenBaseTests", dependencies: ["SpokenBase"]),
+        // 언어 표지를 `ModelWords` 와 같은 꼴로 읽는지 맞댄다
+        .testTarget(name: "SpokenBaseTests", dependencies: ["SpokenBase", "ProjectFormat"]),
         // 글 표 표본(`Resources/*.xcstrings`)은 자원으로 싣는다 — 글 표 컴파일러가 낳은 이름으로 부르는 길을 시험이 그대로 밟는다
         .testTarget(name: "PhrasesTests", dependencies: ["Phrases", "TestScratch"], resources: [.process("Resources")]),
         // 매니페스트 ⟂ 번들 ⟂ 소스 — 소스의 필수 사유 API 쓰임을 읽어 적은 범주와 양쪽으로 맞댄다(소스는 시험이 제 자리에서 읽는다)
