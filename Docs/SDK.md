@@ -18,8 +18,8 @@
 
   | 갈래 | 모듈 | 무엇을 무나 | 누가 무나 |
   |---|---|---|---|
-  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenFacts` · `SpokenBase`(제품 아님) · `Phrases` · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · Observation(지금 언어를 읽은 화면만 언어가 바뀔 때 다시 그린다 — `Phrases` 의 `CurrentLanguage`) · 계약 모듈 | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
-  | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · ImageIO · UniformTypeIdentifiers · PDFKit · Accelerate) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
+  | **계약** — 플랫폼 중립 | `ProjectFormat` · `ScreenMarks` · `DesignTokens` · `LaunchTrace` · `PreviewProtocol` · `SpokenTime` · `SpokenFacts` · `SpokenBase`(제품 아님) · `Phrases` · `SDKPrivacyManifest`(제품 아님 — 아래 §2) | Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 · `Phrases` 만 Observation(지금 언어를 읽은 화면만 언어가 바뀔 때 다시 그린다 — `CurrentLanguage`) | 엔진 · 프로젝트(앱 제품 포함) · 미리보기 호스트 |
+  | **런타임** — macOS 전용 | `PreviewWire`(+ C 심 `CShm`) · `PreviewHostKit` | 계약의 것 + 플랫폼 프레임워크(Darwin · AppKit · Observation · ImageIO · UniformTypeIdentifiers · PDFKit · Accelerate) + 런타임 모듈 | 미리보기 호스트(프로젝트가 자기 코드로 빌드한 실행물) · 엔진의 도구 · 프로젝트의 호스트 시험 — **앱은 물지 않는다** |
   | **시험** — 시험 타깃만 | `TestScratch` | Foundation | 엔진 · 프로젝트의 **시험 타깃** — 제품 타깃(앱 제품 · 실행물 · 도구 라이브러리)이 물면 무는 쪽의 경계 게이트가 빨강 |
 
   런타임 모듈의 Swift 소스는 통째로 `#if os(macOS)` 안이다(iOS 에서는 빈 모듈) · 제품도 계약과 따로 선다 — 앱이 링크하는 제품의 의존 닫힘에 런타임 제품이 들면
@@ -57,7 +57,7 @@
 | **PreviewProtocol** | 계약 | 엔진의 미리보기 클라이언트 · 미리보기 호스트 · `PreviewWire` · `PreviewHostKit` | `Message` · `Hello` · `ProtocolJudge` · `Framing` · `StyleSchema` | 메시지 꼴이 바뀌면 프로토콜 판을 올린다 · 엔진이 판정자 | [Messages.swift](../Sources/PreviewProtocol/Messages.swift) | [PreviewProtocolTests](../Tests/PreviewProtocolTests) |
 | **SpokenTime** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 때 칸) | `SpokenReading` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 앵커는 구간 첫 날 · 못 읽으면 지어내지 않고 묻는다 | [SpokenReading.swift](../Sources/SpokenTime/SpokenReading.swift) | [SpokenTimeTests](../Tests/SpokenTimeTests) |
 | **SpokenFacts** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 돈 · 사람 칸 · 말로 적은 수) | `SpokenMoney` · `SpokenPeople` · `SpokenNumber` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 원문의 띄어쓰기를 지우지 않는다 · 하나로 읽히지 않으면 지어내지 않고 비운다 | [SpokenMoney.swift](../Sources/SpokenFacts/SpokenMoney.swift) | [SpokenFactsTests](../Tests/SpokenFactsTests) |
-| **SpokenBase** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | 말을 읽는 모듈(앱이 따로 무는 제품이 아니다) | — | 수 낱말의 값은 자원 `numbers.json` 한 표에서만 온다(어느 낱말이 어느 단위 앞에 서는지는 무는 모듈의 꼴이 고른다) · 언어 표지를 읽는 규칙과 언어 → 읽개 등록부의 꼴도 한 벌이다 | [NumberWords.swift](../Sources/SpokenBase/NumberWords.swift) | [SpokenBaseTests](../Tests/SpokenBaseTests) |
+| **SpokenBase** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | 말을 읽는 모듈(앱이 따로 무는 제품이 아니다) | — | 수 낱말의 값은 자원 `numbers.json` 한 표에서만 온다(어느 낱말이 어느 단위 앞에 서는지는 무는 모듈의 꼴이 고른다) · 언어 표지는 `ProjectFormat` 의 `ModelWords` 와 같은 손으로 읽는다 · 언어 → 읽개 등록부의 꼴도 한 벌이다 | [NumberWords.swift](../Sources/SpokenBase/NumberWords.swift) | [SpokenBaseTests](../Tests/SpokenBaseTests) |
 | **Phrases** | 계약 | 프로젝트의 앱 · 코어(글 풀기 · 지금 언어) · 엔진의 도구(글 표 검사) | `CurrentLanguage` · `PhraseTable` · `PhraseForm` · `KoreanParticle` | 글과 언어 목록은 들지 않는다 · 지금 언어에 글이 빠지면 바탕 언어로 떨어진다 · 조사 표시는 닫힌 목록만 푼다 · 같은 언어를 다시 골라도 화면에 알리지 않는다 | [Phrase.swift](../Sources/Phrases/Phrase.swift) | [PhrasesTests](../Tests/PhrasesTests) |
 | **SDKPrivacyManifest** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | `DesignTokens` · `PreviewProtocol` 이 iOS · tvOS 일 때만 문다(앱이 따로 무는 제품이 아니다) | — | 이 SDK 가 쓰는 필수 사유 API 의 범주 = 매니페스트가 적은 범주(양쪽) · 추적 0 · 수집 0 | [SDKPrivacyManifest.swift](../Sources/SDKPrivacyManifest/SDKPrivacyManifest.swift) | [SDKPrivacyManifestTests](../Tests/SDKPrivacyManifestTests) |
 | **CShm** | 런타임 · 제품 아님(C 심) | `PreviewWire` 만 | `cshm_open` | 고정 인자로 감싼 한 줄 밖의 일을 하지 않는다 | [CShm.h](../Sources/CShm/include/CShm.h) | — (`PreviewWireTests` 가 공유 메모리로 잰다) |
@@ -274,14 +274,15 @@
 | `LanguageCode` | 프로젝트 | 언어 하나 — 언어 표지 글자 그대로(`ko` · `en` · `zh-Hant` — 글 표의 언어 폴더와 같은 글자) · 열린 꼴(아는 언어 `korean` · `english` = `known` · 모르는 언어도 글자 그대로). 언어를 글자로 받는 손(`ModelWords` · `SpokenReading` · `SpokenPeople`)에는 `rawValue` 를 건넨다 |
 | `ProjectLanguages` | 프로젝트 | 프로젝트가 다루는 언어 — 바탕 `base`(글이 처음 적히는 언어 = 글 표의 원문 언어 · 늘 싣는다) · 싣는 언어 `shipping`(고르는 목록의 차례) · 준비 중인 언어 `preparing`(고르는 목록에 없고 지금 언어로도 서지 않는다) · `opening(_:)` = 준비 중인 언어 하나를 연 사본(그 언어의 화면을 켜기 앞에 보는 자리만 부른다) |
 | `LanguageChoice` | 프로젝트 | 사람이 고른 것 — 닫힌 열거 `system`(기기의 언어 차례를 따른다) ⟂ `fixed`(언어 하나) · 저장 글 `stored` ⟂ `init(stored:)`(`system` ⟂ 언어 표지 · 없거나 비었으면 `system`) |
-| `CurrentLanguage` | 프로젝트 | 지금 언어. `use(_:of:device:)` 가 고른 것 · 다루는 언어 · 기기의 언어 차례(`Locale.preferredLanguages`)로 정하고, 부르기 전의 값은 한국어다(언어를 고르지 않는 시험은 기기의 언어와 상관없이 같은 글을 읽는다). 정하는 셈은 `resolve(_:of:device:)` 하나 — 못 박은 언어를 실으면 그것 · 아니면 기기의 언어 차례를 시스템의 규칙(`Bundle.preferredLocalizations`)으로 싣는 언어와 맞추고 · 맞는 것이 없으면 영어, 영어를 싣지 않으면 바탕 언어. `code` · `base` 를 읽은 화면만 그 값이 바뀔 때 다시 그려진다 — **같은 언어를 다시 골라도 알리지 않는다**. `override`(`@TaskLocal`)는 그 일 안에서만 다른 언어다(시험 · 미리보기 · 화면과 다른 언어로 짓는 글). 어느 스레드에서 읽어도 된다 |
+| `CurrentLanguage` | 프로젝트 | 지금 언어. `use(_:of:device:)` 가 고른 것 · 다루는 언어 · 기기의 언어 차례(`Locale.preferredLanguages`)로 정하고, 부르기 전의 값은 한국어다(언어를 고르지 않는 시험은 기기의 언어와 상관없이 같은 글을 읽는다). 정하는 셈은 `resolve(_:of:device:)` 하나 — 못 박은 언어를 실으면 그것 · 아니면 기기의 언어 차례를 시스템의 규칙(`Bundle.preferredLocalizations`)으로 싣는 언어와 맞추고 · 맞는 것이 없으면 영어(지역이 붙은 영어도), 영어를 싣지 않으면 바탕 언어. `code` · `base` 를 읽은 화면만 그 값이 바뀔 때 다시 그려진다 — **같은 언어를 다시 골라도 알리지 않는다**. `override`(`@TaskLocal`)는 그 일 안에서만 다른 언어다(시험 · 미리보기 · 화면과 다른 언어로 짓는 글). 프로세스마다 하나다 — 앱과 그 위젯 · 확장은 저마다 `use` 를 부른다. 어느 스레드에서 읽고 바꿔도 된다(지금 언어와 바탕 언어는 한 번에 바뀐다) |
 | `phrase(_:)` · `PhraseTable` | 프로젝트 | 글 풀기. `phrase(.Garden.title)` · `phrase(.Garden.moved(name:place:))` 처럼 글 표 컴파일러가 낳은 이름을 건넨다 — 없는 이름과 맞지 않는 값은 컴파일이 멈춘다. 패키지 · 앱 타깃의 글 표가 낳은 이름과 앱 본체(`.main`)를 가리키는 이름이 모두 풀린다. `PhraseTable(_:bundle:)` 의 `text(_:)` 는 열쇠를 값에서 얻는 글(자료의 id 로 찾는 이름) — 표에 없는 열쇠면 nil · 값은 끼우지 않는다 |
-| `KoreanParticle` | 프로젝트 | 조사 고르기 — `pick(after:with:without:)` 은 앞 글을 읽는 소리의 받침으로 고른다(닫는 낫표 · 괄호 · 따옴표 · 빈칸은 건너뛰고 · 숫자는 읽는 소리로 · 시각은 읽는 단위로 · 「으로」 꼴은 ㄹ 받침 뒤에서 「로」 · 한글 · 숫자로 끝나지 않으면 받침이 없는 것) · `markers` 는 글 표에 적을 수 있는 표시의 닫힌 목록(아래) |
-| `PhraseForm` | 엔진 · 프로젝트 | 글 하나의 꼴 — 순수 함수라 글 표를 재는 도구와 앱이 같은 답을 얻는다. `init(_:inSubstitution:)` 이 값 끼움 `slots`(번호 · 이름 · 꼴 `Slot.Kind` — 열린 꼴 `text` · `integer`) · 여러 말 꼴로 갈리는 수의 이름 `substitutions` · 조사 표시 `particles` · 틀린 꼴 `faults`(그 토막과 까닭 `Fault.Reason` — 열린 꼴: 번호 없음 `unnumbered` · 이름 없음 `unnamed` · 번호가 이름 뒤 `misplacedNumber` · 모르는 값 꼴 `unknownKind` · 번호와 이름이 어긋남 `conflictingSlots` · 홀로 선 「%」 `barePercent` · 갈래 밖의 「%arg」 `strayArgument` · 목록 밖의 조사 표시 `unknownParticle` · 되다 만 값 끼움 `brokenSlot` · 값 없는 글의 「%%」 `doubledPercent`)를 낸다 |
+| `KoreanParticle` | 프로젝트 | 조사 고르기 — `pick(after:with:without:)` 은 앞 글을 읽는 소리의 받침으로 고른다(닫는 낫표 · 화살괄호 · 괄호 · 따옴표 · 빈칸은 건너뛰고 · 낱자로 풀어쓴 한글(파일 이름)도 모아쓴 글과 같은 답 · 숫자는 읽는 소리로 · 시각은 읽는 단위로 · 「으로」 꼴은 ㄹ 받침 뒤에서 「로」 · 한글 · 숫자로 끝나지 않으면 받침이 없는 것) · `markers` 는 글 표에 적을 수 있는 표시의 닫힌 목록(아래) |
+| `PhraseForm` | 엔진 · 프로젝트 | 글 하나의 꼴 — 순수 함수라 글 표를 재는 도구와 앱이 같은 답을 얻는다. `init(_:inSubstitution:keyTakesValues:)` 이 값 끼움 `slots`(번호 · 이름 · 꼴 `Slot.Kind` — 열린 꼴 `text` · `integer`) · 여러 말 꼴로 갈리는 수의 이름 `substitutions` · 조사 표시 `particles` · 틀린 꼴 `faults`(그 토막과 까닭 `Fault.Reason` — 열린 꼴: 번호 없음 `unnumbered` · 이름 없음 `unnamed` · 번호가 이름 뒤 `misplacedNumber` · 모르는 값 꼴 `unknownKind` · 번호와 이름이 어긋남 `conflictingSlots` · 홀로 선 「%」 `barePercent` · 갈래 밖의 「%arg」 `strayArgument` · 목록 밖의 조사 표시 `unknownParticle` · 되다 만 값 끼움 `brokenSlot` · 값 없는 글의 「%%」 `doubledPercent`)를 낸다 |
 
 **글 표에 적는 꼴** — 값 끼움은 번호와 이름을 함께 적은 둘뿐이다: 글 「%1$(name)@」 · 정수 「%2$(count)lld」. 번호가 없으면 값이 적힌 차례대로 채워져, 어순이 다른 언어에서 값이 뒤바뀌거나(글 ⟂ 글) 앱이 멈춘다(글 ⟂ 수). 정수에는 천 단위 쉼표가 붙는다(「2,026」) — 해 · 소수 · 때 · 돈은 글로 지어 「@」 로 끼운다.
-「%」 글자는 값이 드는 글에서만 「%%」 로 적는다. 한 개 ⟂ 여러 개로 갈리는 말과 기기마다 다른 글은 글 표의 갈래로 적고, 고르는 것은 시스템이다. 한국어 글의 조사는 표시로 적는다 — 「%1$(name)@{을|를} 옮겼어요」: `{을|를}` · `{이|가}` · `{은|는}` · `{과|와}` · `{으로|로}` · `{이에요|예요}` · `{이나|나}` 일곱뿐이고, 값을 끼운 뒤의 앞 글로 고른다.
-목록 밖의 중괄호는 글자 그대로 둔다(사람이 적은 글이 값으로 들어도 건드리지 않는다). 다른 언어의 글에서는 표시를 풀지 않는다.
+「%」 글자는 값이 드는 열쇠의 글에서만 「%%」 로 적는다 — 한 언어의 글이 값을 쓰지 않아도 그렇다: 시스템은 열쇠에 값이 들면 그 글도 값을 끼우는 꼴로 읽어, 홀로 선 「50% off」 를 「503ff」 처럼 채운다. 그래서 글 표를 재는 도구는 한 열쇠의 글 가운데 하나라도 값이 들면 `keyTakesValues` 로 모두 다시 잰다.
+값이 들지 않는 글에는 「%」 하나로 적고 바로 뒤에 영문자를 붙이지 않는다 — 「3%p」 는 글 표 컴파일러가 값으로 읽어 이름을 낳지 못한다(수를 값으로 끼워 「%1$(change)@%%p」). 한 개 ⟂ 여러 개로 갈리는 말과 기기마다 다른 글은 글 표의 갈래로 적고, 고르는 것은 시스템이다. 한국어 글의 조사는 표시로 적는다 — 「%1$(name)@{을|를} 옮겼어요」: `{을|를}` · `{이|가}` · `{은|는}` · `{과|와}` · `{으로|로}` · `{이에요|예요}` · `{이나|나}` 일곱뿐이고, 값을 끼운 뒤의 앞 글로 고른다.
+목록 밖의 중괄호는 글자 그대로 두고, 값으로 든 사람의 글은 표시와 같은 글자가 들어도 건드리지 않는다(여러 말 꼴로 갈리는 한국어 글만 빼고 — 시스템이 갈래 전체를 값 하나로 알려 둘을 가를 수 없다). 다른 언어의 글에서는 표시를 풀지 않는다(지역이 붙은 `ko-KR` 은 한국어다).
 
 **빠진 글** — 지금 언어 → 바탕 언어 → 열쇠 차례로 떨어진다. 그 언어의 표에 없는 글 · 비워 둔 글 · 값이 드는 글에서 열쇠가 글로 적힌 것이 「빠짐」이다(글 표 컴파일러는 값이 드는 글에 번역이 없으면 열쇠를 글로 적는다). 값이 들지 않는 글은 열쇠와 같아도 번역이다(「Tree」 = Tree).
 바탕에도 없으면 열쇠를 돌려주어 화면이 비지 않는다 — 디버그 빌드에서는 그 자리에서 멈춘다. 바탕 언어의 글은 열쇠와 달라야 한다(컴파일러가 바탕의 빠진 글을 열쇠로 채워 둘을 가를 수 없다 · `PhraseTable` 의 글은 같아도 된다).
@@ -348,7 +349,7 @@ macOS 는 싣지 않는다(엔진의 의존 닫힘 · 묶음 목록이 그대로
 타입 · 상수 하나가 SDK 에 드는 것은 다섯이 **모두** 설 때다 — 하나라도 안 서면 들지 않는다(§4).
 
 1. **양쪽이 문다** — 엔진과 프로젝트가 같은 이름을 쓴다 · 또는 두 벌로 서면 안 되는 형식 상수 · 규약이다(시험 갈래는 양쪽의 **시험**이 문다).
-2. **플랫폼 중립 — 아니면 함께 무는 런타임** — 계약은 Foundation · CryptoKit · CoreGraphics · SwiftUI · Observation 만으로 iOS · macOS 둘 다 컴파일된다(Observation 은 Swift 툴체인이 싣는 플랫폼 중립 모듈이다 — 바뀐 값을 읽은 화면만 다시 그리게 하는 길이 그것뿐이다).
+2. **플랫폼 중립 — 아니면 함께 무는 런타임** — 계약은 Foundation · CryptoKit · CoreGraphics · SwiftUI 만으로 iOS · macOS 둘 다 컴파일된다. `Phrases` 하나만 Observation 도 문다(게이트 ③ 이 모듈마다 잰다) — Swift 툴체인이 싣는 플랫폼 중립 모듈이고, 바뀐 값을 읽은 화면만 다시 그리게 하는 길이 그것뿐이다.
    플랫폼 프레임워크(AppKit · ImageIO …)가 필요한 것은 **미리보기 호스트(프로젝트의 실행물)와 엔진이 함께 무는 런타임**일 때만 런타임 갈래로 든다(§1 — macOS 전용 · 앱 제품의 의존 닫힘 밖 · 소스는 통째로 `#if os(macOS)`).
    UIKit · RealityKit 이 필요하거나 한쪽만 무는 런타임은 SDK 가 아니다. Swift 에서 부를 수 없는 시스템 호출(가변 인자 C 함수)은 런타임 모듈만 무는 C 심(고정 인자로 감싼 한 줄 · 제품 아님)으로 든다.
 3. **잎에 머문다** — 프로젝트 모듈 · 엔진 모듈을 `import` 하지 않는다.
@@ -401,10 +402,10 @@ SDK 판이 오르는 때:
 | 바뀌는 것 | SDK 판 |
 |---|---|
 | 공개 표면을 깬다 — 지원 플랫폼을 빼거나 그 바닥 판을 올린다 · 공개 이름 · 제품 · 트레이트를 빼거나 · 이름 · 꼴 · 뜻 · 선언 종류를 바꾼다 · 닫힌 열거(공개 오류 열거 포함)에 갈래를 더하거나 연관값을 바꾼다 · 기본 구현 없는 프로토콜 요구를 더한다 · 프로토콜 판을 올린다(엔진은 같은 판의 호스트만 받는다 — 와이어 호환이 깨진다) · 형식 판 상수를 올린다(읽개는 한 판만 읽어 앞 판이 쓴 파일을 거절한다 — 파일 호환이 깨진다) · 말 이름 표의 판을 올린다(앞 판도 읽지만 나간 SDK 가 새 표를 거절한다) | 주(다음 주 판 — 한 주 판 안에서는 내지 않는다) |
-| 덧붙인다 — 지원 플랫폼을 더하거나 바닥 판을 내린다(매니페스트 `platforms` — 있던 소비자의 그래프는 그대로 · 매니페스트가 적지 않은 플랫폼은 약속 밖이라(SwiftPM 기본 바닥으로 지어질 뿐) 처음 적는 것은 덧붙임) · 새 타입 · 새 메서드 · 기본값 있는 새 칸(와이어를 건드리지 않는 꼴만 — 메시지 꼴의 칸은 프로토콜 판을 올려 주 판) · 열린 꼴에 아는 낱말(와이어에 실리는 낱말 목록이면 지문이 바뀌어 프로토콜 판 — 주 판) · 새 오류 타입 | 부 |
+| 덧붙인다 — 지원 플랫폼을 더하거나 바닥 판을 내린다(매니페스트 `platforms` — 있던 소비자의 그래프는 그대로 · 매니페스트가 적지 않은 플랫폼은 약속 밖이라(SwiftPM 기본 바닥으로 지어질 뿐) 처음 적는 것은 덧붙임) · 새 타입 · 새 메서드(있는 이름의 오버로드도) · 기본값 있는 새 칸(와이어를 건드리지 않는 꼴만 — 메시지 꼴의 칸은 프로토콜 판을 올려 주 판) · 열린 꼴에 아는 낱말(와이어에 실리는 낱말 목록이면 지문이 바뀌어 프로토콜 판 — 주 판) · 새 오류 타입 | 부 |
 | 공개 표면이 그대로인 고침 · 사람 말 문구 | 수 |
 
-**주 판의 약속** — 「프로젝트가 문 N.0 의 공개 표면(§2 의 표 · 프로젝트 ⟂ 엔진 두 약속 모두)을 이후의 N.x SDK 가 계속 지킨다」(지금 8.0): 소스 호환(공개 이름 · 꼴 · 선언 종류 · 제품 · 트레이트 — 기준선은 HEAD 에서 닿는 가장 가까운 꼬리표(지금 판의 꼬리표 포함 · HEAD 가 지금 판 꼬리표 그 자체면 그 앞 꼬리표) · N.x 의 꼬리표 사슬은 N.0.0 에서 시작하므로 N.0.0 표면이 바닥이다 · 게이트 `qa-sdk-build` ⑦ 이 기준선과 맞대 깨짐 하나면 빨강 · 주 판을 올리는 변경만 `qa/api-major.txt` 에 그 판 글자와 까닭을 적어 통과) · 파일 호환(N.x 의 읽개는 N.0 이 쓴 파일을 읽고 모르는 칸을 보존한다) · 와이어 호환(N.x 엔진과 호스트는 같은 프로토콜 판이다 — 8.0 은 판 13). 약속 밖 — SDK 안의 손(`package`) · 사람 말 문구 · SDK 가 디코드하지 않는 형식(§4).
+**주 판의 약속** — 「프로젝트가 문 N.0 의 공개 표면(§2 의 표 · 프로젝트 ⟂ 엔진 두 약속 모두)을 이후의 N.x SDK 가 계속 지킨다」(지금 8.0): 소스 호환(공개 이름 · 꼴 · 선언 종류 · 제품 · 트레이트 — 기준선은 HEAD 에서 닿는 가장 가까운 꼬리표(지금 판의 꼬리표 포함 · HEAD 가 지금 판 꼬리표 그 자체면 그 앞 꼬리표) · N.x 의 꼬리표 사슬은 N.0.0 에서 시작하므로 N.0.0 표면이 바닥이다 · 게이트 `qa-sdk-build` ⑦ 이 기준선과 맞대 깨짐 하나면 빨강 · 주 판을 올리는 변경만 `qa/api-major.txt` 에 그 판 글자와 까닭을 적어 통과) · 파일 호환(N.x 의 읽개는 N.0 이 쓴 파일을 읽고 모르는 칸을 보존한다) · 와이어 호환(N.x 엔진과 호스트는 같은 프로토콜 판이다 — 8.0 은 판 13). 약속 밖 — SDK 안의 손(`package`) · 사람 말 문구 · SDK 가 디코드하지 않는 형식(§4) · 인자 이름 없이 값으로 쓴 함수 이름(`let f = SpokenReading.hasSpanSignal` — 부 판이 오버로드를 더하면 어느 것인지 갈리지 않는다 · `hasSpanSignal(_:)` 로 적은 것은 그대로 선다).
 
 ## 6. 변경 규칙
 

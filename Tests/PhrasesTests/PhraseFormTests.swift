@@ -3,8 +3,8 @@ import Phrases
 import Testing
 
 struct PhraseFormTests {
-    private func faults(_ text: String, inSubstitution: Bool = false) -> [String] {
-        PhraseForm(text, inSubstitution: inSubstitution).faults.map { "\($0.text) \($0.reason.rawValue)" }
+    private func faults(_ text: String, inSubstitution: Bool = false, keyTakesValues: Bool = false) -> [String] {
+        PhraseForm(text, inSubstitution: inSubstitution, keyTakesValues: keyTakesValues).faults.map { "\($0.text) \($0.reason.rawValue)" }
     }
 
     @Test func rightForms() {
@@ -59,6 +59,13 @@ struct PhraseFormTests {
         #expect(faults("%1$(share)lld% 찼어요") == ["% barePercent"])
         #expect(faults("%#@trees@ 100%") == ["% barePercent"] && faults("%arg 100%", inSubstitution: true) == ["% barePercent"])
         #expect(faults("100%% 다 찼어요") == ["%% doubledPercent"])
+        #expect(faults("3%p 올랐어요") == ["%p unnumbered"] && faults("%1$(change)@%%p 올랐어요").isEmpty)
+    }
+
+    /// 같은 열쇠의 다른 언어나 갈래에 값이 들면, 값을 쓰지 않는 글도 시스템이 값을 끼우는 꼴로 읽는다.
+    @Test func aTextWithoutValuesUnderAKeyThatTakesThem() {
+        #expect(faults("Everything · 50%% off", keyTakesValues: true).isEmpty && faults("Everything", keyTakesValues: true).isEmpty)
+        #expect(faults("Everything · 50% off", keyTakesValues: true) == ["% barePercent"])
     }
 
     @Test func countsThatVary() {
@@ -66,6 +73,8 @@ struct PhraseFormTests {
         #expect(form.substitutions == ["trees", "ponds"] && form.slots.isEmpty && form.faults.isEmpty)
         #expect(faults("%arg trees", inSubstitution: true).isEmpty)
         #expect(faults("%arg trees") == ["%arg strayArgument"])
+        #expect(PhraseForm("%1$#@trees@").substitutions == ["trees"] && faults("%1$#@trees@").isEmpty)
+        #expect(faults("%0$#@trees@") == ["%0$#@trees@ unnumbered"] && PhraseForm("%0$#@trees@").substitutions.isEmpty)
     }
 
     @Test func particlesOutsideTheClosedList() {

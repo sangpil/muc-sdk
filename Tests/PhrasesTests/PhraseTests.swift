@@ -54,6 +54,14 @@ struct PhraseTests {
     @Test func aLanguageMayLeaveOutAValue() {
         #expect(speaking(.korean) { phrase(.Garden.watered(name: "장미", times: 3)) } == "장미에 물을 3번 줬어요")
         #expect(speaking(.english) { [1, 3].map { phrase(.Garden.watered(name: "Rose", times: $0)) } } == ["Watered 1 time", "Watered 3 times"])
+        #expect(speaking(.korean) { phrase(.Garden.halfOff(name: "모자")) } == "모자 · 50% 할인" && speaking(.english) { phrase(.Garden.halfOff(name: "모자")) } == "Everything · 50% off")
+    }
+
+    /// 지역이 붙은 표지(`ko-KR`)의 글도 조사를 푼다 — 그 표에 없는 글은 바탕 언어의 글이다.
+    @Test func aRegionOfALanguageIsThatLanguage() {
+        speaking(LanguageCode(rawValue: "ko-KR")) {
+            #expect(phrase(.Garden.regional(name: "책")) == "책은 이 지역에 있어요" && phrase(.Garden.title) == "정원")
+        }
     }
 
     /// 수에는 천 단위 쉼표가 붙는다 — 해처럼 쉼표 없이 보일 수는 글로 끼운다.
@@ -73,6 +81,25 @@ struct PhraseTests {
         #expect(speaking(.korean) { phrase(.Garden.braces) } == "{그대로} 두는 괄호")
         #expect(speaking(.english) { phrase(.Garden.braces) } == "{kept} braces")
         #expect(speaking(.korean) { phrase(.Garden.quoted(name: "{a|b}")) } == "「{a|b}」가 피었어요")
+    }
+
+    /// 사람이 적은 글에 표시와 같은 글자가 들어도 그 글은 그대로다 — 글 표에 적힌 표시만 푼다.
+    @Test func markersInsideAValueStay() {
+        speaking(.korean) {
+            #expect(phrase(.Garden.quoted(name: "강당{이|가}")) == "「강당{이|가}」가 피었어요" && phrase(.Garden.quoted(name: "{책{을|를}|b}")) == "「{책{을|를}|b}」가 피었어요")
+            #expect(phrase(.Garden.moved(name: "{을|를} *표*", place: "{으로|로}")) == "{을|를} *표*를 {으로|로}로 옮겼어요")
+            #expect(phrase(.Garden.moved(name: "강당", place: "[서울](a){을|를}")) == "강당을 [서울](a){을|를}로 옮겼어요")
+        }
+    }
+
+    /// 같은 열쇠를 값 없이 먼저 불러도, 값을 들고 부르면 채운다. 기본 글을 손으로 적은 상수도 상수다 — 열쇠와 같은 글이 번역이다.
+    @Test func howATextWasAskedForIsNotRemembered() {
+        let garden = PhraseTable("Garden", bundle: .module)
+        let echo = LocalizedStringResource("Echo", defaultValue: "메아리", table: "Garden", bundle: .atURL(Bundle.module.bundleURL))
+        speaking(.english) {
+            for _ in 0..<2 { #expect(garden.text("askedTwice") == "Calls %1$@ twice" && phrase(.Garden.askedTwice(name: "Rose")) == "Calls Rose twice") }
+            for _ in 0..<2 { #expect(phrase(echo) == "Echo" && garden.text("Echo") == "Echo" && phrase(.Garden.echo) == "Echo") }
+        }
     }
 
     @Test func tablesLookUpKeysThatComeFromData() {
@@ -104,10 +131,11 @@ struct PhraseTests {
 
     /// 화면 한 장이 글을 수백 번 푼다 — 최적화하지 않은 빌드에서도 상수는 1µs · 값이 드는 글은 100µs 를 넘지 않는다.
     @Test func phrasesAreCheapInADebugBuild() {
-        /// 묶음 하나를 한 번에 쉬지 않고 돈 가장 빠른 값 — 바쁜 기기에서는 잣대 안에 들 때까지 다시 잰다.
+        /// 묶음 하나를 쉬지 않고 돈 가장 빠른 값 — 바쁜 기기에서는 잣대 안에 들 때까지 5초를 두고 다시 잰다.
         func fastest(_ count: Int, within limit: Duration, _ body: () -> Void) -> Duration {
             var best = Duration.seconds(1)
-            for _ in 0..<200 where best > limit { best = min(best, ContinuousClock().measure { for _ in 0..<count { body() } } / count) }
+            let end = ContinuousClock.now + .seconds(5)
+            while best > limit, .now < end { best = min(best, ContinuousClock().measure { for _ in 0..<count { body() } } / count) }
             return best
         }
         speaking(.korean) {

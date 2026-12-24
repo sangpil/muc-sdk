@@ -16,11 +16,23 @@ struct KoreanParticleTests {
         #expect(KoreanParticle.pick(after: "나무", with: "이나", without: "나") == "나")
     }
 
+    /// 파일 이름은 낱자로 풀어쓴 한글로 온다 — 받침 스물일곱과 없음이 모두 모아쓴 글과 같은 답이다.
+    @Test func hangulSpelledApartReadsTheSame() {
+        for final in UInt32(0)..<28 {
+            let word = "정" + String(UnicodeScalar(0xAC00 + final)!), apart = word.decomposedStringWithCanonicalMapping
+            #expect(apart.unicodeScalars.count > word.unicodeScalars.count && object(apart) == object(word) && toward(apart) == toward(word), "\(word)")
+        }
+        #expect(object("「강당」".decomposedStringWithCanonicalMapping) == "을" && toward("서울".decomposedStringWithCanonicalMapping) == "로")
+    }
+
     @Test func closersAndSpacesArePassedOver() {
         #expect(KoreanParticle.pick(after: "「강당」", with: "과", without: "와") == "과")
         #expect(object("강당(별관)") == "을" && object("“나무”") == "를" && object("[연못]") == "을" && object("'나무'") == "를" && object("\"연못\"") == "을")
         #expect(toward("12월 19일 (금)") == "으로" && toward("『집』") == "으로" && toward("물 줌 ") == "으로")
         #expect(object("「10」") == "을" && toward("(제주로)") == "로")
+        for (open, close) in ["《》", "〈〉", "【】", "〔〕", "（）", "［］", "{}", "｛｝"].map({ ($0.first!, $0.last!) }) {
+            #expect(object("\(open)연못\(close)") == "을" && object("\(open)나무\(close)") == "를", "\(close)")
+        }
         for space in ["\t", "\u{A0}", "\u{2003}", "\u{200B}", "\u{3000}"] { #expect(object("연못\(space)") == "을") }
     }
 

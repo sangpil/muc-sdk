@@ -1,6 +1,40 @@
 {
   "sourceLanguage" : "ko",
   "strings" : {
+    "Echo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메아리"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echo"
+          }
+        }
+      }
+    },
+    "askedTwice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@{을|를} 두 번 불러요"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calls %1$(name)@ twice"
+          }
+        }
+      }
+    },
     "braces" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -142,6 +176,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "100% full"
+          }
+        }
+      }
+    },
+    "halfOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@ · 50%% 할인"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything · 50%% off"
           }
         }
       }
@@ -306,6 +357,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%1$(name)@” is in bloom"
+          }
+        }
+      }
+    },
+    "regional" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko-KR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@{은|는} 이 지역에 있어요"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@{은|는} 여기 있어요"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@ is here"
           }
         }
       }

@@ -16,8 +16,9 @@ public struct PhraseForm: Hashable, Sendable {
     /// - Parameters:
     ///   - text: 글 표에 적힌 글.
     ///   - inSubstitution: 여러 말 꼴의 갈래(`substitutions` 안의 글)인가 — 그 안에서만 제 수를 「%arg」로 부른다.
-    public init(_ text: String, inSubstitution: Bool = false) {
-        var reader = PhraseFormReader(text, inSubstitution: inSubstitution)
+    ///   - keyTakesValues: 같은 열쇠의 다른 언어나 갈래에 값이 드는가 — 그러면 시스템이 이 글도 값을 끼우는 꼴로 읽어, 값을 하나도 쓰지 않는 글도 「%」 를 「%%」 로 적는다.
+    public init(_ text: String, inSubstitution: Bool = false, keyTakesValues: Bool = false) {
+        var reader = PhraseFormReader(text, inSubstitution: inSubstitution, takesValues: inSubstitution || keyTakesValues)
         reader.read()
         slots = reader.slots
         substitutions = reader.substitutions
@@ -60,7 +61,8 @@ public struct PhraseForm: Hashable, Sendable {
         public struct Reason: RawRepresentable, Codable, Hashable, Sendable {
             public let rawValue: String
             public init(rawValue: String) { self.rawValue = rawValue }
-            /// 번호가 없다 — 「%(name)@」 · 「%@」 · 「%lld」. 번호는 1부터다(「%0$(name)@」도 없는 것이다).
+            /// 번호가 없다 — 「%(name)@」 · 「%@」 · 「%lld」. 번호는 1부터다(「%0$(name)@」 · 「%0$#@people@」도 없는 것이다).
+            /// 「%」 바로 뒤의 영문자도 여기 든다(「3%p」) — 글 표 컴파일러가 값으로 읽는다. 「%p」 는 값이 드는 글에 「%1$(change)@%%p」 로 적는다.
             public static let unnumbered = Reason(rawValue: "unnumbered")
             /// 이름이 없다 — 「%1$@」.
             public static let unnamed = Reason(rawValue: "unnamed")
@@ -104,10 +106,10 @@ struct PhraseFormReader {
     private var singles: [PhraseForm.Fault] = []
     private var doubles: [PhraseForm.Fault] = []
 
-    init(_ text: String, inSubstitution: Bool) {
+    init(_ text: String, inSubstitution: Bool, takesValues: Bool) {
         rest = text[...]
         self.inSubstitution = inSubstitution
-        takesValues = inSubstitution
+        self.takesValues = takesValues
     }
 
     mutating func read() {
@@ -137,8 +139,12 @@ struct PhraseFormReader {
             rest = rest.dropFirst(4)
             return
         }
-        if let match = rest.prefixMatch(of: /%(?:[0-9]+\$)?#@(?<name>[^@%]+)@/) {
-            substitutions.append(String(match.output.name))
+        if let match = rest.prefixMatch(of: /%(?:(?<number>[0-9]+)\$)?#@(?<name>[^@%]+)@/) {
+            if let number = match.output.number, number.allSatisfy({ $0 == "0" }) {
+                faults.append(.init(text: String(match.output.0), reason: .unnumbered))
+            } else {
+                substitutions.append(String(match.output.name))
+            }
             takesValues = true
             rest = rest[match.range.upperBound...]
             return

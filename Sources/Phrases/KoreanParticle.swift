@@ -7,7 +7,7 @@ public enum KoreanParticle {
 
     /// 앞 글에 맞는 조사 — 받침이 있으면 `with` · 없으면 `without`. 「으로」 꼴은 ㄹ 받침 뒤에서도 `without` 이다.
     ///
-    /// 닫는 낫표 · 괄호 · 따옴표와 빈칸은 건너뛴다(「「강당」」 = 「강당」). 숫자는 읽는 소리다(3 = 삼 · 1,000 = 천 · 2.50 = 이점오영). 시각은 읽는 단위다(1:00 = 시 · 11:48 = 분).
+    /// 닫는 낫표 · 화살괄호 · 괄호 · 따옴표와 빈칸은 건너뛴다(「「강당」」 · 「《강당》」 = 「강당」). 숫자는 읽는 소리다(3 = 삼 · 1,000 = 천 · 2.50 = 이점오영). 시각은 읽는 단위다(1:00 = 시 · 11:48 = 분).
     /// 한글 · 숫자로 끝나지 않으면 받침이 없는 것으로 본다.
     public static func pick(after word: String, with: String, without: String) -> String {
         switch Sound(endOf: word) {
@@ -20,8 +20,8 @@ public enum KoreanParticle {
     // MARK: 표시
 
     struct Pair: Sendable {
-        let with: String, without: String
-        var marker: String { "{\(with)|\(without)}" }
+        let with: String, without: String, marker: String
+        init(with: String, without: String) { self.with = with; self.without = without; marker = "{\(with)|\(without)}" }
     }
 
     static let pairs: [Pair] = [
@@ -32,22 +32,24 @@ public enum KoreanParticle {
     /// `text` 의 맨 앞에 선 표시 — 닫힌 목록에 없으면 nil.
     static func pair(leading text: Substring) -> Pair? { pairs.first { text.hasPrefix($0.marker) } }
 
-    /// 값을 끼운 글의 표시를 앞에서부터 푼다 — 표시마다 제 앞까지 푼 글을 본다.
-    static func settled(_ text: String) -> String {
-        guard text.utf8.contains(UInt8(ascii: "{")) else { return text }
-        var out = "", rest = text[...]
+    /// 값을 끼운 글의 표시를 앞에서부터 푼다 — 표시마다 제 앞까지 푼 글을 본다. `markers` 는 만난 표시의 수다.
+    /// - Parameter left: 글자로 둘 표시 — 만난 차례마다 참이면 둔다(값으로 든 글의 것).
+    static func settled(_ text: String, leaving left: [Bool] = []) -> (text: String, markers: Int) {
+        guard text.utf8.contains(UInt8(ascii: "{")) else { return (text, 0) }
+        var out = "", rest = text[...], markers = 0
         while let open = rest.firstIndex(of: "{") {
             out += rest[..<open]
             rest = rest[open...]
             if let pair = pair(leading: rest) {
-                out += pick(after: out, with: pair.with, without: pair.without)
+                out += left.indices.contains(markers) && left[markers] ? pair.marker : pick(after: out, with: pair.with, without: pair.without)
+                markers += 1
                 rest = rest.dropFirst(pair.marker.count)
             } else {
                 out.append("{")
                 rest = rest.dropFirst()
             }
         }
-        return out + rest
+        return (out + rest, markers)
     }
 
     // MARK: 읽는 소리
@@ -63,6 +65,8 @@ public enum KoreanParticle {
             if (0xAC00...0xD7A3).contains(last.value) {
                 let final = (last.value - 0xAC00) % 28
                 self = final == 0 ? .open : final == 8 ? .rieul : .closed
+            } else if (0x11A8...0x11C2).contains(last.value) {   // 낱자로 풀어쓴 한글의 받침 — 파일 이름이 이 꼴로 온다
+                self = last.value == 0x11AF ? .rieul : .closed
             } else if let digit = Self.digit(last) {
                 self = Self.minutes(rest, digit) ?? Self.number(rest, digit)
             } else {
@@ -97,10 +101,10 @@ public enum KoreanParticle {
             ("0"..."9").contains(scalar) ? Int(scalar.value - 0x30) : nil
         }
 
-        /// 소리로 읽지 않는 끝 글자 — 빈칸 · 닫는 괄호 · 낫표 · 따옴표.
+        /// 소리로 읽지 않는 끝 글자 — 빈칸 · 닫는 괄호 · 낫표 · 화살괄호 · 따옴표.
         private static func isPassedOver(_ scalar: Unicode.Scalar) -> Bool {
             switch scalar {
-            case ")", "]", "」", "』", "\u{201D}", "\u{2019}", "\"", "'", "\t", "\u{200B}": true
+            case ")", "]", "}", "」", "』", "〉", "》", "】", "〕", "）", "］", "｝", "\u{201D}", "\u{2019}", "\"", "'", "\t", "\u{200B}": true
             default: scalar.properties.generalCategory == .spaceSeparator
             }
         }
