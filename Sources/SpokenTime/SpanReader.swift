@@ -55,8 +55,8 @@ struct SpanReader: Sendable {
         }
     }
 
-    func d(_ date: Date) -> D { let c = day.ymd(date); return D(c.0, c.1, c.2) }
-    func date(_ x: D) -> Date { day.noon(x.y, x.m, x.d) }
+    func d(_ date: Date) -> D { day.civil(date) }
+    func date(_ x: D) -> Date { day.noon(x) }
 
     /// 「M월 초 · 중순 · 말」을 말했으면 몇째 토막(0 초 · 1 중순 · 2 말)과 그 낱말의 끝 자리 — 붙은 자리만 · 없으면 nil.
     static func monthPartSaid(_ near: String, _ p: Words.Patterns) -> (part: Int, end: String.Index)? {
@@ -66,13 +66,7 @@ struct SpanReader: Sendable {
     }
     /// 달의 초 · 중순 · 말 — 없으면 그 달 전체.
     static func monthPart(_ y: Int, _ m: Int, in near: String, _ p: Words.Patterns) -> (D, D) {
-        let (f, e) = DateMath.month(y, m)
-        switch monthPartSaid(near, p)?.part {
-        case 0: return (f, D(y, m, 10))
-        case 1: return (D(y, m, 11), D(y, m, 20))
-        case 2: return (D(y, m, 21), e)
-        default: return (f, e)
-        }
+        monthPartSaid(near, p).map { DateMath.monthPart(y, m, $0.part) } ?? DateMath.month(y, m)
     }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
     /// 계절 구간 — 해(또는 학년도) y 안에서 · 겨울은 이듬해 2월까지.

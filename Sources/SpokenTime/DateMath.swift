@@ -48,6 +48,17 @@ enum DateMath {
     }
     static func year(_ y: Int) -> (CivilDay, CivilDay) { (CivilDay(y, 1, 1), CivilDay(y, 12, 31)) }
     static func month(_ y: Int, _ m: Int) -> (CivilDay, CivilDay) { (CivilDay(y, m, 1), CivilDay.last(y, m)) }
+    /// 달의 초 · 중순 · 말(`part` 0 · 1 · 2) — 1–10 · 11–20 · 21–말일.
+    static func monthPart(_ y: Int, _ m: Int, _ part: Int) -> (CivilDay, CivilDay) {
+        let (first, last) = month(y, m)
+        return part == 0 ? (first, CivilDay(y, m, 10)) : part == 1 ? (CivilDay(y, m, 11), CivilDay(y, m, 20)) : (CivilDay(y, m, 21), last)
+    }
+    /// `first` 에서 그 길이가 지난 마지막 날 — 달이 있으면 시작의 날에서 하루를 뺀 날을 그 달에 놓고(1일 시작이면 앞 달의 마지막 날 · 없는 날은 그 달의 마지막 날) · 날만이면 시작을 넣어 센다.
+    static func lastDay(from first: CivilDay, months: Int, days: Int) -> CivilDay {
+        guard months > 0 else { return first.adding(.day, days - 1) }
+        let after = first.adding(.month, months)
+        return first.d == 1 ? after.adding(.day, -1) : CivilDay(after.y, after.m, min(first.d - 1, CivilDay.last(after.y, after.m).d))
+    }
     /// 구간 → 저장 값 — 앵커 = 구간 첫 날 · 정밀도 = 폭(하루 exact · 끝 < 첫 날 + 1달 month · 끝 < 첫 날 + 1해 year · 흐리면 둘 다 circa · 그 밖 period).
     static func store(_ f: CivilDay, _ t: CivilDay, soft: Bool) -> (CivilDay, SpokenReading.Precision) {
         if f == t { return (f, .exact) }
