@@ -72,13 +72,11 @@ struct PhraseTests {
         #expect(speaking(.korean) { phrase(.Garden.until(when: "2026")) } == "2026으로 미뤘어요")
     }
 
-    #if os(macOS)
     /// 기기마다 다른 글 — 시스템이 이 기기(Mac)의 것을 고른다.
     @Test func textsThatDifferByDevice() {
         #expect(speaking(.korean) { phrase(.Garden.choose) } == "클릭하세요" && speaking(.english) { phrase(.Garden.choose) } == "Click")
         #expect(speaking(.korean) { phrase(.Garden.chooseNamed(name: "연못")) } == "연못을 클릭하세요" && speaking(.english) { phrase(.Garden.chooseNamed(name: "Pond")) } == "Click Pond")
     }
-    #endif
 
     @Test func bracesThatAreNotMarkersStay() {
         #expect(speaking(.korean) { phrase(.Garden.braces) } == "{그대로} 두는 괄호")
