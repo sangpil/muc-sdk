@@ -24,7 +24,7 @@ const KEEP_GOING = process.argv.includes("--keep-going");
 
 const git = (...args) => { const r = spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }); return r.status === 0 ? r.stdout.trimEnd() : null; };
 /// 지금 이 폴더가 선 커밋 · 트리와 커밋 안 한 것.
-const standing = () => ({ ids: git("rev-parse", "HEAD", "HEAD^{tree}"), dirty: git("status", "--porcelain") });
+const standing = () => ({ ids: git("rev-parse", "HEAD", "HEAD^{tree}"), dirty: git("status", "--porcelain", "--untracked-files=normal") });
 
 const COMMON = git("rev-parse", "--path-format=absolute", "--git-common-dir");
 

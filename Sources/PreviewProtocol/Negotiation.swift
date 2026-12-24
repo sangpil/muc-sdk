@@ -15,7 +15,7 @@ import ProjectFormat
 //            (실연: 기본 인자로 hello 를 세우던 파일은 판 1 · 판을 직접 부른 파일은 판 2 — 한 실행물에 두 판). 판을 부르는 쪽은 이름을 소스에 적는다.
 
 /// 프로토콜 판 — **한 자리**. 메시지 꼴(선택 칸 포함 · 층 보고에 실리는 콜아웃 값의 꼴 포함)이 바뀌면 올리고 꼴 지문 한 줄을 더한다.
-/// 엔진은 이 판의 호스트만 받는다 — 호스트는 같은 SDK 판으로 함께 옮긴다.
+/// 엔진은 이 판의 호스트만 받는다 — 이 판이 오르는 SDK 는 엔진과 호스트가 함께 옮긴다.
 public enum PreviewProtocolVersion {
     /// 판 13 — 상태 목록의 시안(`AppScreenState.variants`) · 등록부 화면의 소스(`ScreenInfo.source`)가 더해지고 `render` 의 안전 영역(`safeArea`)이 빠졌다.
     public static let current = 13
