@@ -3,9 +3,10 @@
 /// 바른 값 끼움은 번호와 이름을 함께 적은 둘뿐이다 — 글은 「%1$(name)@」, 수는 「%2$(count)lld」. 번호가 없으면 값이 적힌 차례대로 채워져, 어순이 다른 언어에서 값이 뒤바뀌거나(글 ⟂ 글) 앱이 멈춘다(글 ⟂ 수).
 /// 순수 함수다 — 글 표를 재는 도구와 앱이 같은 답을 얻는다.
 public struct PhraseForm: Hashable, Sendable {
-    /// 값 끼움 — 적힌 차례 그대로. 언어마다 같은 값이 드는지는 집합으로 견준다(차례는 어순이라 다를 수 있다).
+    /// 값 끼움 — 적힌 차례 그대로. 차례는 어순이라 언어마다 다를 수 있고, 한 언어가 쓰지 않는 값이 있어도 나머지는 번호대로 선다.
+    /// 언어마다 같은 값이 드는지는 집합으로 견주되, 여러 말 꼴로 갈리는 수를 합쳐서 견준다 — 그 수는 여기가 아니라 `substitutions` 에 있다.
     public let slots: [Slot]
-    /// 여러 말 꼴로 갈리는 수를 부르는 이름 — 「%#@people@」의 `people`(글 표의 `substitutions` 열쇠). 적힌 차례 그대로.
+    /// 여러 말 꼴로 갈리는 수를 부르는 이름 — 「%#@people@」의 `people`. 적힌 차례 그대로 · 값의 번호와 꼴은 글 표의 그 열쇠(`substitutions` 의 `argNum` · `formatSpecifier`)에 있다.
     public let substitutions: [String]
     /// 조사 표시 — 「{을|를}」. 적힌 차례 그대로 · 한국어 글에만 선다.
     public let particles: [String]

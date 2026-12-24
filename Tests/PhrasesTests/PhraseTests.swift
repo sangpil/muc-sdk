@@ -50,6 +50,12 @@ struct PhraseTests {
         }
     }
 
+    /// 한 언어가 쓰지 않는 값이 있어도 나머지는 제 번호의 값이다.
+    @Test func aLanguageMayLeaveOutAValue() {
+        #expect(speaking(.korean) { phrase(.Garden.watered(name: "장미", times: 3)) } == "장미에 물을 3번 줬어요")
+        #expect(speaking(.english) { [1, 3].map { phrase(.Garden.watered(name: "Rose", times: $0)) } } == ["Watered 1 time", "Watered 3 times"])
+    }
+
     /// 수에는 천 단위 쉼표가 붙는다 — 해처럼 쉼표 없이 보일 수는 글로 끼운다.
     @Test func numbersAreGrouped() {
         #expect(speaking(.korean) { phrase(.Garden.daysLeft(days: 2026)) } == "2,026일 남음")

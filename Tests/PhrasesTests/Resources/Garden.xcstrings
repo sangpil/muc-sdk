@@ -402,6 +402,35 @@
           }
         }
       }
+    },
+    "watered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$(name)@에 물을 %2$(times)lld번 줬어요"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Watered %2$(times)lld time"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Watered %2$(times)lld times"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
