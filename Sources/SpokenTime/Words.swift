@@ -106,6 +106,8 @@ struct Words: Decodable, Sendable {
     let monthUnits, weekUnits: [String]
     /// 「…부터 지금까지」의 끝 낱말 — 끝이 기준 시각의 날이다.
     let nowWords: [String]
+    /// 끝 글에서 이웃한 두 낱말에 걸쳐 서면(「내 일」) 빈칸을 빼지 않고 원문을 읽는 날 낱말.
+    let joinedDays: [String]
     /// 「안에」 앞의 「이 달 · 이 주 · 이 해」가 뜻하는 낱말 — 열쇠는 단위 글자.
     let thisWords: [String: String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).

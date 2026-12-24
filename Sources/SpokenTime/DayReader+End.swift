@@ -25,11 +25,11 @@ extension DayReader {
         let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
         let until = Rx.groups(t, p.fromUntil)?.first.map { g -> String in
             let said = Rx.groups(spaced, p.fromUntil)?.first ?? g, bare = reader.bareEnd(said)
-            return bare == said ? joined(g, said) : Rx.strip(bare)
+            return bare == said ? joined(g, said) : apart(bare)
         }
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
             var b = end.replacingOccurrences(of: SpanReader.gap, with: "")
-            if let s = start, let named = reader.fromStartYear(end, s.year) { b = (until == nil ? Rx.strip(named.text) : named.text).replacingOccurrences(of: SpanReader.gap, with: "") }
+            if let s = start, let named = reader.fromStartYear(end, s.year) { b = apart(named.text).replacingOccurrences(of: SpanReader.gap, with: "") }
             if let s = start, let r = reader.distanceEnd(b, from: SpanReader.D(s.year, s.month, s.day), through: reader.startLast(spaced, from: SpanReader.D(s.year, s.month, s.day), exact: s.precision == .exact, now: now), now: now, context: .empty) {
                 guard case .span(let x) = r else { return nil }
                 return (make(x.anchor, x.precision), false)

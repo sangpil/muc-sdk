@@ -42,7 +42,7 @@ import SpokenBase
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
         #expect(patterns == 382)
-        #expect(w.gates.count == 33 && w.thisWords.count == 3)
+        #expect(w.joinedDays.count == 1 && w.gates.count == 33 && w.thisWords.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 11)
         #expect(lists == [3, 11, 9, 6])
