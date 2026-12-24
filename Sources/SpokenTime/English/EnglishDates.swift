@@ -18,9 +18,11 @@ struct EnglishDates: ZoneAnchored, Sendable {
         today = CivilDay(k.year!, k.month!, k.day!)
     }
 
-    static func valid(_ y: Int, _ m: Int, _ d: Int) -> CivilDay? {
+    /// 달력에 있고 이 시간대에도 있는 날(건너뛴 날은 nil).
+    func valid(_ y: Int, _ m: Int, _ d: Int) -> CivilDay? {
         guard (1...12).contains(m), (1...9999).contains(y), d >= 1, d <= CivilDay.last(y, m).d else { return nil }
-        return CivilDay(y, m, d)
+        let x = CivilDay(y, m, d)
+        return civil(noon(x)) == x ? x : nil
     }
 
     // ── 해 없는 때
@@ -37,7 +39,7 @@ struct EnglishDates: ZoneAnchored, Sendable {
     func monthDay(_ m: Int, _ d: Int, _ direction: SpokenReading.Direction) -> CivilDay? {
         for k in 0...8 {
             let y = direction == .past ? today.y - k : today.y + k
-            guard let x = EnglishDates.valid(y, m, d) else { continue }
+            guard let x = valid(y, m, d) else { continue }
             if direction == .past ? x <= today : x >= today { return x }
         }
         return nil

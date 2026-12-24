@@ -23,6 +23,18 @@ struct EnglishFind: Sendable {
     var tail: (CivilDay, CivilDay)?
     /// 「지금까지」로 열린 구간.
     var open = false
+    /// 구간의 B 를 해 없이 말했으면 말한 달 · 날 — 끝 날은 받은 시작의 해에서 잇는다.
+    var yearless: (month: Int?, day: Int?)?
+
+    /// 날을 짚었거나 두 끝을 말한 때 — 되풀이 곁에 서면 버리지 않고 묻는다.
+    var pinned: Bool {
+        if definite || tail != nil { return true }
+        switch value {
+        case .span(let from, let to, _, _): return from == to
+        case .choice(let list, _): return list.allSatisfy { $0.0 == $0.1 }
+        case .ask: return false
+        }
+    }
 }
 
 struct EnglishParse {
@@ -33,9 +45,15 @@ struct EnglishParse {
     let plain: EnglishText
     /// 문장이 가리키는 쪽 — 시제가 가리면 그것 · 가리지 않으면 부른 쪽이 `.future` 를 넘겼을 때만 앞일 · 그 밖은 모른다.
     let direction: SpokenReading.Direction?
+    /// 부른 쪽이 `.future` 를 넘겼다.
+    let callerFuture: Bool
+    /// 시제를 보는 글 — `plain` 에서 때를 말하지 않는 앞일 말을 가린 것.
+    var told: EnglishText
     var text: EnglishText
     var finds: [EnglishFind] = []
     var recurring = false
+    /// 때 낱말이 아닌 것의 「every X」 — 읽은 때가 없을 때만 되풀이.
+    var otherHabit = false
     /// 읽지 않는 꼴 · 남은 때 낱말이 섰다.
     var blocked = false
     var vagues: [SpokenReading.Direction?] = []
@@ -48,8 +66,12 @@ struct EnglishParse {
         for m in t.matches(words.quotes) { t.hide(m.range) }
         text = t
         plain = t
-        let past = t.has(words.past), future = t.has(words.future)
-        self.direction = past && !future ? .past : future && !past ? .future : direction == .future ? .future : nil
+        var tensed = t
+        for m in tensed.matches(words.commemorative) { tensed.hide(m.range) }
+        told = tensed
+        let past = tensed.has(words.past), future = tensed.has(words.future)
+        callerFuture = direction == .future
+        self.direction = past && !future && !t.has(words.prospective) ? .past : future && !past ? .future : callerFuture ? .future : nil
         run()
     }
 
@@ -97,7 +119,7 @@ struct EnglishParse {
             let has = { (s: String, p: String) in s.range(of: p, options: .regularExpression) != nil }
             let soft = f.softens && (has(before, words.softBefore) || has(after, words.softAfter) || has(plain.string(f.range), words.softWord))
             if soft, case .span(let a, let b, let rule, _) = f.value { f.value = .span(a, b, rule: rule, soft: true) }
-            if case .span = f.value, f.head == nil, has(before, words.bounded), !soft {
+            if case .span = f.value, f.head == nil, has(before, words.bounded) {
                 f.value = .ask(.unbounded, key: nil, rule: EnglishRuleName.vague.rawValue)
             }
             let described = has(after, words.possessiveAfter)
@@ -113,6 +135,7 @@ struct EnglishParse {
     private mutating func dropBackground() {
         let since = finds.indices.filter { i in
             let f = finds[i]
+            if case .ask = f.value { return false }
             let before = plain.string(clauseStart(before: f.range.lowerBound)..<f.range.lowerBound)
             return before.range(of: words.since, options: .regularExpression) != nil || plain.string(f.range).range(of: words.sinceWord, options: .regularExpression) != nil
         }
@@ -122,6 +145,24 @@ struct EnglishParse {
         } else {
             for i in since { finds[i].open = true }
         }
+    }
+
+    /// 토막이 든 마디 — 마디 첫머리의 토막은 바로 뒤의 쉼표를 넘어 읽는다(「Saturday, we …」) · 앞에 말이 있으면 그 마디는 가름에서 끝난다.
+    func clause(around range: Range<Int>, breaks: String) -> Range<Int> {
+        let start = plain.matches(breaks, in: 0..<range.lowerBound).last?.range.upperBound ?? 0
+        let spoken = { (i: Int) -> Bool in plain.work[i].isLetter || plain.work[i].isNumber }
+        let next = (start..<range.lowerBound).contains(where: spoken) ? range.upperBound : (range.upperBound..<plain.count).first(where: spoken) ?? plain.count
+        let end = plain.matches(breaks, in: next..<plain.count).first?.range.lowerBound ?? plain.count
+        return start..<max(end, range.upperBound)
+    }
+
+    /// 해를 말하지 않은 때의 쪽 — 문장의 쪽과 그 때가 든 마디의 시제가 같을 때만. 마디에 시제가 없으면 모른다(부른 쪽이 `.future` 를 넘겼고 지난 낱말이 없으면 앞일).
+    func side(_ range: Range<Int>) -> SpokenReading.Direction? {
+        let around = clause(around: range, breaks: words.dateBreak)
+        let past = told.has(words.past, in: around), future = told.has(words.future, in: around)
+        if !past, !future { return callerFuture && !told.has(words.past) ? .future : nil }
+        guard let direction, direction == .past ? past && !future : future && !past else { return nil }
+        return direction
     }
 
     /// 토막이 든 마디의 시작.
@@ -136,8 +177,8 @@ struct EnglishParse {
     // ── 토막 넣기
 
     mutating func add(_ value: EnglishFind.Value, _ range: Range<Int>, definite: Bool = false, softens: Bool = false,
-                      head: (CivilDay, CivilDay)? = nil, tail: (CivilDay, CivilDay)? = nil, open: Bool = false) {
-        finds.append(EnglishFind(value: value, range: range, definite: definite, softens: softens, head: head, tail: tail, open: open))
+                      head: (CivilDay, CivilDay)? = nil, tail: (CivilDay, CivilDay)? = nil, open: Bool = false, yearless: (month: Int?, day: Int?)? = nil) {
+        finds.append(EnglishFind(value: value, range: range, definite: definite, softens: softens, head: head, tail: tail, open: open, yearless: yearless))
         text.hide(range)
     }
 }

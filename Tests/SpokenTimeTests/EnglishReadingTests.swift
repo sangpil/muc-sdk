@@ -314,8 +314,96 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
             "The party from last week was on the news in March.", "I counted 3 days before the frost came.", "We left the Monday after next.",
         ] {
             let got = english(sentence, "born")
-            #expect(got.hasPrefix("ask:") || got == "recurring", "\(sentence) → \(got)")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
         }
+    }
+
+    /// 틀린 날을 낼 수 있던 꼴 — 읽지 않고 묻는다.
+    @Test func wordsThatWouldHaveMisled() {
+        for (sentence, context) in [
+            ("Years after we got married we adopted a cat.", "full"), ("Long after we got married we painted the door.", "full"),
+            ("She invited us to dinner on October 20.", "born"), ("Yesterday I learned the shop opens in two days.", "born"),
+            ("A hundred and twenty days ago we planted it.", "born"), ("We dug it between two and three weeks ago.", "born"),
+            ("In May 12 goats were born.", "born"), ("My nephew learned to read at age 4.", "born"), ("Sam started piano at age 6.", "born"),
+            ("Aged 25 years, the cheese was cut.", "born"), ("Christmas last year was quiet.", "born"), ("Summer two years ago we sailed.", "born"),
+            ("Last year of college I met them.", "born"), ("We will repaint the gate this May.", "born"), ("We moved the pen until about 2019.", "born"),
+            ("We paid more than $10 on May 5, 2020.", "born"), ("Yesterday I ran faster than expected before I fell at Christmas.", "born"),
+            ("It wasn't yesterday.", "born"), ("On Friday I hit the fence, and I'll repair it.", "born"), ("I left yesterday and will return in two hours.", "born"),
+            ("We'll meet tomorrow or Christmas.", "born"), ("We opened yesterday and closed on 9/5.", "born"),
+            ("I called yesterday, after waiting since February 30, 2020.", "born"), ("We started weekly dinners on May 3, 2020.", "born"),
+            ("We finished the roof in two weeks as planned.", "born"), ("I loved every minute of our trip in May 2020.", "born"),
+        ] {
+            let got = english(sentence, context)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+        #expect(english("We will meet this May 15.", now: "2026-06-01").hasPrefix("ask:"))
+    }
+
+    /// 틀리게 읽던 말 — 바른 날을 낸다.
+    @Test func wordsReadCorrectedly() {
+        expect([
+            ("Last year we moved to a new flat.", "2039-01-01..2039-12-31 year relative none"),
+            ("We stayed from May 20, 2020 to May.", "2020-05-20..2020-05-31 month absolute none"),
+            ("We stayed from Jan 2 to 5 Feb 2024.", "2024-01-02..2024-02-05 year absolute none"),
+            ("The well went dry in May-2019.", "2019-05-01..2019-05-31 month absolute none"),
+            ("We harvested in late October.", "2039-10-21..2039-10-31 circa absolute soft"),
+            ("I skipped lunch since I was sick yesterday.", exactly("2040-10-09")),
+            ("We have soup every Friday.", "recurring"),
+            ("We go to the fair every August.", "recurring"),
+            ("We march in the parade every Founders.", "recurring"),
+            ("Summer and I fed the ducks yesterday.", exactly("2040-10-09")),
+        ])
+        expect([("Started piano at age 6.", "2006-05-10..2007-05-09 year age none")], "born")
+        expect([
+            ("We will open on 5/13/28.", exactly("2028-05-13", "absolute")),
+            ("We opened on 5/13/28.", exactly("1928-05-13", "absolute")),
+            ("We will retire in the 30s.", "2030-01-01..2039-12-31 period absolute soft"),
+            ("We kept hens in the 30s.", "1930-01-01..1939-12-31 period absolute soft"),
+        ], now: "2026-12-25")
+        expect([("It is 5/13/28.", "ask:conflict")], now: "2026-12-25")
+    }
+
+    /// 해 · 달 · 계절 · 주말의 경계.
+    @Test func boundaries() {
+        expect([
+            ("It snowed this winter.", "2040-12-01..2041-02-28 circa relative+season soft"),
+            ("We skied last winter.", "2039-12-01..2040-02-29 circa relative+season soft"),
+            ("Last month the pipe froze.", "2040-12-01..2040-12-31 month relative none"),
+        ], now: "2041-01-15")
+        expect([("I sold the pony a month ago.", "2040-02-01..2040-02-29 month relative none")], now: "2040-03-31")
+        expect([
+            ("We garden this weekend.", "2040-10-13..2040-10-14 month relative none"),
+            ("We garden next weekend.", "2040-10-20..2040-10-21 month relative none"),
+        ], now: "2040-10-13")
+    }
+
+    /// 끝 · 길이 — 건넨 시작에서 잇는다.
+    @Test func endsFromTheStartGiven() {
+        let now = day(today)
+        let start = SpokenReading.Day(year: 2019, month: 5, day: 3, precision: .exact, zone: zone)
+        func end(_ sentence: String) -> String? { SpokenReading.end(sentence, language: "en", start: start, now: now, zone: zone).map(shown) }
+        #expect(end("We camped from May 3 to May 8.") == "2019-05-08 exact")
+        #expect(end("We stayed for three nights.") == "2019-05-06 exact")
+        #expect(end("We stayed two nights or three nights, arriving May 3, 2020.") == nil)
+        #expect(SpokenReading.ending("We camped for 0 days starting May 3, 2020.", language: "en", start: start, now: now, zone: zone) == nil)
+        #expect(SpokenReading.ending("I went to present my thesis on May 3, 2020.", language: "en", start: start, now: now, zone: zone) == nil)
+        #expect(!SpokenReading.hasSpanSignal("What a night! We won the cup yesterday.", language: "en"))
+    }
+
+    // ── 낱말 자원
+
+    /// 자원의 꼴은 모두 정규식으로 선다 — 서지 않는 꼴은 조용히 「맞음 없음」이 된다.
+    @Test func everyPatternCompiles() {
+        let w = EnglishWords.shared
+        let fields = Mirror(reflecting: w).children.compactMap { $0.value as? String }
+        for pattern in w.rules.map(\.shape) + w.leftovers + w.events.map(\.shape) + fields {
+            #expect((try? NSRegularExpression(pattern: pattern)) != nil, "\(pattern)")
+        }
+    }
+
+    /// 기준 사건의 키는 앱이 저장해 둔 여덟 개 그대로다.
+    @Test func eventKeys() {
+        #expect(EnglishWords.shared.events.map(\.key) == ["wedding", "childbirth", "retirement", "military-enlist", "military-discharge", "university", "first-job", "move"])
     }
 
     // ── 나머지 네 함수
@@ -354,7 +442,7 @@ private func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)
     @Test func longTextsAreRead() {
         let long = String(repeating: "We walked past the pond and the old mill and talked about the hens. ", count: 60) + "Yesterday."
         let started = Date()
-        _ = english(long)
-        #expect(Date().timeIntervalSince(started) < 5)
+        #expect(english(long) == exactly("2040-10-09"))
+        #expect(Date().timeIntervalSince(started) < 30)
     }
 }

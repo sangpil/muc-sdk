@@ -8,7 +8,7 @@ struct EnglishWords: Decodable, Sendable {
     /// 꼴 하나 — `shape` 가 맞은 토막을 `kind` 가 읽는다. 묶음 자리의 뜻은 갈래마다 `EnglishForms` 에 있다.
     struct Rule: Decodable, Sendable {
         enum Kind: String, Decodable, Sendable {
-            case poison, comparison, recurring, event, vague
+            case poison, comparison, recurring, recurringOther, event, vague
             case offsetDay, dayRange, monthDayRange, range
             case isoDate, monthDayYear, dayMonthYear, numericDate
             case monthRelYear, monthPart, monthYear, relPart
@@ -45,6 +45,17 @@ struct EnglishWords: Decodable, Sendable {
     var past: String
     var future: String
     var correction: String
+    /// 지난 일 낱말이 곁에 있어도 때가 어느 쪽인지 말하지 않는 낱말(초대 · 약속 · 현재형 일정).
+    var prospective: String
+    /// 앞일 낱말이지만 때는 지난 일인 말(「잊지 않을 거야」) — 시제를 볼 때 가린다.
+    var commemorative: String
+    /// 해 없는 때의 시제를 보는 마디의 가름.
+    var dateBreak: String
+    /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
+    var subjectless: String
+    var thisBefore: String
+    /// 견줌에 딸려 가려지면 안 되는 날(그 문장은 묻는다).
+    var comparedDate: String
     /// 앞말 없는 요일이 든 마디의 가름 · 그 요일을 고르지 않게 하는 낱말.
     var weekdayBreak: String
     var weekdayGuard: String
@@ -69,6 +80,8 @@ struct EnglishWords: Decodable, Sendable {
     var notDecade: String
     var rules: [Rule]
     var nights: String
+    /// 둘 가운데 하나인 박 수 — 고르지 않는다.
+    var nightsRange: String
     var forLength: String
     var untilNow: String
     var spanSignal: String
@@ -93,7 +106,10 @@ struct EnglishWords: Decodable, Sendable {
         w.events = try w.events.map { Event(key: $0.key, shape: try fill("{" + $0.shape + "}")) }
         w.leftovers = try w.leftovers.map(fill)
         w.weekdayGuard = try fill(w.weekdayGuard)
+        w.comparedDate = try fill(w.comparedDate)
+        w.prospective = try fill(w.prospective)
         w.nights = try fill(w.nights)
+        w.nightsRange = try fill(w.nightsRange)
         w.forLength = try fill(w.forLength)
         w.untilNow = try fill(w.untilNow)
         w.spanSignal = try fill(w.spanSignal)

@@ -23,9 +23,11 @@ struct EnglishTimeReader: LanguageTimeReader {
     func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
         let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
-        guard case .span = p.reading else { return nil }
-        if let tail = p.finds.first(where: { $0.tail != nil })?.tail { return p.stored(tail) }
-        if let nights = p.count(p.words.nights), let s = start, s.precision == .exact {
+        guard p.spoke else { return nil }
+        if let found = p.finds.first(where: { $0.tail != nil }), let tail = found.tail {
+            return p.stored(found.yearless.flatMap { p.continued($0, from: start) } ?? tail)
+        }
+        if let nights = p.nights(), let s = start, s.precision == .exact {
             return p.made(CivilDay(s.year, s.month, s.day).adding(.day, nights), .exact)
         }
         return nil
@@ -34,9 +36,8 @@ struct EnglishTimeReader: LanguageTimeReader {
     func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Ending? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
         let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
-        guard case .span = p.reading else { return nil }
-        let open = p.finds.contains { $0.open } || p.plain.has(p.words.untilNow)
-        if open {
+        guard p.spoke else { return nil }
+        if p.finds.contains(where: { $0.open }) || p.runsToNow {
             let today = p.made(p.dates.today, .exact)
             if let s = start, (s.year, s.month, s.day) > (today.year, today.month, today.day) { return nil }
             return SpokenReading.Ending(day: today, basis: .now)
@@ -46,15 +47,8 @@ struct EnglishTimeReader: LanguageTimeReader {
         }
         guard let s = start, s.precision != .period, let (n, unit) = p.length() else { return nil }
         let first = CivilDay(s.year, s.month, s.day)
-        let last: CivilDay
-        switch unit {
-        case .day: last = first.adding(.day, n - 1)
-        case .week: last = first.adding(.day, 7 * n - 1)
-        case .month, .year:
-            let months = unit == .month ? n : 12 * n
-            let after = first.adding(.month, months)
-            last = first.d == 1 ? after.adding(.day, -1) : CivilDay(after.y, after.m, min(first.d - 1, CivilDay.last(after.y, after.m).d))
-        }
+        let months = unit == .month ? n : unit == .year ? 12 * n : 0
+        let last = DateMath.lastDay(from: first, months: months, days: unit == .week ? 7 * n : n)
         return SpokenReading.Ending(day: p.made(last, s.precision), basis: .length)
     }
 
@@ -75,9 +69,10 @@ extension EnglishParse {
             }
         }
         if recurring {
-            if finds.contains(where: { $0.definite }) { return ask(.conflict) }
+            if finds.contains(where: { $0.pinned }) { return ask(.conflict) }
             return !vagues.isEmpty && finds.isEmpty ? vague() : .recurring
         }
+        if otherHabit { return finds.isEmpty && vagues.isEmpty && !blocked ? .recurring : ask(.conflict) }
         if blocked {
             return !finds.isEmpty || vagues.isEmpty ? ask(.conflict) : vague()
         }
@@ -122,14 +117,46 @@ extension EnglishParse {
         SpokenReading.Day(date: dates.noon(d), year: d.y, month: d.m, day: d.d, precision: precision)
     }
 
-    /// 꼴의 첫 묶음 수.
-    func count(_ pattern: String) -> Int? {
-        plain.matches(pattern).first.flatMap { words.number($0.groups[0]) }
+    /// 끝 · 길이를 낼 수 있는 글 — 때를 읽었거나, 때 낱말이 아예 없다(길이만 말한 글 · 날은 부른 쪽이 건넨 시작).
+    var spoke: Bool {
+        switch reading {
+        case .span: true
+        case .ask(let a): a.reason == .noExpression && finds.isEmpty
+        case .recurring: false
+        }
+    }
+
+    /// 「지금까지」가 읽은 때 바로 뒤에 붙어 있다.
+    var runsToNow: Bool {
+        plain.matches(words.untilNow).contains { said in
+            finds.contains { f in
+                f.range.upperBound <= said.range.lowerBound
+                    && !(f.range.upperBound..<said.range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
+            }
+        }
+    }
+
+    /// 「N nights」 하나 — 둘 이상이면 고르지 않는다.
+    func nights() -> Int? {
+        let found = plain.matches(words.nights)
+        guard found.count == 1, !plain.has(words.nightsRange), let n = words.number(found[0].groups[0]), n > 0 else { return nil }
+        return n
+    }
+
+    /// 해 없이 말한 끝을 받은 시작에서 잇는다 — 시작보다 앞이면 다음 해. 시작이 없으면 nil.
+    func continued(_ said: (month: Int?, day: Int?), from start: SpokenReading.Day?) -> (CivilDay, CivilDay)? {
+        guard let s = start, let m = said.month else { return nil }
+        let first = CivilDay(s.year, s.month, s.day)
+        for y in s.year...(s.year + 1) {
+            guard let span = said.day.map({ d in dates.valid(y, m, d).map { ($0, $0) } }) ?? DateMath.month(y, m), span.1 >= first else { continue }
+            return span
+        }
+        return nil
     }
     /// 「for N units」 하나 — 둘 이상이면 고르지 않는다.
     func length() -> (Int, DistanceUnit)? {
         let found = plain.matches(words.forLength)
-        guard found.count == 1, let n = words.number(found[0].groups[0]), let unit = words.unit(found[0].groups[1]), n <= 2000 else { return nil }
+        guard found.count == 1, let n = words.number(found[0].groups[0]), let unit = words.unit(found[0].groups[1]), (1...2000).contains(n) else { return nil }
         return (n, unit)
     }
 }

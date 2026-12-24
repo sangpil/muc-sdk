@@ -413,7 +413,7 @@ console.log(`  ${wordHits.length || !selfOK ? "✗" : "✓"} ⑩ 자원 낱말�
 /// Swift 소스의 글자 리터럴 — `{ line, body }`(주석은 건넌다 · 끼움은 지운다).
 const literalsOf = (src) => {
   const out = [];
-  const code = codeLines(src).map((l) => (/\bfatalError\(/.test(l.text) ? "" : l.text)).join("\n");
+  const code = codeLines(src).map((l) => l.text.replace(/\bfatalError\("(?:[^"\\]|\\.)*"\)/g, "fatalError()")).join("\n");
   let i = 0;
   while (i < code.length) {
     const m = /^(#*)("""|")/.exec(code.slice(i, i + 12));
@@ -428,19 +428,22 @@ const literalsOf = (src) => {
   return out;
 };
 const englishWordy = /[A-Za-z]{2,}/;
-const resourceKeys = (value, out = new Set()) => {
-  if (Array.isArray(value)) value.forEach((v) => resourceKeys(v, out));
-  else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) { out.add(k); resourceKeys(v, out); }
+// 칸 이름만 — 맨 위 열쇠와 목록 안 객체의 열쇠. 낱말이 열쇠인 표(수 · 달 · 요일 …)의 열쇠는 낱말이다
+const resourceKeys = (value) => {
+  const out = new Set(Object.keys(value));
+  for (const list of Object.values(value)) if (Array.isArray(list)) for (const item of list) if (item && typeof item === "object") for (const k of Object.keys(item)) out.add(k);
   return out;
 };
-const englishSample = literalsOf(['let a = "ok \\(x.name) " // "comment"', 'let b = "plainword"', 'fatalError("boom \\(e)")', 'let c = "-"'].join("\n")).filter((l) => englishWordy.test(l.body));
-const englishSelfOK = JSON.stringify(englishSample.map((l) => l.line)) === JSON.stringify([1, 2]);
+const englishSample = literalsOf(['let a = "ok \\(x.name) " // "comment"', 'let b = "plainword"', 'fatalError("boom \\(e)")', 'let c = "-"', 'let d = "hidden"; fatalError("x")'].join("\n")).filter((l) => englishWordy.test(l.body));
+const englishSelfOK = JSON.stringify(englishSample.map((l) => l.line)) === JSON.stringify([1, 2, 5])
+  && !resourceKeys({ months: { may: 5 }, rules: [{ kind: "x" }] }).has("may") && resourceKeys({ rules: [{ kind: "x" }] }).has("kind");
 if (!englishSelfOK) failures.push(`⑪ 영어 낱말 가르기 자체 시험 어긋남 — 잡힌 줄 [${englishSample.map((l) => l.line).join(" · ")}]`);
 const englishHits = [];
 let englishFiles = 0;
 for (const m of resourced) {
   const folder = join(ROOT, "Sources", m, "English");
   const resource = join(ROOT, "Sources", m, "Resources", "words.en.json");
+  if (existsSync(folder) !== existsSync(resource)) failures.push(`⑪ ${m} 의 영어 폴더와 words.en.json 이 짝이 아닙니다`);
   if (!existsSync(folder) || !existsSync(resource)) continue;
   // 자원 열쇠 이름 · 자원 파일의 이름과 꼴
   const allowed = new Set([...resourceKeys(JSON.parse(readFileSync(resource, "utf8"))), "words.en", "json"]);
@@ -449,8 +452,9 @@ for (const m of resourced) {
     for (const l of literalsOf(readFileSync(f, "utf8"))) if (englishWordy.test(l.body) && !allowed.has(l.body)) englishHits.push(`${rel(f)}:${l.line} — "${l.body.slice(0, 60)}"`);
   }
 }
+if (!englishFiles) failures.push("⑪ 잰 영어 읽개 파일 0 — `Sources/*/English/` 와 words.en.json 의 자리를 확인하세요");
 if (englishHits.length) failures.push(`⑪ 영어 읽개 코드의 글자 리터럴에 낱말 ${englishHits.length} — 낱말은 자원 파일로:\n    ${englishHits.join("\n    ")}`);
-console.log(`  ${englishHits.length || !englishSelfOK ? "✗" : "✓"} ⑪ 영어 읽개의 낱말은 자원에만 — 파일 ${englishFiles} · 글자 리터럴의 낱말 ${englishHits.length}`);
+console.log(`  ${englishHits.length || !englishSelfOK || !englishFiles ? "✗" : "✓"} ⑪ 영어 읽개의 낱말은 자원에만 — 파일 ${englishFiles} · 글자 리터럴의 낱말 ${englishHits.length}`);
 
 if (failures.length) {
   for (const f of failures) console.error(`✗ ${f}`);

@@ -24,10 +24,11 @@ private struct SetRow: Decodable {
         let env = ProcessInfo.processInfo.environment
         let folder = URL(fileURLWithPath: env["SPOKEN_EN_SETS"]!)
         let iso = ISO8601DateFormatter()
-        var right = 0, asked = 0, wrong: [String] = [], blank: [String] = [], other: [String] = []
+        var rows = 0, right = 0, asked = 0, wrong: [String] = [], blank: [String] = [], other: [String] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() where name.hasSuffix(".jsonl") {
             for line in try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8).split(separator: "\n") {
                 let row = try JSONDecoder().decode(SetRow.self, from: Data(line.utf8))
+                rows += 1
                 let zone = TimeZone(identifier: row.zone ?? "Asia/Seoul")!
                 let noon = { (s: String) -> Date in day(s, in: zone) }
                 let context = SpokenReading.Context(birth: row.life?.birth.map(noon),
@@ -49,9 +50,8 @@ private struct SetRow: Decodable {
                 } else if row.gold.from != nil {
                     blank.append(told)
                 } else {
-                    asked += 1
                     let same = row.gold.ask.map { $0 == why && (row.gold.anchorKey == key || row.gold.ask == "conflict") } ?? (branch == row.gold.branch)
-                    if !same { other.append(told) }
+                    if same { asked += 1 } else { other.append(told) }
                 }
             }
         }
@@ -59,6 +59,7 @@ private struct SetRow: Decodable {
         print("== 틀린 날짜\n" + wrong.joined(separator: "\n"))
         print("== 비움\n" + blank.joined(separator: "\n"))
         print("== 다른 칸\n" + other.joined(separator: "\n"))
+        #expect(rows > 0, "읽은 줄 0 — \(folder.path)")
         #expect(wrong.isEmpty, "틀린 날짜 \(wrong.count)")
     }
 }

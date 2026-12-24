@@ -20,8 +20,12 @@ extension EnglishParse {
         guard !range.isEmpty, range.allSatisfy({ text.work[$0] != EnglishText.blank }) else { return }
         switch rule.kind {
         case .poison: blocked = true; text.hide(range)
-        case .comparison: text.hide(range.lowerBound..<max(range.upperBound, clauseEnd(after: range.upperBound)))
+        case .comparison:
+            let compared = range.lowerBound..<max(range.upperBound, clauseEnd(after: range.upperBound))
+            if text.has(words.comparedDate, in: compared) { blocked = true }
+            text.hide(compared)
         case .recurring: recurring = true; text.hide(range)
+        case .recurringOther: otherHabit = true; text.hide(range)
         case .vague: vagues.append(rule.direction); text.hide(range)
         case .skip: text.hide(range)
         case .event: event(rule, range, g)
@@ -38,21 +42,17 @@ extension EnglishParse {
             add(span(DateMath.month(dates.today.y + (rule.value ?? 0), m), .relative), range)
         case .monthPart:
             guard let p = words.parts[g[0]], let m = words.month(g[1]) else { return }
-            let part = { (y: Int) -> (CivilDay, CivilDay) in
-                let (first, last) = DateMath.month(y, m)
-                return p == 0 ? (first, CivilDay(y, m, 10)) : p == 1 ? (CivilDay(y, m, 11), CivilDay(y, m, 20)) : (CivilDay(y, m, 21), last)
-            }
             if let y = Int(g[2]) {
-                add(span(part(y), .absolute, soft: true), range)
+                add(span(DateMath.monthPart(y, m, p), .absolute, soft: true), range)
             } else {
-                choose(either { part(dates.monthSpan(m, $0).0.y) }, .absolute, soft: true, range)
+                choose(either(side(range)) { nearPart(m, p, $0) }, .absolute, soft: true, range)
             }
         case .relPart:
             guard let p = words.parts[g[0]], let unit = words.unit(g[1]), let v = rule.value else { return }
             let t = dates.today
             if unit == .month {
-                let (first, last) = DateMath.month(t.adding(.month, v).y, t.adding(.month, v).m)
-                add(span(p == 0 ? (first, CivilDay(first.y, first.m, 10)) : p == 1 ? (CivilDay(first.y, first.m, 11), CivilDay(first.y, first.m, 20)) : (CivilDay(first.y, first.m, 21), last), .relative, soft: true), range, definite: true)
+                let at = t.adding(.month, v)
+                add(span(DateMath.monthPart(at.y, at.m, p), .relative, soft: true), range, definite: true)
             } else {
                 add(span(yearPart(t.y + v, p), .relative, soft: true), range, definite: true)
             }
@@ -78,7 +78,7 @@ extension EnglishParse {
             add(span(dates.season(first, in: y), EnglishRuleName.absolute.seasonal, soft: true), range)
         case .seasonBare:
             guard let first = words.seasons[g[0]] else { return }
-            choose(either { dates.nearSeason(first, $0) }, EnglishRuleName.absolute.seasonal, soft: true, range)
+            choose(either(side(range)) { dates.nearSeason(first, $0) }, EnglishRuleName.absolute.seasonal, soft: true, range)
         case .yearPart:
             guard let p = words.parts[g[0]], let y = Int(g[1]) else { return }
             add(span(yearPart(y, p), .absolute, soft: true), range)
@@ -86,16 +86,17 @@ extension EnglishParse {
         case .decadeShort:
             guard let n = Int(g[1]) else { return }
             let y = dates.today.y
-            if 2000 + n + 9 < y { decade(range, part: g[0], start: 2000 + n) }
+            if side(range) == .future { (y - 9...y + 40).contains(2000 + n) ? decade(range, part: g[0], start: 2000 + n) : unclear(range) }
+            else if 2000 + n + 9 < y { decade(range, part: g[0], start: 2000 + n) }
             else if 2000 + n > y { decade(range, part: g[0], start: 1900 + n) }
             else { unclear(range) }
         case .ageBand: ageBand(range, part: g[0], band: g[1])
         case .ageWas: age(range, g[0])
         case .ageAt:
-            guard !plain.has(words.otherPerson) else { return }
+            guard !plain.has(words.otherPerson), plain.has(words.firstPerson) || plain.has(words.subjectless) else { return }
             age(range, g[0])
         case .ageBare:
-            guard plain.has(words.firstPerson), !plain.has(words.otherPerson), !plain.has(words.notAge), let n = Int(g[0]), (13...99).contains(n) else { return }
+            guard plain.has(words.firstPerson), !plain.has(words.otherPerson), !plain.has(words.notAge, in: 0..<range.lowerBound), let n = Int(g[0]), (13...99).contains(n) else { return }
             age(range, g[0])
         case .school:
             let name = rule.rule ?? EnglishRuleName.vague.rawValue
@@ -116,14 +117,14 @@ extension EnglishParse {
             guard let m = words.month(g[0]) else { return }
             let t = dates.today, way = rule.value ?? 0
             let y = way < 0 ? (m < t.m ? t.y : t.y - 1) : way > 0 ? (m > t.m ? t.y : t.y + 1) : t.y
-            guard way != 0 || direction != .past || m <= t.m else { return unclear(range) }
+            guard way != 0 || !(direction == .past && m > t.m) && !(direction == .future && m < t.m) else { return unclear(range) }
             add(span(DateMath.month(y, m), .relative), range)
         case .monthBare:
             guard let m = words.month(g[0]) else { return }
             if plain.string(range).range(of: words.sinceWord, options: .regularExpression) != nil {
                 add(span(dates.monthSpan(m, .past), .absolute), range)
             } else {
-                choose(either { dates.monthSpan(m, $0) }, .absolute, range)
+                choose(either(side(range)) { dates.monthSpan(m, $0) }, .absolute, range)
             }
         case .year:
             guard let y = Int(g[0]) else { return }
@@ -139,9 +140,9 @@ extension EnglishParse {
 
     private mutating func unclear(_ range: Range<Int>) { add(.ask(.conflict, key: nil, rule: EnglishRuleName.conflict.rawValue), range) }
 
-    /// 방향이 서면 그 쪽 하나 · 모르면 두 쪽(같으면 하나).
-    private func either(_ make: (SpokenReading.Direction) -> (CivilDay, CivilDay)) -> [(CivilDay, CivilDay)] {
-        if let direction { return [make(direction)] }
+    /// 쪽이 서면 그 쪽 하나 · 모르면 두 쪽(같으면 하나).
+    private func either(_ side: SpokenReading.Direction?, _ make: (SpokenReading.Direction) -> (CivilDay, CivilDay)) -> [(CivilDay, CivilDay)] {
+        if let side { return [make(side)] }
         let past = make(.past), ahead = make(.future)
         return past == ahead ? [past] : [past, ahead]
     }
@@ -168,16 +169,37 @@ extension EnglishParse {
     private mutating func full(_ range: Range<Int>, y: Int?, m: Int?, d: Int?) {
         guard let m, let d else { return }
         if let y {
-            guard let x = EnglishDates.valid(y, m, d) else { return unclear(range) }
+            guard let x = dates.valid(y, m, d) else { return unclear(range) }
             return add(day(x, .absolute), range)
         }
-        choose(days(m, d), .absolute, range)
+        let found = days(m, d, side(range))
+        // 「this May 15」 는 올해를 말한다 — 올해가 아닌 쪽만 서면 모른다
+        if plain.has(words.thisBefore, in: 0..<range.lowerBound), found.contains(where: { $0.0.y != dates.today.y }) { return unclear(range) }
+        choose(found, .absolute, range)
+    }
+
+    /// 방향 쪽의 가장 가까운 그 달의 토막 — 지난 일이면 이미 시작했고 앞일이면 아직 끝나지 않았다.
+    private func nearPart(_ m: Int, _ part: Int, _ direction: SpokenReading.Direction) -> (CivilDay, CivilDay) {
+        let t = dates.today, spans = (-1...1).map { DateMath.monthPart(t.y + $0, m, part) }
+        return direction == .past ? spans.last { $0.0 <= t }! : spans.first { $0.1 >= t }!
+    }
+
+    /// 두 자리 해 — 지난 일이면 올해를 넘지 않는 가장 가까운 해 · 앞일이면 올해부터 가장 가까운 해(마흔 해 너머면 nil) · 모르는데 올해를 넘으면 nil.
+    private func fullYear(_ short: Int, _ side: SpokenReading.Direction?) -> Int? {
+        let base = dates.today.y, here = base / 100 * 100 + short
+        switch side {
+        case .past: return here > base ? here - 100 : here
+        case .future:
+            let ahead = here < base ? here + 100 : here
+            return ahead - base <= 40 ? ahead : nil
+        case nil: return here > base ? nil : here
+        }
     }
 
     /// 해 없는 달과 날 — 방향 쪽의 날 · 방향을 모르면 두 쪽.
-    private func days(_ m: Int, _ d: Int) -> [(CivilDay, CivilDay)] {
+    private func days(_ m: Int, _ d: Int, _ side: SpokenReading.Direction?) -> [(CivilDay, CivilDay)] {
         var out: [(CivilDay, CivilDay)] = []
-        for way in direction.map({ [$0] }) ?? [.past, .future] {
+        for way in side.map({ [$0] }) ?? [.past, .future] {
             if let x = dates.monthDay(m, d, way), !out.contains(where: { $0.0 == x }) { out.append((x, x)) }
         }
         return out
@@ -187,15 +209,18 @@ extension EnglishParse {
     private mutating func numeric(_ range: Range<Int>, first: String, second: String, year: String) {
         guard let a = Int(first), let b = Int(second) else { return }
         var y = Int(year)
-        if let short = y, year.count == 2 { y = 2000 + short > dates.today.y + 1 ? 1900 + short : 2000 + short }
+        if let short = y, year.count == 2 {
+            guard let whole = fullYear(short, side(range)) else { return unclear(range) }
+            y = whole
+        }
         if a > 12, b <= 12 { return full(range, y: y, m: b, d: a) }
         if b > 12, a <= 12 { return full(range, y: y, m: a, d: b) }
         guard a <= 12, b <= 12 else { return }
         if a == b { return full(range, y: y, m: a, d: a) }
         var spans: [(CivilDay, CivilDay)] = []
         for (m, d) in [(a, b), (b, a)] {
-            if let y { if let x = EnglishDates.valid(y, m, d) { spans.append((x, x)) } }
-            else { spans += days(m, d) }
+            if let y { if let x = dates.valid(y, m, d) { spans.append((x, x)) } }
+            else { spans += days(m, d, side(range)) }
         }
         choose(spans, .absolute, range)
     }
@@ -220,7 +245,7 @@ extension EnglishParse {
     /// 조각 하나의 첫 날 · 끝 날 — 날 · 달 · 해.
     private func unit(_ p: Piece) -> (CivilDay, CivilDay)? {
         guard let y = p.y else { return nil }
-        if let d = p.d { return p.m.flatMap { EnglishDates.valid(y, $0, d) }.map { ($0, $0) } }
+        if let d = p.d { return p.m.flatMap { dates.valid(y, $0, d) }.map { ($0, $0) } }
         if let m = p.m { return (1...12).contains(m) ? DateMath.month(y, m) : nil }
         return DateMath.year(y)
     }
@@ -233,7 +258,12 @@ extension EnglishParse {
 
     private mutating func span(_ range: Range<Int>, from: String, to: String) {
         guard var a = piece(from) else { return }
-        if let b = piece(to) { return interval(range, a, b) }
+        if let b = piece(to) {
+            // 「May-2019」 · 「2018 to May」 — 달만인 쪽과 해만인 쪽은 두 끝으로 보지 않는다
+            let bare = { (p: Piece) in p.d == nil && (p.m == nil) != (p.y == nil) }
+            if bare(a), bare(b), (a.m == nil) != (b.m == nil) { return }
+            return interval(range, a, b)
+        }
         guard to.first(where: \.isNumber) == nil else { return }
         // 「지금까지」 — A 부터 오늘까지
         if a.y == nil {
@@ -247,17 +277,20 @@ extension EnglishParse {
     /// A 의 처음 … B 의 끝 — 빠진 해는 서로에게서 잇고, 둘 다 없으면 방향 쪽의 B.
     private mutating func interval(_ range: Range<Int>, _ a: Piece, _ b: Piece) {
         var a = a, b = b
+        let yearless = b.y == nil ? (month: b.m, day: b.d) : nil
+        // 첫 날의 자리 · 끝 날의 자리 — 달만 말한 끝은 그 달의 마지막 날까지다
         let order = { (p: Piece) in (p.m ?? 1) * 100 + (p.d ?? 1) }
-        if a.y == nil, let y = b.y { a.y = order(a) > order(b) ? y - 1 : y }
-        else if b.y == nil, let y = a.y { b.y = order(b) < order(a) ? y + 1 : y }
+        let reach = { (p: Piece) in (p.m ?? 12) * 100 + (p.d ?? 31) }
+        if a.y == nil, let y = b.y { a.y = order(a) > reach(b) ? y - 1 : y }
+        else if b.y == nil, let y = a.y { b.y = reach(b) < order(a) ? y + 1 : y }
         else if a.y == nil, b.y == nil {
-            guard let m = b.m, let direction else { return unclear(range) }
-            let y = b.d.flatMap { dates.monthDay(m, $0, direction)?.y } ?? dates.monthSpan(m, direction).0.y
+            guard let m = b.m, let way = side(range) else { return unclear(range) }
+            let y = b.d.flatMap { dates.monthDay(m, $0, way)?.y } ?? dates.monthSpan(m, way).0.y
             b.y = y
             a.y = order(a) > order(b) ? y - 1 : y
         }
         guard let first = unit(a), let last = unit(b), first.0 <= last.1 else { return unclear(range) }
-        add(span((first.0, last.1), .absolute), range, head: first, tail: last)
+        add(span((first.0, last.1), .absolute), range, head: first, tail: last, yearless: yearless)
     }
 
     // ── 센 때
@@ -273,7 +306,11 @@ extension EnglishParse {
     /// 「in N units」 — 앞일이면 그때 · 지난 일이면 길이다(때가 아니다) · 모르면 문장 첫머리일 때만 앞일.
     private mutating func ahead(_ range: Range<Int>, _ number: String, _ unitWord: String) {
         let past = plain.has(words.past), future = plain.has(words.future)
-        if past, !future, direction != .future { return text.hide(range) }
+        if past, !future, direction != .future {
+            // 앞일을 품은 말이 곁에 있으면 길이인지 때인지 모른다
+            return plain.has(words.prospective) ? unclear(range) : text.hide(range)
+        }
+        guard !past || direction == .future else { return unclear(range) }
         guard direction == .future || future || range.lowerBound == 0 else { return unclear(range) }
         counted(range, number, unitWord, back: false)
     }
@@ -305,13 +342,9 @@ extension EnglishParse {
     /// 앞말 없는 요일 — 그 마디의 시제가 분명할 때만 가장 가까운 그 쪽의 요일 · 오늘이 그 요일이거나 다른 날을 끼우는 말이 있으면 묻는다.
     private mutating func bareWeekday(_ range: Range<Int>, target: Int) {
         guard dates.today.weekday != target, !plain.has(words.weekdayGuard) else { return unclear(range) }
-        let start = plain.matches(words.weekdayBreak, in: 0..<range.lowerBound).last?.range.upperBound ?? 0
-        // 마디 첫머리의 요일은 뒤의 쉼표를 넘어 읽는다(「Saturday, we …」) — 앞에 말이 있으면 그 마디는 쉼표에서 끝난다.
-        let leading = !(start..<range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
-        let next = !leading ? range.upperBound : (range.upperBound..<plain.count).first { plain.work[$0].isLetter || plain.work[$0].isNumber } ?? plain.count
-        let end = plain.matches(words.weekdayBreak, in: next..<plain.count).first?.range.lowerBound ?? plain.count
-        let past = plain.has(words.past, in: start..<end), future = plain.has(words.future, in: start..<end)
-        let way: SpokenReading.Direction? = past != future ? (past ? .past : .future) : !past && direction == .future ? .future : nil
+        let around = clause(around: range, breaks: words.weekdayBreak)
+        let past = told.has(words.past, in: around), future = told.has(words.future, in: around)
+        let way: SpokenReading.Direction? = past != future ? (past ? .past : .future) : !past && callerFuture && !told.has(words.past) ? .future : nil
         guard let way else { return unclear(range) }
         let day = way == .past ? dates.weekdayBefore(target) : dates.weekdayAfter(target)
         add(span((day, day), EnglishRuleName.relative.rawValue), range, definite: true)
