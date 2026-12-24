@@ -9,7 +9,7 @@
 //      겨냥 확인은 로그가 아니라 산출물 자리(`Debug-<기기 SDK>`)로 잰다(증분 빌드는 컴파일 줄을 찍지 않는다).
 //   ② **잎** — `swift package show-dependencies` 의 의존 0 · 매니페스트 의존 0 · 모든 타깃에 `unsafeFlags` 0(태그 의존으로 받는 패키지라 SwiftPM 이 거부한다).
 //   ③ **갈래**(계약 ⟂ 런타임 ⟂ 시험 — 아래 `CONTRACT` · `RUNTIME` · `TEST` · 새 모듈은 한쪽에 적어야 선다 · 정본 `Docs/SDK.md` §1):
-//      ⓐ 계약 소스의 `import` = Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 · 계약이 런타임 모듈을 물지 않는다
+//      ⓐ 계약 소스의 `import` = Foundation · CryptoKit · CoreGraphics · SwiftUI · 계약 모듈 · 그 모듈에만 허용한 것(`MODULE_IMPORTS`) · 계약이 런타임 모듈을 물지 않는다
 //      ⓑ 런타임 소스 = + 플랫폼 프레임워크(`PLATFORM`) · 런타임 모듈 · 소스는 통째로 `#if os(macOS)`(첫 줄 · 끝 줄)
 //      ⓒ 시험 갈래 소스 = Foundation · 시험 아닌 타깃이 시험 갈래를 물지 않는다
 //      ⓓ 소스 · 시험이 부르는 이 패키지의 모듈 ⊆ 제 타깃이 매니페스트에서 직접 문 의존(허용 목록에 든 모듈이어도 물지 않은 것을 부르면 짓는 차례에 따라 서기도 안 서기도 한다)
@@ -36,6 +36,8 @@
 //   ⑩ **자원 낱말은 자원에만** — 자원(`resources`)을 든 타깃의 Swift 소스에서 주석 밖 코드 전체(글자 리터럴 · 끼움 안 리터럴 · 정규식 리터럴 · 식별자)에
 //      ASCII 밖 글자 0 · 유니코드 이스케이프 `\u{` 0(낱말 · 꼴은 그 모듈의 자원 파일이 정본이다 — 소스에 낱말이 서면 실행물에 낱말이 실리고 정본이 둘이 된다 · 주석은 셈 밖).
 //      주석을 가르는 손은 자체 시험이 붙든다(주석 · 블록 주석의 글자는 빼고 리터럴 셋 · 끼움 · 이스케이프 · 정규식 리터럴 둘 · 식별자를 잡는가).
+//   ⑪ **영어 읽개의 낱말은 자원에만** — `Sources/*/English/` 의 글자 리터럴에 두 글자 이상 이어진 영문자가 있으면 그것은 자원(`words.en.json`)의 열쇠 이름이어야 한다
+//      (⑩ 은 ASCII 낱말을 못 잡는다 · 끼움 `\(…)` 안과 `fatalError` 진단은 셈 밖).
 //
 // 인자 없음 · macOS + Swift 툴체인 · git(⑤ 꼬리표 — 저장소가 아니면 「꼬리표 없음」) · 빌드 자리는 패키지의 `.build`.
 // 사용: node qa/qa-sdk-build.mjs       SWIFT_BUILD_JOBS=6 node qa/qa-sdk-build.mjs
@@ -51,10 +53,14 @@ const ROOT = resolve(QA, "..");
 const JOBS = process.env.SWIFT_BUILD_JOBS ? ["-j", process.env.SWIFT_BUILD_JOBS] : [];
 
 // 갈래 — 정본 `Docs/SDK.md` §1
-const CONTRACT = ["ProjectFormat", "ScreenMarks", "DesignTokens", "LaunchTrace", "PreviewProtocol", "SpokenTime", "SpokenFacts", "SpokenBase", "SDKPrivacyManifest"];
+const CONTRACT = ["ProjectFormat", "ScreenMarks", "DesignTokens", "LaunchTrace", "PreviewProtocol", "SpokenTime", "SpokenFacts", "SpokenBase", "Phrases", "SDKPrivacyManifest"];
 const RUNTIME = ["CShm", "PreviewWire", "PreviewHostKit"];
 const TEST = ["TestScratch"];
 const CONTRACT_IMPORTS = new Set(["Foundation", "CryptoKit", "CoreGraphics", "SwiftUI", "Testing", ...CONTRACT]);
+// 한 모듈과 그 시험에만 허용한 것 — 까닭과 함께.
+const MODULE_IMPORTS = {
+  Phrases: ["Observation"], // 지금 언어를 읽은 화면만 언어가 바뀔 때 다시 그린다(`CurrentLanguage` · Swift 툴체인이 싣는 플랫폼 중립 모듈)
+};
 // PDFKit — 호스트가 청한 장을 벡터 한 쪽으로 다시 그려 글의 문자열을 글꼴의 문자표로 푼다(그린 글줄 읽기 · `PreviewHostKit` 의 `DrawnMarks`)
 // Accelerate — 호스트가 그림 한 장마다 자리표시의 색을 센다(`UnrenderablePlaceholder` — 최적화하지 않은 빌드에서도 빨라야 한다)
 const PLATFORM = ["Darwin", "AppKit", "Observation", "ImageIO", "UniformTypeIdentifiers", "PDFKit", "Accelerate"];
@@ -157,7 +163,7 @@ for (const f of walk(join(ROOT, "Sources"), (e) => e.endsWith(".swift")).concat(
   const text = readFileSync(f, "utf8"), s = side(f), inTests = rel(f).startsWith("Tests/"), own = rel(f).split("/")[1];
   text.split("\n").forEach((line, i) => {
     const m = /^\s*(?:@\w+\s+)*(?:(?:public|package|internal|private|fileprivate)\s+)?import\s+(?:(?:struct|class|enum|protocol|func|var|let|typealias)\s+)?([A-Za-z_]\w*)/.exec(line);
-    if (m && !allowed[s].has(m[1]) && !(inTests && (TEST.includes(m[1]) || CONTRACT.includes(m[1]) || RUNTIME.includes(m[1])))) badImports.push(`${rel(f)}:${i + 1} [${s}] — ${line.trim()}`);
+    if (m && !allowed[s].has(m[1]) && !(MODULE_IMPORTS[own.replace(/Tests$/, "")] || []).includes(m[1]) && !(inTests && (TEST.includes(m[1]) || CONTRACT.includes(m[1]) || RUNTIME.includes(m[1])))) badImports.push(`${rel(f)}:${i + 1} [${s}] — ${line.trim()}`);
     if (m && modules.includes(m[1]) && m[1] !== own && !declared.get(own)?.has(m[1])) undeclared.push(`${rel(f)}:${i + 1} — ${line.trim()}`);
     if (!inTests) {
       const code = line.replace(/\/\/.*$/, "");
@@ -406,9 +412,61 @@ for (const m of resourced) {
 if (wordHits.length) failures.push(`⑩ 자원을 든 모듈의 주석 밖 코드에 ASCII 밖 글자 · 유니코드 이스케이프 ${wordHits.length} — 낱말 · 꼴은 그 모듈의 자원 파일로:\n    ${wordHits.join("\n    ")}`);
 console.log(`  ${wordHits.length || !selfOK ? "✗" : "✓"} ⑩ 자원 낱말은 자원에만 — 자원 모듈 ${resourced.join(" · ") || "없음"} · 주석 밖 코드의 ASCII 밖 글자 · 이스케이프 ${wordHits.length}`);
 
+// ⑪ 영어 읽개의 낱말은 자원에만 — ⑩ 은 ASCII 낱말을 못 잡으므로 `Sources/*/English/` 의 글자 리터럴을 따로 잰다:
+//   두 글자 이상 이어진 영문자가 든 리터럴은 자원 열쇠 이름이 아니면 낱말이다(끼움 `\(…)` 안과 `fatalError` 진단은 셈 밖)
+/// Swift 소스의 글자 리터럴 — `{ line, body }`(주석은 건넌다 · 끼움은 지운다).
+const literalsOf = (src) => {
+  const out = [];
+  const code = codeLines(src).map((l) => l.text.replace(/\bfatalError\("(?:[^"\\]|\\.)*"\)/g, "fatalError()")).join("\n");
+  let i = 0;
+  while (i < code.length) {
+    const m = /^(#*)("""|")/.exec(code.slice(i, i + 12));
+    if (!m) { i += 1; continue; }
+    const close = m[2] + m[1];
+    let j = i + m[0].length;
+    while (j < code.length && !code.startsWith(close, j) && !(m[2] === '"' && code[j] === "\n")) j += !m[1] && code[j] === "\\" ? 2 : 1;
+    const body = code.slice(i + m[0].length, j).replace(/\\#*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, "");
+    out.push({ line: code.slice(0, i).split("\n").length, body });
+    i = Math.min(code.length, j + close.length);
+  }
+  return out;
+};
+const englishWordy = /[A-Za-z]{2,}/;
+// 칸 이름만 — 맨 위 열쇠와 목록 안 객체의 열쇠. 낱말이 열쇠인 표(수 · 달 · 요일 …)의 열쇠는 낱말이다
+const resourceKeys = (value) => {
+  const out = new Set(Object.keys(value));
+  for (const list of Object.values(value)) if (Array.isArray(list)) for (const item of list) if (item && typeof item === "object") for (const k of Object.keys(item)) out.add(k);
+  return out;
+};
+const englishSample = literalsOf(['let a = "ok \\(x.name) " // "comment"', 'let b = "plainword"', 'fatalError("boom \\(e)")', 'let c = "-"', 'let d = "hidden"; fatalError("x")'].join("\n")).filter((l) => englishWordy.test(l.body));
+const englishSelfOK = JSON.stringify(englishSample.map((l) => l.line)) === JSON.stringify([1, 2, 5])
+  && !resourceKeys({ months: { may: 5 }, rules: [{ kind: "x" }] }).has("may") && resourceKeys({ rules: [{ kind: "x" }] }).has("kind");
+if (!englishSelfOK) failures.push(`⑪ 영어 낱말 가르기 자체 시험 어긋남 — 잡힌 줄 [${englishSample.map((l) => l.line).join(" · ")}]`);
+const englishHits = [];
+let englishFiles = 0;
+let englishUnpaired = 0;
+for (const m of new Set([...resourced, ...readdirSync(join(ROOT, "Sources"))])) {
+  const folder = join(ROOT, "Sources", m, "English");
+  const resource = join(ROOT, "Sources", m, "Resources", "words.en.json");
+  if (existsSync(folder) !== existsSync(resource)) {
+    englishUnpaired += 1;
+    failures.push(`⑪ ${m} 의 영어 폴더와 words.en.json 이 짝이 아닙니다`);
+  }
+  if (!existsSync(folder) || !existsSync(resource)) continue;
+  // 자원 열쇠 이름 · 자원 파일의 이름과 꼴
+  const allowed = new Set([...resourceKeys(JSON.parse(readFileSync(resource, "utf8"))), "words.en", "json"]);
+  for (const f of walk(folder, (e) => e.endsWith(".swift"))) {
+    englishFiles += 1;
+    for (const l of literalsOf(readFileSync(f, "utf8"))) if (englishWordy.test(l.body) && !allowed.has(l.body)) englishHits.push(`${rel(f)}:${l.line} — "${l.body.slice(0, 60)}"`);
+  }
+}
+if (!englishFiles) failures.push("⑪ 잰 영어 읽개 파일 0 — `Sources/*/English/` 와 words.en.json 의 자리를 확인하세요");
+if (englishHits.length) failures.push(`⑪ 영어 읽개 코드의 글자 리터럴에 낱말 ${englishHits.length} — 낱말은 자원 파일로:\n    ${englishHits.join("\n    ")}`);
+console.log(`  ${englishHits.length || englishUnpaired || !englishSelfOK || !englishFiles ? "✗" : "✓"} ⑪ 영어 읽개의 낱말은 자원에만 — 파일 ${englishFiles} · 글자 리터럴의 낱말 ${englishHits.length}`);
+
 if (failures.length) {
   for (const f of failures) console.error(`✗ ${f}`);
   console.log(`=== qa-sdk-build FAIL — ${failures.length}건 ===`);
   process.exit(1);
 }
-console.log(`=== qa-sdk-build OK — SDK ${version} · 시험 ${total}건(대상 ${testTargets.length}) · 기기 플랫폼 ${deviceWords.length} · 잎 · unsafeFlags 0 · 갈래 · 공개 적합 · ${tagWord} · 깨짐 진단 ${diagWord} · 공개 이름 = 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 ===`);
+console.log(`=== qa-sdk-build OK — SDK ${version} · 시험 ${total}건(대상 ${testTargets.length}) · 기기 플랫폼 ${deviceWords.length} · 잎 · unsafeFlags 0 · 갈래 · 공개 적합 · ${tagWord} · 깨짐 진단 ${diagWord} · 공개 이름 = 표 · 판 품은 기본 인자 0 · 자원 낱말은 자원에만 · 영어 낱말은 자원에만 ===`);

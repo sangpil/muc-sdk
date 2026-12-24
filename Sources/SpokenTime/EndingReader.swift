@@ -53,13 +53,7 @@ extension DayReader {
             else { months = 12 * n }
         }
         let first = SpanReader.D(s.year, s.month, s.day)
-        let last: SpanReader.D
-        if months > 0 {
-            let after = first.adding(.month, months)
-            last = first.d == 1 ? after.adding(.day, -1) : SpanReader.D(after.y, after.m, min(first.d - 1, SpanReader.D.last(after.y, after.m).d))
-        } else {
-            last = first.adding(.day, days - 1)
-        }
+        let last = DateMath.lastDay(from: first, months: months, days: days)
         return make(noon(last.y, last.m, last.d), s.precision)
     }
 }

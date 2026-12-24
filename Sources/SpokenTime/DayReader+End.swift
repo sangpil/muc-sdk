@@ -132,7 +132,7 @@ extension SpanReader {
         if exact { return a }
         guard let head = Rx.groups(text, p.range)?.first, case .span(let s) = readOne(head, now: now, context: .empty) else { return nil }
         if d(s.from) == a { return d(s.to) }
-        return SpanReader.unit(d(s.from), d(s.to)).map { SpanReader.whole(a, $0).1 }
+        return SpanReader.unit(d(s.from), d(s.to)).map { DateMath.whole(a, $0).1 }
     }
     /// 끝의 「그해 · 같은 해 · 이듬해 · 다음 해」와 달 · 계절 앞의 「N년 뒤(인)」는 오늘이 아니라 시작의 해에서 센다 — 그 말을 네 자리 해로 바꾼 글(`text`) ·
     /// 바꾼 해(`read`)와 말한 낱말(`said` · 빈칸 없이 — `phrase` 에 되돌린다). 그 말로 열지 않으면 nil.

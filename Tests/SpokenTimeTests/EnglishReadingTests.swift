@@ -1,0 +1,339 @@
+import Foundation
+import Testing
+@testable import SpokenTime
+
+// 영어 읽기 — 닫힌 꼴마다의 답. 기준 시각은 2040-10-10(수요일). 막는 것 · 경계 · 끝 · 자원은 `EnglishReadingTests+Edges`.
+
+@Suite struct EnglishReadingTests {
+    static let today = "2040-10-10"
+    static let lifetime: [String: SpokenReading.Context] = [
+        "none": .empty,
+        "born": .init(birth: day("1980-05-10")),
+        "full": .init(birth: day("1980-05-10"), anchors: [
+            .init(key: "wedding", start: day("2015-06-14")), .init(key: "retirement", start: day("2038-03-31")),
+            .init(key: "first-job", start: day("2012-01-03")), .init(key: "childbirth", start: day("2018-02-02")),
+        ]),
+    ]
+
+    func english(_ sentence: String, _ context: String = "none", now: String = EnglishReadingTests.today, direction: SpokenReading.Direction = .past) -> String {
+        let reading = SpokenReading.read(sentence, language: "en", now: day(now), zone: zone, context: Self.lifetime[context]!, direction: direction)
+        if case .span(let s) = reading { #expect(s.anchor == s.from, "\(sentence)") }
+        var out = answer(reading)
+        if case .ask(let a) = reading, !a.candidates.isEmpty {
+            out += "{" + a.candidates.map { "\(text($0.from))..\(text($0.to))" }.joined(separator: ",") + "}"
+        }
+        return out
+    }
+
+    func expect(_ cases: [(String, String)], _ context: String = "none", now: String = EnglishReadingTests.today, sourceLocation: SourceLocation = #_sourceLocation) {
+        for (sentence, expected) in cases {
+            #expect(english(sentence, context, now: now) == expected, "\(sentence)", sourceLocation: sourceLocation)
+        }
+    }
+
+    /// 날 하나의 기대 — `exact` 한 날.
+    func exactly(_ d: String, _ rule: String = "relative") -> String { "\(d)..\(d) exact \(rule) none" }
+
+    @Test func dayWords() {
+        expect([
+            ("I fed the ducks yesterday.", exactly("2040-10-09")),
+            ("We planted the pear tree today.", exactly("2040-10-10")),
+            ("I'm painting the shed tomorrow.", exactly("2040-10-11")),
+            ("It rained hard last night.", exactly("2040-10-09")),
+            ("I baked bread the day before yesterday.", exactly("2040-10-08")),
+            ("We pick the apples the day after tomorrow.", exactly("2040-10-12")),
+            ("Watered the ferns this morning", exactly("2040-10-10")),
+            ("YESTERDAY the hens laid eggs", exactly("2040-10-09")),
+        ])
+    }
+
+    @Test func countedDaysAndWeeks() {
+        expect([
+            ("I cut the grass 3 days ago.", exactly("2040-10-07")),
+            ("Two weeks ago we visited the mill.", exactly("2040-09-26")),
+            ("a week ago the frogs came back", exactly("2040-10-03")),
+            ("Twenty-one days ago the seeds arrived.", exactly("2040-09-19")),
+            ("I fly out in two weeks.", exactly("2040-10-24")),
+            ("The roof leaked 10 days back.", exactly("2040-09-30")),
+            ("We will harvest in 5 days.", exactly("2040-10-15")),
+            ("Three days from now the parcel arrives.", exactly("2040-10-13")),
+        ])
+    }
+
+    @Test func countedMonthsAndYears() {
+        expect([
+            ("I repainted the fence 5 months ago.", "2040-05-01..2040-05-31 month relative none"),
+            ("We dug the pond two years ago.", "2038-01-01..2038-12-31 year relative none"),
+            ("Last month the pump broke.", "2040-09-01..2040-09-30 month relative none"),
+            ("This year I learned to graft.", "2040-01-01..2040-12-31 year relative none"),
+            ("We are getting goats next month.", "2040-11-01..2040-11-30 month relative none"),
+            ("Last week the hedge got trimmed.", "2040-10-01..2040-10-07 month relative none"),
+            ("Next year we will move the beehive.", "2041-01-01..2041-12-31 year relative none"),
+            ("A year ago I sold the cart.", "2039-01-01..2039-12-31 year relative none"),
+        ])
+    }
+
+    @Test func fullDates() {
+        expect([
+            ("May 3, 2012 we opened the greenhouse.", exactly("2012-05-03", "absolute")),
+            ("We opened it on 3 May 2012.", exactly("2012-05-03", "absolute")),
+            ("2012-05-03 planted the first row", exactly("2012-05-03", "absolute")),
+            ("On the 3rd of May 2012 it snowed.", exactly("2012-05-03", "absolute")),
+            ("The gate broke on Sept. 4th, 2019.", exactly("2019-09-04", "absolute")),
+            ("We opened the stall on 13/5/2012.", exactly("2012-05-13", "absolute")),
+        ])
+    }
+
+    @Test func monthsAndYears() {
+        expect([
+            ("The well went dry in May 2012.", "2012-05-01..2012-05-31 month absolute none"),
+            ("We built the shed in 2019.", "2019-01-01..2019-12-31 year absolute none"),
+            ("Back in 2019 the river froze.", "2019-01-01..2019-12-31 year absolute none"),
+            ("2011 was when I finally paid off the cart.", "2011-01-01..2011-12-31 year absolute none"),
+            ("Mar 2013: fixed the pump", "2013-03-01..2013-03-31 month absolute none"),
+        ])
+    }
+
+    /// 해 없는 달 · 날은 시제와 상관없이 지난 것과 앞의 것을 후보로 묻는다 · 오늘을 품으면 그것도.
+    @Test func monthsAndDatesWithoutAYear() {
+        let may = "ask:conflict{2040-05-01..2040-05-31,2041-05-01..2041-05-31}"
+        let third = "ask:conflict{2040-05-03..2040-05-03,2041-05-03..2041-05-03}"
+        expect([
+            ("I picked the plums on May 3.", third),
+            ("The roses bloomed in May.", may),
+            ("We will repaint the gate in May.", may),
+            ("In May the fox.", may),
+            ("In December we planted nothing.", "ask:conflict{2039-12-01..2039-12-31,2040-12-01..2040-12-31}"),
+            ("It rained in October.", "ask:conflict{2039-10-01..2039-10-31,2040-10-01..2040-10-31,2041-10-01..2041-10-31}"),
+            ("We met on October 10.", "ask:conflict{2039-10-10..2039-10-10,2040-10-10..2040-10-10,2041-10-10..2041-10-10}"),
+            ("We went in August last year.", "2039-08-01..2039-08-31 month relative none"),
+            ("Last March the creek flooded.", "2040-03-01..2040-03-31 month relative none"),
+        ])
+    }
+
+    /// 부르는 쪽이 `.future` 를 넘기면 앞의 것(과 오늘을 품은 것)만 남는다.
+    @Test func theCallerSaysAhead() {
+        let cases: [(String, String)] = [
+            ("In May the fox.", "2041-05-01..2041-05-31 month absolute none"),
+            ("I planted beans in May.", "2041-05-01..2041-05-31 month absolute none"),
+            ("We picked the plums on May 3.", "2041-05-03..2041-05-03 exact absolute none"),
+            ("We stayed from May 3 to May 8.", "2041-05-03..2041-05-08 month absolute none"),
+            ("on Friday we ate out.", "2040-10-12..2040-10-12 exact relative none"),
+            ("on Wednesday we ate out.", "ask:conflict{2040-10-10..2040-10-10,2040-10-17..2040-10-17}"),
+            ("It rained in October.", "ask:conflict{2040-10-01..2040-10-31,2041-10-01..2041-10-31}"),
+        ]
+        for (sentence, expected) in cases {
+            #expect(english(sentence, direction: .future) == expected, "\(sentence)")
+        }
+        expect([("We stayed from May 3 to May 8.", "ask:conflict{2040-05-03..2040-05-08,2041-05-03..2041-05-08}")])
+    }
+
+    /// 말이 해를 정한 때는 시제가 어긋나면 묻는다.
+    @Test func thisYearSaidAgainstTheTense() {
+        expect([
+            ("We met this May 15.", "2040-05-15..2040-05-15 exact absolute none"),
+            ("We will ski this winter.", "2040-12-01..2041-02-28 circa relative+season soft"),
+        ])
+        for sentence in ["We will meet this May 15.", "We skied this winter.", "We saw it this December."] {
+            let got = english(sentence)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    @Test func wordsThatAreAlsoNamesOrVerbs() {
+        expect([
+            ("May I borrow the ladder?", "ask:noExpression"),
+            ("We march to the pond.", "ask:noExpression"),
+            ("I had a fall and hurt my knee.", "ask:noExpression"),
+            ("The second gate is open.", "ask:noExpression"),
+            ("April and June picked berries.", "ask:noExpression"),
+        ])
+    }
+
+    @Test func seasons() {
+        expect([
+            ("We cleared the field last summer.", "2040-06-01..2040-08-31 circa relative+season soft"),
+            ("The barn burned in the summer of 2019.", "2019-06-01..2019-08-31 circa absolute+season soft"),
+            ("Winter 2011 was when the pipes froze.", "2011-12-01..2012-02-29 circa absolute+season soft"),
+            ("Last fall we pressed cider.", "2039-09-01..2039-11-30 circa relative+season soft"),
+            ("Last winter we got snowed in.", "2039-12-01..2040-02-29 circa relative+season soft"),
+            ("The winter before last we skied.", "2038-12-01..2039-02-28 circa relative+season soft"),
+            ("Next spring we will sow the meadow.", "2041-03-01..2041-05-31 circa relative+season soft"),
+        ])
+    }
+
+    @Test func ranges() {
+        expect([
+            ("We toured from May 3, 2012 to May 8, 2012.", "2012-05-03..2012-05-08 month absolute none"),
+            ("The kiln was out from 2011 to 2013.", "2011-01-01..2013-12-31 period absolute none"),
+            ("We worked between March 2019 and June 2019.", "2019-03-01..2019-06-30 year absolute none"),
+            ("The path was closed 3 to 10 May 2019.", "2019-05-03..2019-05-10 month absolute none"),
+            ("The stall ran May 2019 - July 2019.", "2019-05-01..2019-07-31 year absolute none"),
+            ("We were away from 3 May 2019 until 10 June 2019.", "2019-05-03..2019-06-10 year absolute none"),
+        ])
+    }
+
+    @Test func singleAges() {
+        expect([
+            ("I learned to swim when I was 7.", "1987-05-10..1988-05-09 year age none"),
+            ("At 25 I planted my first orchard.", "2005-05-10..2006-05-09 year age none"),
+            ("I broke my wrist at age 12.", "1992-05-10..1993-05-09 year age none"),
+            ("I was 30 when the creek flooded.", "2010-05-10..2011-05-09 year age none"),
+            ("At the age of 18 I left the farm.", "1998-05-10..1999-05-09 year age none"),
+        ], "born")
+        expect([
+            ("I learned to swim when I was 7.", "ask:needsBirth"),
+            ("At 25 I planted my first orchard.", "ask:needsBirth"),
+        ])
+    }
+
+    @Test func ageBands() {
+        expect([
+            ("In my twenties I kept bees.", "2000-05-10..2010-05-09 period ageBand soft"),
+            ("I cycled a lot in my early 30s.", "2010-05-10..2014-05-09 period ageBand soft"),
+            ("mid-30s I finally started the orchard", "2014-05-10..2017-05-09 period ageBand soft"),
+            ("In my teens I played the drums.", "1993-05-10..2000-05-09 period ageBand soft"),
+        ], "born")
+        expect([("I loved hiking in my twenties.", "ask:needsBirth")])
+    }
+
+    @Test func decades() {
+        expect([
+            ("In the 90s we kept rabbits.", "1990-01-01..1999-12-31 period absolute soft"),
+            ("Early 2000s we built the dock.", "2000-01-01..2003-12-31 period absolute soft"),
+            ("Back in the 1970s the mill ran.", "1970-01-01..1979-12-31 period absolute soft"),
+            ("The 1980s? No, I mean the late 1970s.", "1977-01-01..1979-12-31 period absolute soft"),
+        ])
+    }
+
+    @Test func events() {
+        expect([
+            ("We adopted a cat 3 years after we got married.", "2018-01-01..2018-12-31 circa lifeEvent soft"),
+            ("Two months after our wedding we planted a hedge.", "2015-08-01..2015-08-31 circa lifeEvent soft"),
+            ("10 days after the wedding we left.", "2015-06-24..2015-06-24 exact lifeEvent soft"),
+            ("Before I retired I ran the shop.", "2037-03-31..2038-03-30 circa lifeEvent soft"),
+            ("After we got married we painted the door.", "2015-06-14..2016-06-13 circa lifeEvent soft"),
+            ("Right after I retired the rain came.", "2038-03-31..2038-06-29 circa lifeEvent soft"),
+            ("When we got married it poured.", "2015-06-14..2015-06-14 exact lifeEvent soft"),
+            ("The year after I retired we toured the coast.", "2039-01-01..2039-12-31 circa lifeEvent soft"),
+            ("We planted it two weeks before our wedding.", "2015-05-31..2015-05-31 exact lifeEvent soft"),
+        ], "full")
+        expect([("After we got married we moved.", "ask:needsAnchor:wedding")], "born")
+    }
+
+    /// 앞말 있는 요일 · 주말 — 두 읽기가 같을 때만 날을 정하고 다르면 후보 둘.
+    @Test func namedWeekdaysAndWeekends() {
+        expect([
+            ("We met last Friday.", exactly("2040-10-05")),
+            ("We will meet next Tuesday.", exactly("2040-10-16")),
+            ("I weeded this Monday.", exactly("2040-10-08")),
+            ("We met last Monday.", "ask:conflict{2040-10-08..2040-10-08,2040-10-01..2040-10-01}"),
+            ("I'll see you next Thursday.", "ask:conflict{2040-10-11..2040-10-11,2040-10-18..2040-10-18}"),
+            ("Last weekend we picked apples.", "2040-10-06..2040-10-07 month relative none"),
+        ])
+    }
+
+    /// 앞말 없는 요일 — 문장 첫머리의 요일 · 「on + 요일」만 읽고, 지난 날과 앞의 날을 함께 묻는다.
+    @Test func bareWeekdays() {
+        let friday = "ask:conflict{2040-10-05..2040-10-05,2040-10-12..2040-10-12}"
+        let saturday = "ask:conflict{2040-10-06..2040-10-06,2040-10-13..2040-10-13}"
+        expect([
+            ("Friday we had dinner with the neighbors.", friday),
+            ("on Saturday I cleaned the shed.", saturday),
+            ("Saturday, we painted the fence.", saturday),
+            ("On Sunday night we watched the stars.", "ask:conflict{2040-10-07..2040-10-07,2040-10-14..2040-10-14}"),
+            ("We fly out on Monday.", "ask:conflict{2040-10-08..2040-10-08,2040-10-15..2040-10-15}"),
+            ("I'll finish the roof on Friday.", friday),
+            ("The wedding is on Saturday and I found my shoes.", saturday),
+            ("on Wednesday we ate out.", "ask:conflict{2040-10-03..2040-10-03,2040-10-10..2040-10-10,2040-10-17..2040-10-17}"),
+            ("every Friday we order soup.", "recurring"),
+        ])
+        for sentence in [
+            "Black Friday was busy.", "on Black Friday we shopped.", "on the Monday after we left.",
+            "Friday the 13th was scary.", "We were sad that the herons leave on Sunday.", "She invited us to dinner on Friday.",
+            "I told them I'd call on Sunday.", "Exam on Monday, studied all night.", "The party on Saturday got cancelled.",
+            "I packed for the trip on Monday.", "We go on Friday.", "The show on Sunday was sold out.", "Friday prayers were quiet.",
+        ] {
+            let got = english(sentence)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    /// 줄여 적은 말.
+    @Test func shortWritings() {
+        expect([
+            ("yday the goat got out.", exactly("2040-10-09")),
+            ("tmrw we shear the sheep.", exactly("2040-10-11")),
+            ("2 wks ago i sowed barley.", exactly("2040-09-26")),
+            ("late yesterday the pump stopped.", exactly("2040-10-09")),
+        ])
+    }
+
+    /// 때처럼 보이는 말 — 정하지 않는다.
+    @Test func wordsThatOnlyLookLikeATime() {
+        for sentence in [
+            "Work like there's no tomorrow.", "My blood sugar was in the 90s.", "I love the 1990s.", "mid-March last year we cut the reeds.",
+            "I was 30 minutes late.", "The recital is scheduled for June.", "a year and 2 months ago we met.",
+        ] {
+            let got = english(sentence, "born")
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    /// 학교 · 어린 시절 · 생일 같은 것은 읽지 않고 묻는다.
+    @Test func whatIsNotOneOfTheForms() {
+        for (sentence, context) in [
+            ("In 3rd grade I had a hamster.", "born"), ("Freshman year was hard.", "born"),
+            ("As a kid I kept snails.", "born"), ("On my 21st birthday we drove to the lake.", "born"), ("The year I turned 30 it changed.", "born"),
+            ("I visit at Christmas.", "born"), ("We will talk in a fortnight.", "born"),
+        ] {
+            let got = english(sentence, context)
+            #expect(got.hasPrefix("ask:"), "\(sentence) → \(got)")
+        }
+    }
+
+    /// 묻는 것 — 끝 없는 때 · 둘 다 12 이하인 숫자 날 · 때 둘 · 갈래를 모르는 것.
+    @Test func asks() {
+        expect([
+            ("I fed the ducks a while ago.", "ask:unbounded"),
+            ("Someday I'll build a boat.", "ask:unbounded"),
+            ("We opened the stall 3/5.", "ask:conflict{2040-03-05..2040-03-05,2041-03-05..2041-03-05,2040-05-03..2040-05-03,2041-05-03..2041-05-03}"),
+            ("We planted yesterday and harvested last week.", "ask:conflict{2040-10-09..2040-10-09,2040-10-01..2040-10-07}"),
+            ("I plan to sow it in a few weeks.", "ask:unbounded"),
+            ("The fox ate 12 eggs.", "ask:noExpression"),
+            ("I swept the yard.", "ask:noExpression"),
+        ])
+    }
+
+    @Test func habits() {
+        expect([
+            ("Every Monday I water the ferns.", "recurring"),
+            ("I used to fish at dawn.", "recurring"),
+            ("We usually eat late.", "recurring"),
+            ("I swim twice a week.", "recurring"),
+        ])
+    }
+
+    /// 때가 아닌 것은 알고 지나친다 — 견줌 · 따옴표 · 햇수 · 길이 · 시각.
+    @Test func thingsThatAreNotTheTime() {
+        expect([
+            ("We had a better crop than last year.", "ask:noExpression"),
+            ("I read \"Yesterday\" again.", "ask:noExpression"),
+            ("We waited for 3 years.", "ask:noExpression"),
+            ("A 40-year-old oak fell.", "ask:noExpression"),
+            ("I sowed 30 seeds on May 3, 2040.", exactly("2040-05-03", "absolute")),
+            ("We ate at 7pm yesterday.", exactly("2040-10-09")),
+            ("We fed the ducks at 6 yesterday.", exactly("2040-10-09")),
+            ("We paid $40 for the ladder yesterday.", exactly("2040-10-09")),
+            ("We sat by the pond for a long time.", "ask:noExpression"),
+        ])
+    }
+
+    @Test func corrections() {
+        expect([
+            ("We got married yesterday, no wait, last Friday.", exactly("2040-10-05")),
+            ("We dug it in 2019, I mean 2018.", "2018-01-01..2018-12-31 year absolute none"),
+            ("It was 3 days ago, make that 4 days ago.", exactly("2040-10-06")),
+        ])
+    }
+}

@@ -50,13 +50,13 @@ extension SpanReader {
         func opened(_ unit: DistanceUnit) -> Base {
             let opening = said.flatMap { unit == .year && $0.from.y < $0.to.y && $0.to < $0.from.adding(.month, 6) ? $0.from.m : nil }
             let wide = said.map { x in
-                let (from, to) = SpanReader.whole(x.from, unit)
+                let (from, to) = DateMath.whole(x.from, unit)
                 guard x.to <= to || unit == .year && x.to < x.from.adding(.month, 6) else { return x }
                 var y = x
                 (y.from, y.to) = (from, to)
                 return y
             }
-            let days = days.map { a in SpanReader.whole(opening.map { a.m < $0 } ?? false ? a.adding(.year, -1) : a, unit).0 }
+            let days = days.map { a in DateMath.whole(opening.map { a.m < $0 } ?? false ? a.adding(.year, -1) : a, unit).0 }
             return Base(key: key, days: days, said: wide, stated: stated, again: again)
         }
     }
@@ -76,7 +76,7 @@ extension SpanReader {
             return S(from: t.early(from: a), to: to, rule: "lifeEvent", soft: true, phrase: phrase)
         }
         let x = t.early(from: a), y = t.late(from: a)
-        return S(from: SpanReader.whole(min(x, y), t.unit).0, to: SpanReader.whole(max(x, y), t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
+        return S(from: DateMath.whole(min(x, y), t.unit).0, to: DateMath.whole(max(x, y), t.unit).1, rule: "lifeEvent", soft: t.soft, phrase: phrase)
     }
 
     /// 말한 때의 구간을 센 거리만큼 민 것(늘 흐림).
@@ -95,7 +95,7 @@ extension SpanReader {
         // 생년 · 기록에서 센 때(학교의 처음과 끝)를 민 것은 그 갈래의 이름을 잇는다
         let rule = said.rule == "lifeEvent" ? said.rule : "relative"
         guard !t.within, past < next else { return S(from: from, to: end, rule: rule, soft: true, phrase: phrase) }
-        return S(from: SpanReader.whole(from, t.unit).0, to: SpanReader.whole(end, t.unit).1, rule: rule, soft: true, phrase: phrase)
+        return S(from: DateMath.whole(from, t.unit).0, to: DateMath.whole(end, t.unit).1, rule: rule, soft: true, phrase: phrase)
     }
 
     /// 지난 일을 생년에서 센 앞날에서 센 것인가(열여섯 살의 「마흔 살에 결혼하고 2년 뒤에 이사했다」) — 생년과 말이 어긋나므로 묻는다.

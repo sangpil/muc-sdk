@@ -25,20 +25,7 @@ struct SpanReader: Sendable {
     /// 사건 뒤 수식의 갈래.
     enum Mod: String, Decodable, Sendable { case after3m, before3m, firstYear, thatYear, before1y, after1y, at }
 
-    /// 날(연 · 월 · 일) — 셈은 시간대 없는 그레고리력 날로 한다(정오 앵커라 시간대가 날을 바꾸지 않는다).
-    struct D: Comparable, Hashable, Sendable {
-        var y: Int, m: Int, d: Int
-        init(_ y: Int, _ m: Int, _ d: Int) { self.y = y; self.m = m; self.d = d }
-        static let utc: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(secondsFromGMT: 0)!; return c }()
-        private var utcNoon: Date { D.utc.date(from: DateComponents(year: y, month: m, day: d, hour: 12))! }
-        private init(utc date: Date) { let c = D.utc.dateComponents([.year, .month, .day], from: date); self.init(c.year!, c.month!, c.day!) }
-        static func < (a: D, b: D) -> Bool { (a.y, a.m, a.d) < (b.y, b.m, b.d) }
-        func adding(_ c: Calendar.Component, _ n: Int) -> D { D(utc: D.utc.date(byAdding: c, value: n, to: utcNoon)!) }
-        /// 요일(월요일이 0) · 그 주의 월요일.
-        var weekday: Int { (D.utc.component(.weekday, from: utcNoon) + 5) % 7 }
-        var weekStart: D { adding(.day, -weekday) }
-        static func last(_ y: Int, _ m: Int) -> D { D(y, m, utc.range(of: .day, in: .month, for: D(y, m, 1).utcNoon)!.count) }
-    }
+    typealias D = CivilDay
     /// 읽은 구간 — `parts` = 맞은 자리(읽은 글의 글자 자리 · 앞에서부터) · `bare` = 해를 기준 해로 채웠다(수식 없는 달 · 계절) · `decade` = 연대 · `bound` = 상한(「N년 안에」) ·
     /// `reach` = 겹침을 재는 폭(「결혼하고 나서 · 결혼 전」은 한 해만 말한 것이 아니다).
     struct S {
@@ -68,20 +55,9 @@ struct SpanReader: Sendable {
         }
     }
 
-    func d(_ date: Date) -> D { let c = day.ymd(date); return D(c.0, c.1, c.2) }
-    func date(_ x: D) -> Date { day.noon(x.y, x.m, x.d) }
+    func d(_ date: Date) -> D { day.civil(date) }
+    func date(_ x: D) -> Date { day.noon(x) }
 
-    /// `x` 가 든 단위 하나의 첫 날 · 끝 날(날 · 월요일부터의 주 · 달 · 해).
-    static func whole(_ x: D, _ unit: DistanceUnit) -> (D, D) {
-        switch unit {
-        case .day: (x, x)
-        case .week: (x.weekStart, x.weekStart.adding(.day, 6))
-        case .month: month(x.y, x.m)
-        case .year: year(x.y)
-        }
-    }
-    static func year(_ y: Int) -> (D, D) { (D(y, 1, 1), D(y, 12, 31)) }
-    static func month(_ y: Int, _ m: Int) -> (D, D) { (D(y, m, 1), D.last(y, m)) }
     /// 「M월 초 · 중순 · 말」을 말했으면 몇째 토막(0 초 · 1 중순 · 2 말)과 그 낱말의 끝 자리 — 붙은 자리만 · 없으면 nil.
     static func monthPartSaid(_ near: String, _ p: Words.Patterns) -> (part: Int, end: String.Index)? {
         [p.monthEarlySpaced, p.monthMidSpaced, p.monthLateSpaced].enumerated().lazy.compactMap { i, pattern in
@@ -90,33 +66,19 @@ struct SpanReader: Sendable {
     }
     /// 달의 초 · 중순 · 말 — 없으면 그 달 전체.
     static func monthPart(_ y: Int, _ m: Int, in near: String, _ p: Words.Patterns) -> (D, D) {
-        let (f, e) = month(y, m)
-        switch monthPartSaid(near, p)?.part {
-        case 0: return (f, D(y, m, 10))
-        case 1: return (D(y, m, 11), D(y, m, 20))
-        case 2: return (D(y, m, 21), e)
-        default: return (f, e)
-        }
+        monthPartSaid(near, p).map { DateMath.monthPart(y, m, $0.part) } ?? DateMath.month(y, m)
     }
     static func schoolYear(_ y: Int) -> (D, D) { (D(y, 3, 1), D.last(y + 1, 2)) }
     /// 계절 구간 — 해(또는 학년도) y 안에서 · 겨울은 이듬해 2월까지.
     func season(_ word: String, in y: Int) -> (D, D) {
-        guard let s = words.seasons.first(where: { $0.word == word }) else { return SpanReader.year(y) }
+        guard let s = words.seasons.first(where: { $0.word == word }) else { return DateMath.year(y) }
         let end = D(y, s.first, 1).adding(.month, s.months - 1)
         return (D(y, s.first, 1), D.last(end.y, end.m))
     }
-    /// 구간 → 저장 값 — 앵커 = 구간 첫 날 · 정밀도 = 폭(하루 exact · 끝 < 첫 날 + 1달 month · 끝 < 첫 날 + 1해 year · 흐리면 둘 다 circa · 그 밖 period).
-    static func store(_ f: D, _ t: D, soft: Bool) -> (D, SpokenReading.Precision) {
-        if f == t { return (f, .exact) }
-        if t < f.adding(.month, 1) { return (f, soft ? .circa : .month) }
-        if t < f.adding(.year, 1) { return (f, soft ? .circa : .year) }
-        return (f, .period)
-    }
     func finish(_ s: S) -> SpokenReading.Span {
-        let (a, precision) = SpanReader.store(s.from, s.to, soft: s.soft)
         let said = counted.enumerated().reduce(s.phrase) { $0.replacingOccurrences(of: SpanReader.mark($1.offset), with: $1.element.phrase) }
         let phrase = renamed.reduce(said.replacingOccurrences(of: SpanReader.gap, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
-        return SpokenReading.Span(from: date(s.from), to: date(s.to), anchor: date(a), precision: precision, rule: s.rule, soft: s.soft, phrase: phrase)
+        return day.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: phrase)
     }
     func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, candidates: [SpokenReading.Span] = [], direction: SpokenReading.Direction? = nil) -> SpokenReading {
         .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule, candidates: candidates, direction: direction))
@@ -371,8 +333,8 @@ struct SpanReader: Sendable {
         var span: (D, D)
         switch r.precision {
         case .exact, .period: span = (x, x)
-        case .month: span = SpanReader.month(x.y, x.m)
-        case .year: span = SpanReader.year(x.y)
+        case .month: span = DateMath.month(x.y, x.m)
+        case .year: span = DateMath.year(x.y)
         case .circa:
             soft = true
             if let wide = h.span {
@@ -380,13 +342,13 @@ struct SpanReader: Sendable {
             } else if let s = day.season(close), x.m == s.first {
                 span = season(s.word, in: x.y); rule += "+season"
             } else if close.contains(words.thisTime) {
-                span = SpanReader.month(x.y, x.m)
+                span = DateMath.month(x.y, x.m)
             } else if Rx.has(t, p.monthOrPart) {
                 // 달의 초 · 중순 · 말 — 붙은 자리만
                 span = SpanReader.monthPart(x.y, x.m, in: near, p)
             } else if Rx.has(raw, p.yearEarlySpaced) { span = (D(x.y, 1, 1), D.last(x.y, 3)) }
             else if Rx.has(raw, p.yearEnd) { span = (D(x.y, 10, 1), D(x.y, 12, 31)) }
-            else { span = SpanReader.year(x.y) }
+            else { span = DateMath.year(x.y) }
         }
         let parts = located(h.parts)
         // 「N년 안에」는 상한이다 — 겹침은 기준 날부터 상한까지로 잰다

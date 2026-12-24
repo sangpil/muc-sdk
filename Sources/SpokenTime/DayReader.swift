@@ -13,7 +13,7 @@ import SpokenBase
 //   덩이째 가린 글을 읽는다(`masked` — 공개 손이 같은 글). 가린 달 · 계절을 기준 해로 채우면 해를 지어낸 것이다 · 덩이 밖 때 표현은 평소대로.
 //   날은 기준 시간대의 정오(12:00)다.
 
-struct DayReader: Sendable {
+struct DayReader: Sendable, ZoneAnchored {
     let words: Words
     let zone: TimeZone
     let cal: Calendar
@@ -29,12 +29,6 @@ struct DayReader: Sendable {
 
     var p: Words.Patterns { words.patterns }
 
-    func noon(_ y: Int, _ m: Int, _ d: Int) -> Date {
-        cal.date(from: DateComponents(timeZone: zone, year: y, month: m, day: d, hour: 12))!
-    }
-    func ymd(_ d: Date) -> (Int, Int, Int) {
-        let c = cal.dateComponents([.year, .month, .day], from: d); return (c.year!, c.month!, c.day!)
-    }
     /// 날 하나 — 넘친 값(2월 30일)은 달력이 굴린 날로(정오를 세워 다시 읽는다).
     func make(_ d: Date, _ precision: SpokenReading.Precision) -> SpokenReading.Day {
         let (y, m, dd) = ymd(d)

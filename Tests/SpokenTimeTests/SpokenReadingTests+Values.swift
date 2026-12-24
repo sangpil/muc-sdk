@@ -162,7 +162,7 @@ extension SpokenReadingTests {
     /// 저장 정밀도의 낱말 — 다섯이고 차례가 그대로다.
     @Test func precisionWords() {
         #expect(SpokenReading.Precision.allCases.map(\.rawValue) == ["exact", "month", "year", "circa", "period"])
-        #expect(SpokenReading.Ask.Reason.known.map(\.rawValue) == ["noExpression", "unbounded", "needsBirth", "needsAnchor", "conflict"])
+        #expect(SpokenReading.Ask.Reason.known.map(\.rawValue) == ["noExpression", "unbounded", "needsBirth", "needsAnchor", "conflict", "unreadLanguage"])
         #expect(SpokenReading.Ask.Reason(rawValue: "laterWord").rawValue == "laterWord")   // 열린 꼴 — 모르는 낱말도 그대로 든다
     }
 

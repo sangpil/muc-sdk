@@ -45,7 +45,11 @@ extension SpokenReading {
     ///   - now: 기준 시각 — 「지금까지」가 이 시각의 날(기준 시간대)이다.
     ///   - direction: 방향 — `end` 와 같은 뜻.
     public static func ending(_ sentence: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Ending? {
-        let read = endText(sentence, now: now, zone: zone, direction: direction)
-        return DayReader(zone: zone, words: .shared).resolveEnding(read.text, start: start, now: now, future: direction == .future, counted: read.counted)
+        ending(sentence, language: TimeReaders.korean, start: start, now: now, zone: zone, direction: direction)
+    }
+
+    /// 문장이 그 언어로 말한 기간의 끝 — 읽을 줄 모르는 언어면 nil(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
+    public static func ending(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Ending? {
+        TimeReaders.all[language]?.ending(sentence, start: start, now: now, zone: zone, direction: direction)
     }
 }
