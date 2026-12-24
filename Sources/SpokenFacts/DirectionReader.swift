@@ -154,11 +154,12 @@ struct DirectionReader {
         return doers.verdict(in: isCut && roles.role(k) == .cut ? d.range.upperBound..<area.upperBound : area)
     }
 
-    /// 견적을 받고 이어서 한 일(「견적 40만 원 받고 바로 입금했다 · 받고 안 했다」) — 이어 말하지 않았거나 딴것이나 그 일부를 치른 일이면(「견적 40만 원 받고 커피를 샀다 · 계약금을 냈다」) nil.
+    /// 견적을 받고 이어서 한 일(「견적 40만 원 받고 바로 입금했다 · 에어컨을 샀다 · 받고 안 했다」) — 이어 말하지 않았거나, 딴 비용이나 그 일부를 치른 일이거나(「커피값을 냈다 · 계약금을 냈다」), 치르는 말 없이 다른 것을 한 일이면(「고민을 했다」) nil.
     private func afterQuote(_ quote: Deed, before end: Int) -> Verdict? {
         guard quote.act == .take, Rx.has(text.after(quote.range.upperBound), p.andThen), let d = doers.deed(in: quote.range.upperBound..<end) else { return nil }
         let object = text.lead(to: d.range.lowerBound, from: quote.range.upperBound)
-        return [.pay, .give, .repay, .buy, .idle].contains(d.act) && ![p.ownObject, p.otherCost, p.partPaid].contains { Rx.has(object, $0) } ? doers.verdict(in: quote.range.upperBound..<end) : nil
+        let follows = [.pay, .give, .repay, .buy].contains(d.act) || d.act == .idle && !Rx.has(object, p.ownObject)
+        return follows && ![p.otherCost, p.partPaid].contains { Rx.has(object, $0) } ? doers.verdict(in: quote.range.upperBound..<end) : nil
     }
 
     /// 남의 돈이거나 움직이지 않은 돈이라고 그 금액의 자리에서 말했나 — 벌여 말한 금액은 함께 받는 풀이말까지 본다(「형은 3만 원, 나는 2만 원 냈다」).
