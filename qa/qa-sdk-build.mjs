@@ -17,12 +17,13 @@
 //   ④ **공개 적합(경성 0)** — 텍스트 파일 전부(확장자를 가리지 않는다 — NUL 바이트가 없으면 글 · 데이터 · 픽스처 · 확장자 없는 파일 포함)에
 //      홈 · 볼륨 절대경로(사용자 홈 · 리눅스 홈 · 마운트한 볼륨 아래 · 물결표 홈 — OS 표준 자리 `Library` 아래는 뺀다 · `HOME`) 0 · 다른 저장소의 자리(그 파일에서 풀면 이 저장소 뿌리 밖으로 나가는 상대 경로 — `UP`) 0.
 //      일반 검사만 든다 — 특정 이름의 목록은 공개 바이트에 실으면 그 목록이 곧 누출이라 이 저장소에 두지 않는다(소비자 쪽 게이트의 몫).
-//   ⑤ **판 꼬리표** — `SDKVersion.current`(코드의 한 자리) = HEAD 에 꼬리표가 있으면 그 꼬리표 · README 의 설치 줄(`exact: "<판>"`) = 같은 판.
+//   ⑤ **판 꼬리표** — `SDKVersion.current`(코드의 한 자리) = HEAD 에 꼬리표가 있으면 그 꼬리표 · README 의 설치 줄(`exact: "<판>"`) = 같은 판 · 라이브러리가 쓰는 범위 줄(`from: "<판>"`)은 이 판을 품는다(같은 주 판의 이 판 이하).
 //      `Docs/SDK.md` §5 의 판 칸은 시험(`SDKDocumentTests`)이 잰다.
 //   ⑥ **시험이 남긴 자리 0** — 자식에 범위 폴더(`TMPDIR` · `TEST_SCRATCH_ROOT`)를 주고 시험 뒤 범위 안 `test-scratch-*` · 새 `~/Library/Preferences/test-scratch-*.plist` 가 있으면 빨강.
 //   ⑦ **공개 표면 깨짐 진단** — `swift package diagnose-api-breaking-changes <기준선>`(이 명령은 `-j` 를 받지 않아 `SWIFT_BUILD_JOBS` 를 넘기지 않는다).
 //      기준선 = HEAD 가 지금 판의 꼬리표 그 자체면 그 앞 꼬리표 · 아니면 HEAD 에서 닿는 가장 가까운 꼬리표(지금 판의 꼬리표 포함 — 꼬리표 뒤 개발 커밋은 그 꼬리표와 맞댄다)
-//      · 1.x 의 꼬리표 사슬은 1.0.0 에서 시작하므로 1.0.0 표면이 바닥이다 · 고르는 손은 갈래마다 자체 시험이 붙든다.
+//      · 판 꼬리표(숫자 셋)만 본다 — 가지를 간직하는 꼬리표처럼 판이 아닌 것이 더 가까우면 그 앞에서 지운 이름이 가려진다.
+//      · 1.x 의 꼬리표 사슬은 1.0.0 에서 시작하므로 1.0.0 표면이 바닥이다 · 고르는 손은 빈 저장소에 꼬리표를 세워 골라 보는 자체 시험이 붙든다.
 //      보조 점검 — 소스의 public 선언 목록(멤버 포함 · `<둘레>.<종류> <이름>(<레이블>)`)을 기준선의 것과 맞대 사라진 선언을 센다(도구가 못 보는 `public → package` 강등) ·
 //      기준선 매니페스트(`dump-package`)의 제품 · 트레이트 이름을 지금 매니페스트와 맞대 사라진 이름을 센다(도구 · 선언 목록이 못 보는 자리) ·
 //      프로토콜 판(`PreviewProtocolVersion.current`)을 기준선의 것과 맞댄다(다르면 와이어 호환이 깨진다 — 엔진은 같은 판의 호스트만 받는다).
@@ -48,6 +49,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { residueLine, residueScope, residueSelfTest } from "./lib/test-residue.mjs";
+
+// git 이 물려준 저장소 환경(훅 안에서 부르면 선다)을 걷는다 — 남으면 자체 시험이 빈 저장소에 세우는 커밋 · 꼬리표가 부른 저장소에 선다.
+// 환경으로 준 설정(`GIT_CONFIG_…`)은 둔다 — `safe.directory` 를 그렇게 준 곳에서 걷으면 이 저장소를 못 읽어 꼬리표 · 깨짐 검사가 말없이 건너뛴다.
+for (const name of spawnSync("git", ["rev-parse", "--local-env-vars"], { encoding: "utf8" }).stdout.split("\n")) if (!name.startsWith("GIT_CONFIG")) delete process.env[name];
 
 const QA = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(QA, "..");
@@ -215,6 +220,10 @@ if (!version) failures.push("⑤ SDKVersion.current 를 못 읽었다(x.y.z)");
 const readme = existsSync(join(ROOT, "README.md")) ? readFileSync(join(ROOT, "README.md"), "utf8") : "";
 const pinned = [...readme.matchAll(/exact:\s*"([^"]+)"/g)].map((m) => m[1]);
 if (!pinned.length || pinned.some((p) => p !== version)) failures.push(`⑤ README 의 설치 줄 판 [${pinned.join(" · ")}] ≠ SDKVersion.current ${version}`);
+const floors = [...readme.matchAll(/from:\s*"([^"]+)"/g)].map((m) => m[1]);
+const [major, minor, patch] = (version ?? "").split(".").map(Number);
+const takesThis = (floor) => { const [a, b, c] = floor.split(".").map(Number); return a === major && (b < minor || (b === minor && c <= patch)); };
+if (!floors.every(takesThis)) failures.push(`⑤ README 의 범위 줄 판 [${floors.join(" · ")}] 이 SDKVersion.current ${version} 를 품지 않는다(같은 주 판의 그 판 이하) — 두 예를 함께 따르면 의존이 풀리지 않는다`);
 const top = spawnSync("git", ["-C", ROOT, "rev-parse", "--show-toplevel"], { encoding: "utf8" });
 let tagWord = "git 밖 — 꼬리표 없음";
 const inRepo = top.status === 0 && resolve(top.stdout.trim()) === ROOT;
@@ -269,23 +278,36 @@ function residueAndBreakage() {
     }
     return out;
   };
-  /// 기준선을 고르는 `git describe` 인자 — HEAD 가 지금 판의 꼬리표 그 자체면 그 꼬리표를 빼고(그 앞 꼬리표) · 아니면 HEAD 에서 닿는 가장 가까운 꼬리표(지금 판의 꼬리표 포함 —
-  /// 꼬리표 뒤 판을 안 올린 개발 커밋은 그 꼬리표와 맞댄다).
-  const baselineArgs = (tagsAtHead, ver) => ["describe", "--tags", "--abbrev=0", ...(ver && tagsAtHead.includes(ver) ? ["--exclude", ver] : []), "HEAD"];
-  // 기준선 고르기의 자체 시험 — 갈래마다 한 줄(어긋나면 빨강)
+  /// 저장소 `at` 의 기준선 — HEAD 가 지금 판의 꼬리표 그 자체면 그 꼬리표를 빼고(그 앞 꼬리표) · 아니면 HEAD 에서 닿는 가장 가까운 판 꼬리표(지금 판의 꼬리표 포함 —
+  /// 꼬리표 뒤 판을 안 올린 개발 커밋은 그 꼬리표와 맞댄다). 숫자 셋이 아닌 꼬리표는 고르지 않는다.
+  const baseline = (at, tagsAtHead, ver) => (spawnSync("git", ["-C", at, "describe", "--tags", "--abbrev=0", "--match", "[0-9]*.[0-9]*.[0-9]*", "--exclude", "*[!0-9.]*", "--exclude", "*.*.*.*",
+    ...(ver && tagsAtHead.includes(ver) ? ["--exclude", ver] : []), "HEAD"], { encoding: "utf8" }).stdout || "").trim();
+  // 기준선 고르기의 자체 시험 — 빈 저장소에 커밋마다 꼬리표를 세우고 실제로 골라 본다: [커밋마다의 꼬리표(끝 = HEAD), 지금 판, 골라야 할 꼬리표]
   const baselineCases = [
-    [["1.0.0"], "1.0.0", ["--exclude", "1.0.0"]],   // 판 꼬리표 커밋 → 그 앞 꼬리표
-    [[], "1.0.0", []],                                // 꼬리표 뒤 개발 커밋 → 가장 가까운 꼬리표(1.0.0 포함)
-    [[], "1.1.0", []],                                // 판을 올렸고 꼬리표 전 → 가장 가까운 꼬리표
-    [["0.16.0"], "1.0.0", []],                        // 꼬리표 ≠ 판(⑤ 가 빨강) → 가장 가까운 꼬리표
+    [[["0.9.0"], ["1.0.0"]], "1.0.0", "0.9.0"],                   // 판 꼬리표 커밋 → 그 앞 꼬리표
+    [[["0.9.0"], ["1.0.0"], []], "1.0.0", "1.0.0"],               // 꼬리표 뒤 개발 커밋 → 가장 가까운 꼬리표(1.0.0 포함)
+    [[["0.9.0"], ["1.0.0"], []], "1.1.0", "1.0.0"],               // 판을 올렸고 꼬리표 전 → 가장 가까운 꼬리표
+    [[["0.9.0"], ["0.16.0"]], "1.0.0", "0.16.0"],                 // 꼬리표 ≠ 판(⑤ 가 빨강) → 가장 가까운 꼬리표
+    [[["1.0.0"], ["archive/kept"], []], "1.0.1", "1.0.0"],        // 판이 아닌 꼬리표가 더 가깝다 → 그 앞의 판 꼬리표
+    [[["1.0.0"], ["1.0.1", "archive/kept"]], "1.0.1", "1.0.0"],   // HEAD 에 판 꼬리표와 다른 꼬리표가 함께
+    [[["1.0.0"], ["1.0.1-rc1", "1.0.1.2"], []], "1.0.1", "1.0.0"],   // 숫자 셋 뒤에 무엇이 더 붙은 꼬리표가 더 가깝다 → 그 앞의 판 꼬리표
+    [[["archive/kept"], []], "1.0.0", ""],                        // 판 꼬리표가 하나도 없다 → 없음
   ];
-  const baselineBad = baselineCases.filter(([t, v, ex]) => JSON.stringify(baselineArgs(t, v)) !== JSON.stringify(["describe", "--tags", "--abbrev=0", ...ex, "HEAD"]));
-  if (baselineBad.length) failures.push(`⑦ 기준선 고르기 자체 시험 ${baselineBad.length} 어긋남 — ${baselineBad.map(([t, v]) => `HEAD 꼬리표 [${t.join(" · ")}] · 판 ${v}`).join(" / ")}`);
+  const picked = baselineCases.map(([commits, ver], i) => {
+    const at = join(scope.dir, `baseline-pick-${i}`);
+    mkdirSync(at, { recursive: true });
+    const git = (...a) => spawnSync("git", ["-C", at, "-c", "user.name=gate", "-c", "user.email=gate@localhost", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...a], { encoding: "utf8" });
+    git("init", "-q");
+    for (const tags of commits) { git("commit", "-q", "--allow-empty", "--no-verify", "-m", "commit"); for (const t of tags) git("tag", t); }
+    return baseline(at, commits[commits.length - 1], ver);
+  });
+  const baselineBad = baselineCases.flatMap(([commits, ver, want], i) => picked[i] === want ? [] : [`꼬리표 ${commits.map((t) => `[${t.join(" ")}]`).join(" → ")} · 판 ${ver} → 「${picked[i]}」(바람 「${want}」)`]);
+  if (baselineBad.length) failures.push(`⑦ 기준선 고르기 자체 시험 ${baselineBad.length} 어긋남 — ${baselineBad.join(" / ")}`);
   /// 매니페스트의 제품 · 트레이트 이름 — `swift package dump-package` 의 JSON 에서.
   const manifestNames = (j) => new Set([...(j.products || []).map((p) => `제품 ${p.name}`), ...(j.traits || []).map((t) => `트레이트 ${t.name}`)]);
   let declWord = "";
   let manifestWord = "";
-  const lastTag = inRepo ? (spawnSync("git", ["-C", ROOT, ...baselineArgs(headTags, version)], { encoding: "utf8" }).stdout || "").trim() : "";
+  const lastTag = inRepo ? baseline(ROOT, headTags, version) : "";
   if (majorDeclared && lastTag) {
     const m = /^(\d+)\.0\.0$/.exec(version), base = Number((/^(\d+)\./.exec(lastTag) || [])[1]);
     if (!m || !(Number(m[1]) > base)) {

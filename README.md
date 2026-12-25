@@ -25,11 +25,13 @@ AI 에이전트 · 처음 읽는 사람용 — 다섯 곳을 차례로 읽는다
 
 ## Install · 설치
 
-Pin an exact version — the engine and your project must resolve the same one.
-판을 못 박는다(`exact:`) — 한 그래프에 두 판이 들면 SwiftPM 이 해석에서 거부한다.
+The package you ship or run — an app, a tool — pins an exact version. A library that other packages depend on states a range instead: a package graph holds one SDK,
+so an exact pin inside a library makes every app above it wait for that library.
+내보내거나 돌리는 패키지(앱 · 도구)는 정확한 판을 적는다(`exact:`). 다른 패키지가 무는 라이브러리는 범위를 적는다(`from:`) — 한 그래프에 SDK 는 하나라,
+라이브러리가 정확한 판을 적으면 그것을 문 앱이 SDK 를 올릴 때마다 그 라이브러리의 새 판을 기다린다.
 
 ```swift
-// Package.swift
+// Package.swift — an app or a tool · 앱 · 도구
 dependencies: [
     .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.4.0"),
 ],
@@ -40,6 +42,16 @@ targets: [
     ]),
 ]
 ```
+
+```swift
+// Package.swift — a library · 라이브러리: the first version that has every name you call · 부르는 이름이 모두 선 첫 판
+dependencies: [
+    .package(url: "https://github.com/sangpil/muc-sdk.git", from: "8.0.0"),
+],
+```
+
+A range is safe within one major version: public names and shapes only grow there ([Docs/SDK.md §5](Docs/SDK.md#5-판), checked before every release).
+한 주 판 안에서는 범위가 안전하다 — 공개 이름과 꼴이 늘기만 한다([Docs/SDK.md §5](Docs/SDK.md#5-판) · 판을 내기 전에 게이트가 잰다).
 
 Platforms: macOS 14 · iOS 17 · tvOS 26 (runtime products are macOS only — empty modules on iOS and tvOS).
 플랫폼: macOS 14 · iOS 17 · tvOS 26(런타임 제품은 macOS 전용 — iOS · tvOS 에서는 빈 모듈).
