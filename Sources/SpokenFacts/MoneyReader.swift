@@ -94,6 +94,8 @@ struct MoneyReader {
         let role = roles.role(k)
         if role == .unmoved { return d.parts.append(k) }
         if d.isShare, let at = d.at { return role == .cut ? adjust(k, at, role, &d) : take(k, role, &d) }
+        // 「택시비 3만 원 냈다. 두 곳 몫을 합쳐 총 5만 원 냈다」 — 앞의 것까지 센 합인지 갈린다
+        if role == .total, d.at != nil, roles.isOwnSum(k) { return (d.value, d.isOver) = (nil, true) }
         if role == .total, let at = d.at, !isTotal(k, of: at) { return d.parts.append(k) }
         if role == .total || role == .share && (!d.isOver || said[k - 1].goesOn && roles.isSplit(k)) { return take(k, role, &d) }
         guard !d.isOver else { return }
@@ -186,7 +188,7 @@ struct MoneyReader {
     private func take(_ k: Int, _ role: Role, _ d: inout Deal) {
         (d.at, d.isShare, d.isOver) = (k, role == .share, false)
         d.value = (role == .share ? own(k) : priced(k)).flatMap { v in kept(k).map { v * $0 } }
-        d.isOpen = (role != .share || roles.isAsked(k)) && (roles.isStated(k) || roles.isSwapped(k) || (roles.isAsked(k) || roles.isFrom(k) || roles.isLoose(k)) && !isMine(k))
+        d.isOpen = (role != .share || roles.isAsked(k)) && (roles.isStated(k) || roles.isSwapped(k) || (roles.isAsked(k) || roles.isFrom(k) || roles.isLoose(k)) && !isMine(k)) || roles.isPooled(k)
         d.parts.append(k)
     }
 
