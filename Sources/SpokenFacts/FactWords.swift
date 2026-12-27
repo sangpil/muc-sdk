@@ -19,7 +19,7 @@ final class FactWords: Decodable, Sendable {
         let extra, landed, bound, short, shortUnsure, sized, doubt, leftover, balance, freed, remains, worth, spent, paying, balked, each: String
         /// 금액 앞의 말이 이르는 뜻.
         let tagLead, paidLead, toldLead, cameBack, shareLead, ownShare, meLead, meAlone, meAfter, burden, totalLead, addedTo, budgetLead, spentAll, included, debtLead, receivable, paidOff, splitLead: String
-        let drawLead, placeLead, samePlace, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, pooled, tiedWord, lastWhom, meNamed, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
+        let drawLead, placeLead, thatPlace, notThere, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, pooled, tiedWord, lastWhom, meNamed, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
         let attached, versus, differs, shifted, gifted, outcome, onlyPaid, eachOnly, eachTimes, heads, head, struck, wondered, atLeast, countNext: String
         /// 깎은 몫.
         let change, changeLead, owed, unused, more, couponTail, cutLead, redeemed, saleLead, dropped, withheld, waived, uncut, missed, granted: String

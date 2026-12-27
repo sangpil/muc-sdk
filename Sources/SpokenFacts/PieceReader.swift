@@ -24,8 +24,18 @@ struct PieceReader {
     init(_ rest: String, words: FactWords, unit: String? = nil, thingName: String? = nil) {
         (self.unit, self.thingName) = (unit, thingName)
         let glued = Rx.first(rest, words.patterns.bundle).map { rest.replacingCharacters(in: $0.range, with: rest[$0.range].filter { !$0.isWhitespace }) } ?? rest
-        said = Array(Self.clause(Array(glued)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach * 2))
+        said = Array(Self.clause(Array(glued)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach * 3))
         self.words = words
+    }
+
+    /// 먼저 센 것이 값을 매긴 물건이 아니고 그 물건을 뒤에서 따로 셌으면(「형은 두 잔 샀고 나는 커피 한 잔」) 그 수다. 먼저 센 것이 사람의 것이 아니면(「점심 두 개랑 커피 한 잔」) 갈린다.
+    private func recounted(_ at: Int) -> Pieces? {
+        guard let thingName, !said[..<at].contains(where: { $0.hasPrefix(thingName) }) else { return nil }
+        for j in said.indices.dropFirst(at + 1) where said[j] == thingName {
+            guard let found = count(from: j + 1), found.at <= j + 2 else { continue }
+            return said[..<at].contains { PeopleReader.isPerson($0, words.people) } ? found.pieces : .unclear
+        }
+        return nil
     }
 
     /// `i` 번째 낱말의 행사를 쓰지 않았다고 말했나 — 붙여 쓴 말(「1+1안줘서」)까지 본다.
@@ -43,6 +53,7 @@ struct PieceReader {
 
     func read() -> Pieces {
         guard let found = count(from: 0) else { return .none }
+        if let pieces = recounted(found.at) { return pieces }
         // 「3개 2+1로 샀다」 — 몇 개 값을 냈는지 갈린다. 「커피 두 잔이랑 1+1 과자」의 덤은 딴 물건의 것이고, 「한 봉지 9천 원 1+1」은 하나의 값이다
         // 「1+1 쿠폰 없이 샀다」 — 쓰지 않은 행사다
         guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }), !isUnused(bundle) else { return found.pieces }

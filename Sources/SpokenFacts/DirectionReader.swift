@@ -82,6 +82,8 @@ struct DirectionReader {
         if roles.isBalance(k) { return .notMine }
         // 「형이 2만 원 내고 동생이 3만 원 내서 합계 5만 원」 — 남의 돈만 더했다
         if roles.role(k) == .total, k > 0, (deal.parts.first ?? k) < k, (max(0, k - RoleReader.addends)..<k).allSatisfy(isNotMine) { return .notMine }
+        // 「한 잔에 5천 원인데 형은 두 잔 샀고 나는 한 잔 냈다」 — 하나의 값이면 내가 센 것을 치른 일이 뜻을 정한다
+        if roles.unit(k) != nil, roles.isStated(k), let v = doers.ownPaying(in: said[k].about) { return v }
         if let v = verdict(in: said[k].about, k) {
             // 「하린이가 먼저 내고 내 몫 2만 원 보내 줬다」 — 제 몫이라고 말한 돈은 내가 냈다
             if v == .mine(.unknown), deal.isShare, roles.isSplit(k) { return .mine(.outgoing) }

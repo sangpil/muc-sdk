@@ -51,6 +51,11 @@ struct DoerReader {
         return back.map { (judged($0) == .mine(.outgoing) || $0.act == .repay && judged($0) == .mine(.unknown)) && isBack($0, to: d) } ?? false ? .mine(.outgoing) : v
     }
 
+    /// 그 자리에서 내가 했다고 말한 사고 치른 일의 뜻 — 없으면 nil.
+    func ownPaying(in area: Range<Int>) -> Verdict? {
+        deeds.said(in: area).first { [.pay, .buy].contains($0.act) && !isUnreal($0) && doer(of: $0) == .me }.map { .mine($0.act.mine) }
+    }
+
     /// 빌리거나 빌려준 돈을 다 갚았다고 이어 말했으면(「작년에 빌려줬는데 오늘 돌려받았다 · 빌렸다가 갚았다」) 마지막에 움직인 쪽 — 반만 갚았거나 아직이면 nil.
     private func settled(_ d: Deed, _ v: Verdict, in area: Range<Int>) -> SpokenMoney.Direction? {
         // 「빌려 달래서 줬는데 이틀 만에 갚았다」

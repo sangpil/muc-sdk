@@ -30,6 +30,17 @@ import Testing
 
     @Test func quoteBoughtElsewhereIsNotPaid() { #expect(!SpokenMoney.isMine("견적 40만 원 받고 다른 데서 샀다")) }
 
+    /// 거스름돈은 같은 곳의 거래에서만 빼고, 낱값은 값을 매긴 물건을 센 수만 곱한다.
+    @Test(arguments: [
+        ("편의점 가기 전에 카페에서 커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다", 30_000),
+        ("편의점 가기 전에 카페에서 커피값 3만 원을 카드로 결제했다. 저 편의점에서 거스름돈 2천 원을 받았다", 30_000),
+        ("편의점에서 동생이랑 먹을 삼각김밥하고 컵라면하고 우유하고 과자 몇 봉지를 골라 담고 계산대에 올려놓은 다음 만 원을 냈다. 편의점에서 거스름돈 2천 원을 받았다", 8000),
+        ("커피 한 잔에 5천 원인데 점심 두 개랑 커피 한 잔을 주문했다", nil), ("커피 한 잔에 5천 원인데 형은 두 잔 샀고 나는 커피 한 잔 냈다", 5000),
+    ] as [(String, Int?)]) func changeAndPieces(_ s: String, _ v: Int?) {
+        #expect(SpokenMoney.amount(s) == v, "\(s)")
+        #expect(SpokenMoney.direction(s) == .outgoing, "\(s)")
+    }
+
     /// 되묻는 값 · 일하지 않은 날의 하루 값은 비운다.
     @Test(arguments: [
         "용돈 이십만원 드렸나 삼십만원 드렸나", "일당 10만 원인데 사흘 못벌었다", "하루 5만 원씩 받는데 이틀 못벌었다",

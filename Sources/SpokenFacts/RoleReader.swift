@@ -108,10 +108,12 @@ struct RoleReader {
     /// 치르고 거슬러 받은 돈인가(「5만 원 내고 만 원 거슬러 받았다 · 거스름돈 2만 원」) — 치른 값에서 빠진다.
     func isChange(_ k: Int) -> Bool { k > 0 && saysChange(k) }
 
-    /// 앞 거래와 딴 곳에서 받은 거스름돈인가(「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」) — 앞에서 말한 곳이거나 그곳을 되짚으면(「거기에서」) 같은 거래의 것이다.
+    /// 앞 거래와 딴 곳에서 받은 거스름돈인가(「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」) — 앞에서 그곳에 있었다고 말했거나 그곳을 되짚으면(「거기에서」) 같은 거래의 것이다.
     func isOtherPlace(_ k: Int) -> Bool {
-        guard !said[k - 1].goesOn, !Rx.has(lead(k), p.samePlace), let named = Rx.groups(lead(k), p.placeLead)?.first else { return false }
-        return !text.lead(to: said[k - 1].span.upperBound, from: 0).contains(named)
+        guard !said[k - 1].goesOn, !Rx.has(lead(k), p.thatPlace), let named = Rx.groups(lead(k), p.placeLead)?.first else { return false }
+        // 「편의점 가기 전에」는 아직 가지 않은 곳이다
+        let before = text[0..<said[k - 1].span.upperBound]
+        return !before.ranges(of: named).contains { !Rx.has(String(before[$0.upperBound...].prefix(MoneyText.reach)), p.notThere) }
     }
 
     func saysChange(_ k: Int) -> Bool { Rx.has(after(k), p.change) || Rx.has(lead(k), p.changeLead) }
