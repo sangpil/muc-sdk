@@ -43,11 +43,12 @@ extension RoleReader {
         return !front.isEmpty && front.count + 1 > (reader.handed() ?? 1)
     }
 
-    /// 몇 시간 · 몇 개에 얼마라는 꾸러미 값 뒤에 같은 단위를 다른 수만큼 샀거나 썼다고 말했나(「두 시간에 3만 원인데 네 시간 놀았어」) — 그만큼의 값은 말하지 않았다.
+    /// 몇 시간 · 몇 개에 얼마라는 꾸러미 값 뒤에 같은 단위를 다른 수만큼 샀거나 썼다고 말했나(「두 시간에 3만 원인데 네 시간 놀았어」) — 그만큼의 값은 말하지 않았다. 「…당」은 산 만큼을 말하지 않았으면 낱값일 뿐이다(「두 시간당 3만 원이야」).
     private func isOtherPack(_ k: Int) -> Bool {
         // 「5kg에 만 원 주고 샀는데」 — 치렀다고 말한 값은 뒤에 쓴 양과 상관없다
         guard Rx.has(lead(k), p.packLead), !Rx.has(after(k), p.paidRight), let pack = Rx.groups(lead(k), p.packUnit), pack.count > 1, let size = Self.size(pack[0]) else { return false }
-        return counts(text[said[k].rest], unit: pack[1], used: true).contains { abs($0 - size) > Self.slack }
+        let bought = counts(text[said[k].rest], unit: pack[1], used: true)
+        return bought.isEmpty ? Rx.has(lead(k), p.perLead) : bought.contains { abs($0 - size) > Self.slack }
     }
 
     /// 단위를 바꿔 센 두 크기를 같다고 보는 차이.
@@ -108,7 +109,8 @@ extension DirectionReader {
 
     /// 남들끼리의 일을 이른 말이 금액과 같은 마디의 것인가 — 「애들이 지들끼리 영화 본대서 5만 원 줬어」의 끼리는 까닭 마디의 말이고, 「3만 원 냈고 걔네끼리 걸어갔어」의 끼리는 딴 일이다.
     private func isTied(_ r: Range<Int>, _ amount: Range<Int>) -> Bool {
-        if r.upperBound <= amount.lowerBound { return !Rx.has(text[r.upperBound..<amount.lowerBound], text.p.clauseBreak) }
+        // 「지들끼리 놀다가 3만 원 달래서 줬어」 — 달라고 한 이들과 준 사람이 다르다
+        if r.upperBound <= amount.lowerBound { return !Rx.has(text[r.upperBound..<amount.lowerBound], text.p.clauseBreak) && !Rx.has(text.after(amount.upperBound), text.p.called) }
         return r.lowerBound < amount.upperBound || !Rx.has(text[amount.upperBound..<r.lowerBound], text.p.clauseLeft)
     }
 }

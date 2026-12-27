@@ -20,7 +20,7 @@ extension DoerReader {
         var isJoined = false, isCut = false
         /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …데 · …지만」 · 「끝나고 · 졸업하고」 · 「서」 없이 이은 말. 「고마워서 · 미안해서」는 치지 않는다.
         var isSince = false, isSighted = false, isLoose = false
-        /// 돈을 받을 만한 그 사람의 일을 지났다(「생일인데 · 결혼하는데 · 아프니까」) — 그 일을 겪은 사람은 받는 쪽이다.
+        /// 돈을 받을 만한 그 사람의 일이나(「생일인데 · 결혼하는데 · 아프니까」) 그들끼리 할 일을(「지들끼리 먹으라고」) 지났다 — 그 일의 임자는 받는 쪽이다.
         var isNews = false
         var isClaused: Bool { isSince || isSighted || isLoose }
         /// 바로 지난 낱말 · 풀이말까지 사이에 선, 임자를 앞에 둔 꾸미는 말(「부탁한 · 사 온」).
@@ -170,7 +170,8 @@ extension DoerReader {
         } else if Rx.has(w.text, p.whiling) || Rx.has(w.text, p.needing), act != .take || !Rx.has(w.text, p.needing) {
             // 「이모가 웃으면서 5만 원 줬다 · 전화하더니 보냈다」 — 이렇게 이은 두 일은 한 사람이 한다(「결혼하면서 · 급하다면서」는 받을 까닭이기도 해 갈린다)
             passed.isCaused = passed.isCaused || Rx.has(w.text, p.needing)
-        } else if closes(w.text), w.range.lowerBound < start ?? .max {
+        } else if closes(w.text) || passed.isSent && Rx.has(w.text, p.amongThem), w.range.lowerBound < start ?? .max {
+            // 「애들이 지들끼리 먹으라고 3만 원 줬어」 — 「끼리」 앞의 임자는 먹을 사람들이다
             return false
         }
         return true
@@ -276,7 +277,7 @@ extension DoerReader {
         // 「동생이 취직해 · 아들이 아파」 — 「서」 없이 이은 말도 까닭이다(「입금해 줬어」의 입금해는 풀이말이다)
         passed.isSince = passed.isSince || isNeeded || isSince(w.text) || !isNext && !isSpoken && Self.isLinked(w.text, p) && deeds.said(in: w.range).isEmpty
         passed.isSighted = passed.isSighted || Rx.has(w.text, p.sawEnd)
-        passed.isNews = passed.isNews || Rx.has(w.text, p.newsEnd)
+        passed.isNews = passed.isNews || Rx.has(w.text, p.newsEnd) || Rx.has(w.text, p.amongThem)
         // 「아들이 시험 끝나고 타고 오라고」 — 손아래 사람이 한 일에 「…고」로 이은 말도 까닭과 같다
         let isThen = Rx.has(w.text, p.eventThen) || !isSpoken && Rx.has(w.text, p.thenEnd)
         passed.isLoose = passed.isLoose || isThen || Rx.has(w.text, p.looseEnd)

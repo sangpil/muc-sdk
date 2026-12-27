@@ -84,7 +84,9 @@ struct MoneyReader {
                 d.parts.append(k)
                 continue
             }
-            if roles.isMyPaid(k), !isClosed(d, before: k) { take(k, .share, &d) } else { step(k, &d) }
+            // 「점심값 3만 원 냈고 저녁에 내가 낸 건 5만 원이야」 — 「…고」로 끝맺은 내 일 뒤의 말도 딴 일이다
+            let isApart = isClosed(d, before: k) || d.at.map { !d.isOpen && isMine($0) && doers.isPassed(in: said[$0].about) } ?? false
+            if roles.isMyPaid(k), !isApart { take(k, .share, &d) } else { step(k, &d) }
             // 「택시비 10만 원 나왔다. 친구가 저녁값 3만 원 내고 나머지는 내가 냈다」 — 새 문장에서 제 이름을 단 값의 나머지다
             if roles.isRemainder(k), k == 0 || said[k - 1].goesOn || !roles.isCost(k), isNotMine(k) || verdict(k) == .mine(.unknown) {
                 (d.value, d.isRemainder) = (left(k), true)
