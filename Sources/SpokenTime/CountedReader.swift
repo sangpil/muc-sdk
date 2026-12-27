@@ -37,7 +37,7 @@ extension SpanReader {
     /// 센 자리도 물을 것도 모르는 토막의 자리표 — 다 센 뒤 `lost` 로 바뀐다.
     static let unknownMark = mark(0x18FE)
     /// 날을 낼 수 없는 센 토막의 자리 — 값은 없지만 그 일의 때가 거기 서 있다.
-    static let lost = "\u{F8FF}"
+    static let lost = mark(0x18FF)
     /// 가린 토막의 자리 — 둘레의 낱말이 붙지 않는다.
     static let hole = " " + gap + " "
     /// 말한 글자인가 — 글자 · 수 · 센 토막의 자리표.
