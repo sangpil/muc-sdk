@@ -111,8 +111,8 @@ struct RoleReader {
     /// 앞 거래와 딴 곳에서 받은 거스름돈인가(「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」) — 앞에서 그곳에 있었다고 말했거나 그곳을 되짚으면(「거기에서」) 같은 거래의 것이다.
     func isOtherPlace(_ k: Int) -> Bool {
         guard !said[k - 1].goesOn, !Rx.has(lead(k), p.thatPlace), let named = Rx.groups(lead(k), p.placeLead)?.first else { return false }
-        // 「편의점 가기 전에」는 아직 가지 않은 곳이다
-        let before = text[0..<said[k - 1].span.upperBound]
+        // 「편의점 가기 전에」는 아직 가지 않은 곳이다. 앞 거래를 말한 자리만 본다 — 금액마다 글 처음부터 보면 긴 글에서 제곱으로 는다
+        let end = said[k - 1].span.upperBound, before = text[max(0, end - MoneyText.reach * 5)..<end]
         return !before.ranges(of: named).contains { !Rx.has(String(before[$0.upperBound...].prefix(MoneyText.reach)), p.notThere) }
     }
 
