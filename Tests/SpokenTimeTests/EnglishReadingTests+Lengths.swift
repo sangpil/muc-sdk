@@ -27,7 +27,7 @@ extension EnglishReadingTests {
 
     /// 이름 · 답 · 주제로 말한 요일은 때가 아니다 — 일이 있는 요일이면 다가올 그 날이다.
     @Test func weekdaysThatAreNames() {
-        for s in ["The keyword is Friday.", "The password is Friday.", "The answer is Friday.", "My username is Friday.", "The dog's name is Friday.", "The theme is Sunday.", "The keyword was Monday.", "Her nickname was Friday."] {
+        for s in ["The keyword is Friday.", "The password is Friday.", "The answer is Friday.", "My username is Friday.", "The dog's name is Friday.", "The theme is Sunday.", "The keyword was Monday.", "Her nickname was Friday.", "The answer to the riddle is Friday.", "The name of my cat is Friday."] {
             #expect(english(s, direction: .future) == "ask:noExpression", "\(s)")
         }
         for (s, d) in [("Rent is due Friday.", "2040-10-12"), ("The code review is Friday.", "2040-10-12"), ("The title game is Friday.", "2040-10-12"), ("We leave Sunday.", "2040-10-14")] {
@@ -41,6 +41,17 @@ extension EnglishReadingTests {
                   "In the summer of 2012 we moved.", "At 25, I moved to the coast.", "The class starts Monday.", "We dug it in 2019, I mean 2018.", "I sold the pony a month ago."] {
             #expect(english(s.replacingOccurrences(of: " ", with: "  "), "born") == english(s, "born"), "\(s)")
         }
+        #expect(english("We left on" + String(repeating: " ", count: 400) + "November 28, 2039.") == exactly("2039-11-28", "absolute"))
+        guard case .span(let x) = SpokenReading.read("We met  10   days ago.", language: "en", now: day("2040-10-10"), zone: zone) else { Issue.record("구간이 아니다"); return }
+        #expect(x.phrase == "10   days ago", "\(x.phrase)")
+    }
+
+    /// 따옴표 안의 때는 글이 아무리 길어도 이 글의 때가 아니다 — 멀리 선 말도 같은 문장이면 함께 본다.
+    @Test func farApartInOneText() {
+        let long = String(repeating: "the old mill and the pond and ", count: 60)
+        #expect(english("She wrote “\(long)last Monday” and we left yesterday.") == exactly("2040-10-09"))
+        #expect(english("We will walk past \(long)the ford in two hours.", direction: .future) == english("We will walk past the ford in two hours.", direction: .future))
+        #expect(english("The shop was open from May 3, 2012, past \(long)the ford, to May 8, 2012.") == english("The shop was open from May 3, 2012, past the ford, to May 8, 2012."))
     }
 
     /// 거듭 고친 말은 마지막 것이다 · 이어진 두 일이면 풀이말의 때다.

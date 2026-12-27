@@ -227,7 +227,9 @@ extension EnglishReadingTests {
         #expect(SpokenReading.ending("I went to present my thesis on May 3, 2012.", language: "en", start: start, now: now, zone: zone) == nil)
         #expect(!SpokenReading.hasSpanSignal("What a night! We won the cup yesterday.", language: "en"))
         #expect(end("We stayed for 100 nights.") == "2011-08-11 exact")
-        #expect(end("We stayed at least three nights.") == nil)
+        for limit in ["at least three nights", "at most three nights", "no more than three nights", "three nights at most", "three nights at least", "three nights or less", "three nights tops"] {
+            #expect(end("We stayed \(limit).") == nil, "\(limit)")
+        }
         #expect(end("We didn't stay three nights.") == nil)
         #expect(end("We stayed 1.5 nights.") == nil)
         #expect(end("We camped on May 3, 2012, compared with their stay for three nights.") == nil)
@@ -295,7 +297,8 @@ extension EnglishReadingTests {
     func longTextsAreRead(_ unit: String) {
         let took = { (n: Int) -> Double in
             let start = spent()
-            _ = english(String(repeating: unit, count: n) + "Yesterday.")
+            let read = english(String(repeating: unit, count: n) + "Yesterday.")
+            if unit.hasPrefix("We walked") { #expect(read == exactly("2040-10-09"), "\(n) 마디") }
             return spent() - start
         }
         let limit = (0..<3).map { _ in took(40) }.min()! * 10

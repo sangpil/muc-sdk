@@ -68,8 +68,7 @@ struct EnglishParse {
         self.words = words
         self.context = context
         dates = EnglishDates(zone: zone, now: now)
-        var t = EnglishText(sentence, words: words)
-        for m in t.matches(words.frame.quotes) { t.hide(m.range) }
+        let t = EnglishText(sentence, words: words)
         text = t
         plain = t
         edges = t.matches(words.frame.clauseEdge).map(\.range)
@@ -86,6 +85,7 @@ struct EnglishParse {
             for match in text.matches(rule.shape) { read(rule, match.range, match.groups) }
         }
         finds.sort { $0.range.lowerBound < $1.range.lowerBound }
+        compared.sort { $0.lowerBound < $1.lowerBound }
         settle()
         if words.leftovers.contains(where: { text.has($0) }) { blocked = true }
     }
@@ -113,7 +113,8 @@ struct EnglishParse {
     private func corrects(_ gap: Range<Int>) -> Bool {
         let marks = plain.matches(words.frame.correction, in: gap)
         guard !marks.isEmpty else { return false }
-        let rest = gap.map { i in plain.work[i] == EnglishText.blank || marks.contains { $0.range.contains(i) } ? " " : plain.work[i] }
+        var rest = gap.map { plain.work[$0] == EnglishText.blank ? " " : plain.work[$0] }
+        for i in marks.flatMap(\.range) { rest[i - gap.lowerBound] = " " }
         return Rx.has(String(rest), words.frame.correctionGap)
     }
 

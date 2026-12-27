@@ -56,9 +56,7 @@ struct EnglishTimeReader: LanguageTimeReader {
 
     func hasSpanSignal(_ sentence: String) -> Bool {
         let words = EnglishWords.shared
-        var text = EnglishText(sentence, words: words)
-        for m in text.matches(words.frame.quotes) { text.hide(m.range) }
-        return text.has(words.lengths.spanSignal)
+        return EnglishText(sentence, words: words).has(words.lengths.spanSignal)
     }
 }
 
@@ -146,7 +144,10 @@ extension EnglishParse {
 
     /// 견줌 밖의 맞음.
     private func counts(_ pattern: String) -> [(range: Range<Int>, groups: [String])] {
-        plain.matches(pattern).filter { m in !compared.contains { $0.overlaps(m.range) } }
+        plain.matches(pattern).filter { m in
+            let n = compared.end(while: { $0.upperBound <= m.range.lowerBound })
+            return n == compared.count || !compared[n].overlaps(m.range)
+        }
     }
 
     /// 「N nights」 하나 — 둘 이상이면 고르지 않는다.
