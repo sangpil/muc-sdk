@@ -17,6 +17,8 @@ struct DoerReader {
     private static let nextDeed = 10
     /// 다음 일의 임자가 서는 낱말 수(「3만 원 주고 삼촌은 안 줬다」).
     private static let fewWords = 3
+    /// 꾸미는 일이나 든 값의 뒤를 이어 말하는지 보는 일의 수 — 일이 많은 긴 글에서도 일마다 드는 품이 같다.
+    private static let nextDeeds = 8
 
     let text: MoneyText
     let deeds: Deeds
@@ -80,6 +82,9 @@ struct DoerReader {
         return who == .me && !text.wordsBefore(d.at).contains { Rx.has($0.text, p.usDoer) }
     }
 
+    /// 그 자리의 일을 「…고」로 끝맺었나(「3만 원 냈고 · 결제했고 저녁에」) — 뒤의 말은 딴 일이다.
+    func isPassed(in area: Range<Int>) -> Bool { deed(in: area).map { Rx.has(text.after($0.range.upperBound), p.passedOn) } ?? false }
+
     /// 앞사람이 낸 돈을 갚은 일인가 — 받는 이를 말했으면 그가 앞에서 낸 사람이어야 한다(「친구가 내줬는데 내가 동생에게 용돈을 줬다」는 딴 일이다).
     private func isBack(_ back: Deed, to d: Deed) -> Bool {
         guard let to = text.wordsBefore(back.at).first(where: { Rx.has($0.text, p.toWhom) }), to.range.lowerBound > d.at else { return true }
@@ -97,18 +102,13 @@ struct DoerReader {
                 wavered = wavered ?? d
                 continue
             }
-            if isUnreal(d) { continue }
+            // 「3만 원 납부하는 걸 잊어서 연체료 냈다」 — 낸 것은 말하지 않은 연체료다
+            if isUnreal(d) || d.act == .pay && Rx.has(text.lead(to: d.range.lowerBound, from: area.lowerBound), p.lateFee) { continue }
             if isAsked(d) {
                 asked = asked ?? d
                 continue
             }
-            // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
-            if isModifying(d), near[(k + 1)...].contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) {
-                aside = aside ?? d
-                continue
-            }
-            // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
-            if Rx.has(text[d.range], p.costIs), Rx.has(after, p.yet), near[(k + 1)...].contains(where: { [.pay, .give].contains($0.act) && doer(of: $0) == .other }) {
+            if yields(d, to: near[(k + 1)...].prefix(Self.nextDeeds)) {
                 aside = aside ?? d
                 continue
             }
@@ -121,6 +121,16 @@ struct DoerReader {
             return d
         }
         return aside ?? asked ?? wavered
+    }
+
+    /// 바로 뒤에 이어 말한 일(`later`)이 뜻을 정하는 일인가.
+    private func yields(_ d: Deed, to later: ArraySlice<Deed>) -> Bool {
+        // 「환불 불가, 그래도 결제했어」 — 돌려받지 못한다는 말 뒤에 값을 치렀다
+        if d.act == .idle, Rx.has(text[d.range], p.returnAsked), later.contains(where: { [.pay, .buy].contains($0.act) && !isUnreal($0) }) { return true }
+        // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
+        if isModifying(d), later.contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) { return true }
+        // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
+        return Rx.has(text[d.range], p.costIs) && Rx.has(text.after(d.range.upperBound), p.yet) && later.contains { [.pay, .give].contains($0.act) && doer(of: $0) == .other }
     }
 
     /// 바로 뒤의 일을 하려고 치른 값인가(「10만 원 주고 샀대」) — 사이에 딴 임자가 섰거나 번 돈이면(「5만 원 벌고 옷 샀다」) 아니다.
@@ -136,7 +146,7 @@ struct DoerReader {
 
     private func judge(_ d: Deed, _ who: Who?, _ whom: Who?) -> Verdict {
         guard d.act.moves else { return .notMine }
-        if isAsked(d) { return who == .other ? .notMine : .mine(.unknown) }
+        if isAsked(d) { return who == .other || isWeighed(d) ? .notMine : .mine(.unknown) }
         let isHeard = Rx.has(text.after(d.at), p.hearsay)
         if d.act == .regain, Rx.has(text.after(d.range.upperBound), p.refunds) {
             // 「가게가 나한테 3만 원 환불해 줬다」 · 「손님한테 3만 원 환불해 줬다」 — 돌려준 사람과 돌려받은 사람을 말했다

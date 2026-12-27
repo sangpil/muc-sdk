@@ -14,6 +14,7 @@ struct CivilDay: Comparable, Hashable, Sendable {
     /// 요일(월요일이 0) · 그 주의 월요일.
     var weekday: Int { (CivilDay.utc.component(.weekday, from: utcNoon) + 5) % 7 }
     var weekStart: CivilDay { adding(.day, -weekday) }
+    func days(since a: CivilDay) -> Int { CivilDay.utc.dateComponents([.day], from: a.utcNoon, to: utcNoon).day! }
     static func last(_ y: Int, _ m: Int) -> CivilDay { CivilDay(y, m, utc.range(of: .day, in: .month, for: CivilDay(y, m, 1).utcNoon)!.count) }
 }
 

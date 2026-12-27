@@ -6,7 +6,7 @@ import SpokenBase
 //   해 없는 달 · 달과 날 · 계절 · 앞말 없는 요일 · 두 세기가 서는 두 자리 해는 시제로 정하지 않는다 — 지난 것 · (오늘을 품은 것) · 앞의 것을 후보로 묻고,
 //   부르는 쪽이 `.future` 를 넘기면 앞의 것으로 답한다. 시제는 말이 해를 정한 때(「this May」)와 어긋날 때 묻고 「in N days」 가 길이인지를 가르는 데만 쓴다.
 //   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절은 묻는다.
-//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 꼴만 읽는다.
+//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 · 「starts + 요일」 꼴만 답하고, 그 밖의 자리는 후보로 묻기만 한다. 날짜를 함께 말한 명절은 때가 아니라 사건의 이름이다.
 
 struct EnglishTimeReader: LanguageTimeReader {
     func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading {
@@ -56,9 +56,7 @@ struct EnglishTimeReader: LanguageTimeReader {
 
     func hasSpanSignal(_ sentence: String) -> Bool {
         let words = EnglishWords.shared
-        var text = EnglishText(sentence, words: words)
-        for m in text.matches(words.frame.quotes) { text.hide(m.range) }
-        return text.has(words.lengths.spanSignal)
+        return EnglishText(sentence, words: words).has(words.lengths.spanSignal)
     }
 }
 
@@ -89,8 +87,8 @@ extension EnglishParse {
             case .ask(let reason, let key, let rule): return finds.count == 1 ? ask(reason, key: key, rule: rule) : ask(.conflict)
             }
         }
-        var distinct: [(from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)] = []
-        for s in spans where !distinct.contains(where: { $0.from == s.from && $0.to == s.to }) { distinct.append(s) }
+        var seen: Set<[CivilDay]> = []
+        let distinct = spans.filter { seen.insert([$0.from, $0.to]).inserted }
         let made = { (s: (from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)) in
             dates.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: text.phrase([s.range]))
         }
@@ -139,16 +137,17 @@ extension EnglishParse {
     /// 「지금까지」가 읽은 때 바로 뒤에 붙어 있다.
     var runsToNow: Bool {
         plain.matches(words.lengths.untilNow).contains { said in
-            finds.contains { f in
-                f.range.upperBound <= said.range.lowerBound
-                    && !(f.range.upperBound..<said.range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
-            }
+            let n = finds.end(while: { $0.range.upperBound <= said.range.lowerBound })
+            return n > 0 && !(finds[n - 1].range.upperBound..<said.range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
         }
     }
 
     /// 견줌 밖의 맞음.
     private func counts(_ pattern: String) -> [(range: Range<Int>, groups: [String])] {
-        plain.matches(pattern).filter { m in !compared.contains { $0.overlaps(m.range) } }
+        plain.matches(pattern).filter { m in
+            let n = compared.end(while: { $0.upperBound <= m.range.lowerBound })
+            return n == compared.count || !compared[n].overlaps(m.range)
+        }
     }
 
     /// 「N nights」 하나 — 둘 이상이면 고르지 않는다.

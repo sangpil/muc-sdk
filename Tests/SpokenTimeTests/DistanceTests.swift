@@ -11,10 +11,10 @@ private func span(_ sentence: String, now: String, anchor: String? = nil, direct
     return s
 }
 
-/// 수를 낱말로 말하는 꼴 — 때가 아닌 짝은 내지 않는다(「이 일」 · 「세 일」 · 「쉰 날 · 주 · 달」 · 「한 날 · 열 날」).
+/// 수를 낱말로 말하는 꼴 — 때가 아닌 짝은 내지 않는다(「이 일」 · 「세 일」 · 「쉰 날 · 쉰 달」 · 「한 날 · 열 날」).
 private func inWords(_ n: Int, _ unit: String) -> [String] {
     var out: [String] = []
-    let rested = n == 50 && !["년", "해"].contains(unit)
+    let rested = n == 50 && !["주", "년", "해"].contains(unit)
     if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(SpelledNumbers.native(n)) }
     if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(SpelledNumbers.sino(n)) }
     return out
@@ -159,7 +159,7 @@ private let units = ["일", "날", "주", "주일", "달", "개월", "년", "해
 
     /// 거리가 아닌 말 — 날을 내지 않는다.
     @Test(arguments: [
-        "3일 2시간 뒤에", "1년에 두 달", "두 달 동안 사흘씩", "쉰 날 뒤", "쉰 주 뒤", "쉰 달 뒤", "푹 쉰 해 뒤", "모여든 해 뒤",
+        "3일 2시간 뒤에", "1년에 두 달", "두 달 동안 사흘씩", "쉰 날 뒤", "쉰 달 뒤", "푹 쉰 해 뒤", "모여든 해 뒤",
         "이사 날 전에", "친구 날 뒤", "이 날 뒤", "그 날 전", "3일날 전", "생일 날 전", "3년 만에", "열두어 달 뒤", "수십 년 전",
         "한 날 뒤에", "열 날 뒤에", "약속한 날 전에 갚았다", "도착한 날 뒤에 비가 왔다", "도착한 날 뒤풀이를 했다", "문 열 날 전에", "계약한 날 후회했다", "열두 날 후기를 썼다",
     ])

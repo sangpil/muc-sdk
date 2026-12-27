@@ -7,9 +7,5 @@ public enum SpokenNumber {
     public static func native(_ word: String) -> Int? { NumberWords.shared.native(Hangul.composed(word)) }
 
     /// 한자어 수 → 수(「이 · 십이 · 이천이십육 · 삼만」). 자리의 차례가 어긋나거나(「이삼」 · 「십백」) 다른 글자가 들면 nil.
-    public static func sino(_ word: String) -> Int? {
-        let c = Array(Hangul.composed(word))
-        guard c.allSatisfy(NumeralLetters.shared.isLetter) else { return nil }
-        return NumeralStack(c[...])?.value.map { Int($0) }
-    }
+    public static func sino(_ word: String) -> Int? { NumeralStack(word: Hangul.composed(word))?.value.map { Int($0) } }
 }

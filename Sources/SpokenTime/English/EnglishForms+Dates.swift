@@ -32,7 +32,7 @@ extension EnglishParse {
             return add(day(x, .absolute), range)
         }
         // 「this May 15」 는 올해를 말한다
-        if plain.has(words.frame.thisBefore, in: 0..<range.lowerBound) {
+        if Rx.has(before(range.lowerBound), words.frame.thisBefore) {
             guard let x = dates.valid(dates.today.y, m, d), !contradicts((x, x)) else { return unclear(range) }
             return add(day(x, .absolute), range)
         }
@@ -108,7 +108,7 @@ extension EnglishParse {
     }
 
     private mutating func span(_ range: Range<Int>, from: String, to: String) {
-        guard var a = piece(from) else { return }
+        guard let a = piece(from) else { return }
         if let b = piece(to) {
             // 「May-2019」 · 「2018 to May」 — 달만인 쪽과 해만인 쪽은 두 끝으로 보지 않는다
             let bare = { (p: Piece) in p.d == nil && (p.m == nil) != (p.y == nil) }
@@ -116,12 +116,9 @@ extension EnglishParse {
             return interval(range, a, b)
         }
         guard to.first(where: \.isNumber) == nil else { return }
-        // 「지금까지」 — A 부터 오늘까지
-        if a.y == nil {
-            guard let m = a.m else { return }
-            a.y = dates.latestMonth(m).0.y
-        }
-        guard let start = unit(a), start.0 <= dates.today else { return unclear(range) }
+        // 「지금까지」 — A 부터 오늘까지. 해를 말하지 않은 A 는 오늘을 넘지 않는 가장 가까운 것이다
+        let start = a.y == nil ? dates.latest { unit(Piece(y: $0, m: a.m, d: a.d)) } : unit(a)
+        guard let start, start.0 <= dates.today else { return unclear(range) }
         add(span((start.0, dates.today), .absolute), range, head: start, open: true)
     }
 

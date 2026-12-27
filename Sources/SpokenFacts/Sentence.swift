@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 /// 글자의 차례로 본 문장 — 돈과 사람을 읽는 두 손이 같은 자리에서 문장을 끊는다.
 enum Sentence {
@@ -22,10 +23,10 @@ struct SpokenWord {
 
 extension [SpokenWord] {
     /// 벌여 놓은 줄을 `start` 에서 `step` 씩 거슬러 간 자리 — 뒤 낱말과 벌여 놓는 글자로 이어지고 `takes` 인 동안이다.
-    /// `joins` 면 첫 낱말은 이어지지 않아도 본다.
-    func row(from start: Int, step: Int, most: Int, joins: Bool = false, takes: (String) -> Bool) -> [Int] {
+    /// `joins` 면 첫 낱말은 이어지지 않아도 본다. `links` 는 제 토씨로 뒤 낱말과 이어지는 낱말(「민재랑」)인가다.
+    func row(from start: Int, step: Int, most: Int, joins: Bool = false, links: (String) -> Bool = { _ in false }, takes: (String) -> Bool) -> [Int] {
         var out: [Int] = [], j = start
-        while indices.contains(j), out.count < most, self[j].comma && !self[j].stop || joins && out.isEmpty, takes(self[j].text) {
+        while indices.contains(j), out.count < most, self[j].comma && !self[j].stop || joins && out.isEmpty || links(self[j].text), takes(self[j].text) {
             out.append(j)
             j += step
         }

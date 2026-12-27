@@ -77,6 +77,13 @@ private func ending(_ sentence: String, now: Date = nowDay, in z: TimeZone = zon
     ])
     func untilNow(_ s: String, _ expect: String) { #expect(ending(s) == expect, "\(s)") }
 
+    /// 끝 날에 댄 요일은 그 날의 이름이고(「수요일인 2040년 10월 17일까지」), 시작에서 센 끝(「3일 뒤의 모임까지」)은 센 그 날이다.
+    @Test func endsNamedOrCounted() {
+        #expect(ending("2040년 10월 8일부터 수요일인 2040년 10월 17일까지 쉬었다", now: day("2040-10-20")) == "2040-10-17 exact said")
+        #expect(ending("2040년 10월 10일부터 금요일인 10월 19일까지 쉬었다", now: day("2040-10-20")) == "2040-10-19 exact said")
+        #expect(ending("2040년 3월 1일부터 3일 뒤의 모임까지 쉰다", now: day("2040-02-20"), direction: .future) == "2040-03-04 exact said")
+    }
+
     /// 달 · 해 더하기는 날짜끼리 — 시작의 날에서 하루를 뺀 날을 그 달에 놓고 그 달에 그날이 없으면 그 달의 마지막 날 · 1일 시작이면 그 앞 달의 마지막 날.
     @Test(arguments: [
         ("2039년 1월 31일부터 한 달 동안 쉬었다", "2039-02-28 exact length"),

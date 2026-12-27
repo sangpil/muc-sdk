@@ -70,7 +70,8 @@ extension SpanReader {
     /// 토막 하나에서 본 것 — 때 · 기록의 사건 · 이미 센 토막 가운데 가장 가까운 것 · 하나도 없으면 생년으로 읽는 때(나이 · 학년). `touching` = 토막의 끝에 거리가 선다.
     private func sight(_ near: Substring, touching: Bool, after known: S?, now: Date, context: SpokenReading.Context) -> Sighting? {
         guard near.contains(where: SpanReader.isSaid) else { return nil }
-        let w = Window(near), said = saidTimes(w.text, now: now, after: known), times = said.map { w.piece($0.parts.first!.lowerBound..<$0.parts.last!.upperBound) }
+        // 거리에 맞닿은 「A보다」의 A 는 견주는 때가 아니라 셀 자리다
+        let w = Window(near), body = touching ? Rx.replacing(w.text, p.comparedBase, with: "  ") : w.text, said = saidTimes(body, now: now, after: known), times = said.map { w.piece($0.parts.first!.lowerBound..<$0.parts.last!.upperBound) }
         let mark = w.chars.lastIndex { $0.unicodeScalars.contains(where: SpanReader.isMark) }
         if let found = eventSight(w, said.last, times, mark: mark, touching: touching, context) { return found }
         // 날을 내지 못한 토막(남의 사건에서 센 거리)이면 가장 가까운 앞 일의 날을 모른다
@@ -114,12 +115,14 @@ extension SpanReader {
         return Origin(base: counted[i].from, answer: counted[i].answer, piece: w.piece(mark..<mark + 1), phrase: counted[i].phrase, mark: i)
     }
     /// 앞의 때 `at` 의 일을 말한 사건 `new` 까지 든 셀 자리(`between` = 둘 사이의 글) — 날을 모르는 사건은 그 때의 일이고(「… 두 달 뒤에 취직했다. 한 달 뒤에」의 취직은 센 그 달에 있었다),
-    ///   센 때에 맞닿은 기록의 사건(「이듬해에 결혼하고」)은 그 때 안의 날이면 그 날이다. 다른 때의 일이면 nil.
+    ///   센 때에 맞닿은 기록의 사건(「이듬해에 결혼하고」)은 그 때 안의 날이면 그 날이고, 열린 채 이어진 사건의 기록이 그 때보다 이르면 그 때의 일이다. 다른 때의 일이면 nil.
     func joined(_ at: Origin, _ new: Origin, between: some StringProtocol) -> Origin? {
         var same = at
         same.event = true
         if new.unknown { return same }
-        guard new.event, new.answer == nil, new.base.said == nil, at.mark != nil, let time = at.span, Rx.has(String(between), p.countedTight) else { return nil }
+        guard new.event, new.answer == nil, new.base.said == nil, at.mark != nil, let time = at.span else { return nil }
+        if isEarlier(new.base.days, than: time, between: Substring(between)) { return same }
+        guard Rx.has(String(between), p.countedTight) else { return nil }
         let days = new.base.days.filter { inside($0, time) }
         return days.isEmpty ? same : Origin(base: Base(key: new.base.key, days: days, said: nil), piece: at.piece.lowerBound..<new.piece.upperBound, phrase: at.phrase + new.phrase, event: true)
     }
@@ -153,7 +156,7 @@ extension SpanReader {
         let window = s.suffix(SpanReader.originReach)
         var near = Array(window)
         guard near.contains(where: SpanReader.isSaid) else { return false }
-        if own { for r in nounTimes(near, now: now, context: context).spots { for i in r where near[i] != " " { near[i] = Character(SpanReader.gap) } } }
+        if own { for r in nounTimes(String(near), now: now, context: context) { for i in r where near[i] != " " { near[i] = Character(SpanReader.gap) } } }
         let text = String(near), said = saidTimes(text, now: now).last, life = lifeTimes(text, context, events: false).last?.at.upperBound ?? 0
         let end = max(said?.parts.last?.upperBound ?? 0, life), between = String(near[end...])
         if end == 0 || own && Rx.has(between, p.sentenceEnd) && !steps(between[...]) { return false }
@@ -184,6 +187,10 @@ extension SpanReader {
     func closes(_ word: some StringProtocol) -> Bool {
         let bare = word.trimmingCharacters(in: .punctuationCharacters)
         return SpanReader.pastPredicate(bare) || Rx.has(bare, p.chainPredicate)
+    }
+    /// 글에 풀이말이 있는가 — 글 끝의 「(배를) 사고 · (그림을) 보고」는 이름씨와 글자가 같아도 목적어 뒤면 풀이말이다.
+    func closes(in s: some StringProtocol) -> Bool {
+        s.split(separator: " ").contains { closes($0) } || Rx.has(s.suffix(SpanReader.near).trimmingCharacters(in: .whitespaces), p.deedEdge)
     }
     /// 끝 낱말의 말꼬리를 이음 꼴로 바꾼 글(「식을 올렸다 · 이사했어요」 → 「식을 올렸고 · 이사했고」 · 「이사함」 → 「이사」) — 사건의 꼴은 이음 꼴로 적혀 있다.
     private func relinked(_ s: Substring) -> String {

@@ -56,7 +56,9 @@ import SpokenFacts
     /// 상대 토씨가 붙은 이름이 잇달아 서도 셋을 벌인 한 줄이고, 금액에 붙지 않은 「씩」은 나눠 준 말이 아니다.
     @Test func oneRow() {
         #expect(SpokenMoney.direction("여울이, 민재한테, 지훈이한테 만 원 줬다") == .outgoing)
-        #expect(SpokenMoney.isMine("여울이, 엄마한테 만 원 줬고 선물도 하나씩 골랐다") == SpokenMoney.isMine("여울이, 엄마한테 만 원 줬고 선물도 골랐다"))
+        for s in ["여울이, 엄마한테 만 원 줬고 선물도 하나씩 골랐다", "여울이, 엄마한테 만 원 줬고 선물도 골랐다"] {
+            #expect(SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
+        }
     }
 
     /// 내가 준 것을 앞에서 말했으면 갈리지 않는다.

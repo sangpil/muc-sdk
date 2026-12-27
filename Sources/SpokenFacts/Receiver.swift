@@ -9,13 +9,29 @@ extension DoerReader {
         let from = text.word(d.at).range.upperBound
         // 이은 말 뒤의 받는 이는 다음 일의 것이다(「줬고 조카한테 …」 · 「갚았고 저녁엔 내가 지훈이한테 …」)
         let isTied = Rx.has(text.after(d.range.upperBound), p.linked) || Rx.has(text.word(d.at).text, p.tiedWord)
-        // 「나한테 줬고 엄마가 5만 원을 보냈어, 동생에게」 — 문장 끝으로 뺀 받는 이는 마지막에 말한 일의 것이다
-        if [.give, .repay, .lend].contains(d.act), from < end, !isTied, let last = Rx.groups(text[from..<end], p.lastWhom)?.first { return Rx.has(last, p.me) ? .me : .other }
+        // 「나한테 줬고 엄마가 5만 원을 보냈어, 동생에게」 — 문장 끝으로 뺀 받는 이는 마지막에 말한 일의 것이다. 다음 금액 앞에 선 것(「5만 원 줬어, 동생한테도 3만 원 줬고」)은 그 금액의 것이다
+        if [.give, .repay, .lend].contains(d.act), from < end, !isTied, end >= text.c.count || Sentence.ends(text.c, end), let last = Rx.groups(text[from..<end], p.lastWhom)?.first {
+            return Rx.has(last, p.me) ? .me : receiver(near: d.at) ?? .other
+        }
         if let who = receiver(before: d.at) { return who }
         // 「줬어 조카한테」
         guard from < end, !isTied else { return nil }
         let to = text[from..<end].split { !Hangul.isWord($0) }.lazy.map(String.init).first { Rx.has($0, p.toWhom) }
         return to.map { Rx.has($0, p.me) ? .me : .other }
+    }
+
+    /// 그 일과 같은 마디에서 댄 받는 이(「형이 나한테 3만 원 줬어, 동생한테도」의 나) — 대지 않았거나 꾸미는 말에 딸린 나이면(「나한테 있던 3만 원」) nil.
+    private func receiver(near i: Int) -> Who? {
+        var isHand = false, next = ""
+        for w in text.wordsBefore(i) {
+            if isHand, PeopleReader.personWord(w.text, text.words.people) != nil { return .other }
+            isHand = Rx.has(w.text, p.inHand)
+            if Rx.has(w.text, p.me) { return [p.relative, p.heldByMe].contains { Rx.has(next, $0) } ? nil : .me }
+            if Rx.has(w.text, p.toWhom) { return .other }
+            if closes(w.text) { return nil }
+            next = w.text
+        }
+        return nil
     }
 
     func receiver(before i: Int) -> Who? {

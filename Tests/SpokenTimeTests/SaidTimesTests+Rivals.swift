@@ -5,7 +5,7 @@ import Testing
 // 말 고침 · 고름 · 때가 둘 · 범위의 끝.
 
 extension SaidTimesTests {
-    /// 말 고침 — 정정 표지 앞의 때를 가리고 나중 것을 읽는다 · 표지 뒤에 때가 없으면 걸리지 않는다 · 때가 아닌 것의 정정은 아니다.
+    /// 말 고침 — 정정 표지 앞의 때를 가리고 나중 것을 읽는다 · 표지 뒤에 때가 없으면 걸리지 않는다 · 때가 아닌 것의 정정(「밥 아니 떡을」)이면 풀이말에 맞는 때다.
     @Test(arguments: [
         ("4년 전 아니 6년 전에 우물을 팠다", "2034-01-01..2034-12-31 year relative none"),
         ("4년 전이 아니라 6년 전에 우물을 팠다", "2034-01-01..2034-12-31 year relative none"),
@@ -24,16 +24,16 @@ extension SaidTimesTests {
         ("작년 여름 아니 가을에 심었다", "2039-09-01..2039-11-30 circa relative+season soft"),
         ("지난달에 아니 그럴 리가 없다", "2040-09-01..2040-09-30 month relative none"),
         ("그저께 이게 아니고 모레 먹는다", "2040-10-08..2040-10-08 exact relative none"),
-        ("그저께 그게 아니라 모레 먹는다", "2040-10-08..2040-10-08 exact relative none"),
-        ("그저께 밥 아니 떡을 모레 먹는다", "2040-10-08..2040-10-08 exact relative none"),
-        ("그저께, 아니 떡을 모레 먹는다", "2040-10-08..2040-10-08 exact relative none"),
+        ("그저께 그게 아니라 모레 먹는다", "2040-10-12..2040-10-12 exact relative none"),
+        ("그저께 밥 아니 떡을 모레 먹는다", "2040-10-12..2040-10-12 exact relative none"),
+        ("그저께, 아니 떡을 모레 먹는다", "2040-10-12..2040-10-12 exact relative none"),
         ("그저께 바다 아니고 모레 산에 간다", "2040-10-08..2040-10-08 exact relative none"),
         ("2041년 아니 2042년 아니 2043년 아니 2044년 아니 2045년 아니 2046년 아니 2047년 아니 2048년에 심었다", "2041-01-01..2041-12-31 year absolute none"),
         ("작년, 아니 4월에 심었다", "2039-04-01..2039-04-30 month relative none"),
         ("작년에 아니 글쎄 예전에 심었다", "2039-01-01..2039-12-31 year relative none"),
         ("작년에 아니나 다를까 시들었다", "2039-01-01..2039-12-31 year relative none"),
         ("그저께 감나무가 아니라 밤나무를 심었다", "2040-10-08..2040-10-08 exact relative none"),
-        ("그저께 감나무가 아니라 밤나무를 심고 어제 물을 줬다", "2040-10-08..2040-10-08 exact relative none"),
+        ("그저께 감나무가 아니라 밤나무를 심고 어제 물을 줬다", "2040-10-09..2040-10-09 exact relative none"),
         ("2033년 3월 2일부터 5일 아니 7일 까지 쉬었다", "2033-03-02..2033-03-07 month absolute none"),
         ("작년 일은 내 잘못이 아니다. 그저께 들었다.", "2040-10-08..2040-10-08 exact relative none"),
     ])
@@ -106,7 +106,7 @@ extension SaidTimesTests {
     /// 다투지 않는 둘 — 날 단위 뒤의 해 없는 달 · 다른 문장 · 맞서는 마디 · 「뒤 · 전」의 폭 · 견줌 · 낱말 가운데의 글꼴 · 때 표지 없는 나이.
     @Test(arguments: [
         ("그저께 3월 모종을 골랐다", "none", "2090-10-08..2090-10-08 exact relative none"),
-        ("2085년 3월에 심어서 8월에 거뒀다", "none", "2085-03-01..2085-03-31 month absolute none"),
+        ("2085년 3월에 심어서 8월에 거뒀다", "none", "2085-08-01..2085-08-31 month absolute none"),
         ("그저께 심었다. 작년에도 심었다.", "none", "2090-10-08..2090-10-08 exact relative none"),
         ("작년 이맘때 모였는데 올해도 모인다", "none", "2089-10-01..2089-10-31 circa relative soft"),
         ("결혼하고 나서 2085년에 옮겼다", "full", "2085-01-01..2085-12-31 year absolute none"),
@@ -127,13 +127,12 @@ extension SaidTimesTests {
         ("그저께에 푸른어제는 들렸다", "none", "2090-10-08..2090-10-08 exact relative none"),
         ("지난주 금요일에 산 책을 3일 후배에게 줬다", "none", "2090-10-06..2090-10-06 exact relative none"),
         ("지난주 금요일에 산 책은 어제보다 비싸다", "none", "2090-10-06..2090-10-06 exact relative none"),
-        ("지난주 금요일에 산 책을 내 어릴 때 일로 여겼다", "born", "2090-10-06..2090-10-06 exact relative none"),
-        ("5년 전에, 3월에 옮겼다", "none", "2090-03-01..2090-03-31 month absolute none"),
+        ("5년 전에, 3월에 옮겼다", "none", "2085-03-01..2085-03-31 month relative none"),
         ("80년대에, 고3 때는 놀았다", "born", "2080-01-01..2089-12-31 period absolute soft"),
-        ("재작년에 심어 올해는 거뒀다", "none", "2088-01-01..2088-12-31 year relative none"),
-        ("재작년에 앓다가 올해는 나았다", "none", "2088-01-01..2088-12-31 year relative none"),
-        ("재작년에 만나 올해는 헤어졌다", "none", "2088-01-01..2088-12-31 year relative none"),
-        ("그저께에 본 뒤 어제는 쉬었다", "none", "2090-10-08..2090-10-08 exact relative none"),
+        ("재작년에 심어 올해는 거뒀다", "none", "2090-01-01..2090-12-31 year relative none"),
+        ("재작년에 앓다가 올해는 나았다", "none", "2090-01-01..2090-12-31 year relative none"),
+        ("재작년에 만나 올해는 헤어졌다", "none", "2090-01-01..2090-12-31 year relative none"),
+        ("그저께에 본 뒤 어제는 쉬었다", "none", "2090-10-09..2090-10-09 exact relative none"),
         ("비가 와 그저께 쉬었다", "none", "2090-10-08..2090-10-08 exact relative none"),
         ("수능 끝나고는 1967년 12월에 걸었다", "early", "1967-12-01..1967-12-31 month absolute none"),
         ("수능 끝나고 1967년 12월에 걸었다", "early", "1967-12-01..1967-12-31 month absolute none"),
@@ -149,28 +148,28 @@ extension SaidTimesTests {
     ])
     func notRivals(_ s: String, _ c: String, _ expect: String) { #expect(said(s, c, now: later) == expect, "\(s)") }
 
-    /// 잇는 꼴로 이은 겹치지 않는 두 때는 묻지 않는다 — 읽는 차례가 고른 하나 그대로(「그리고」는 잇는 꼴이 아니라 나란히 세운 것이라 묻는다).
+    /// 잇는 꼴로 이은 겹치지 않는 두 때는 묻지 않는다 — 뒤의 일의 때다(「그리고」는 잇는 꼴이 아니라 나란히 세운 것이라 묻는다).
     @Test(arguments: [
-        ("재작년에 심어서 올해 거뒀다", "2038-01-01..2038-12-31 year relative none"),
-        ("재작년에 사서 올해 거뒀다", "2038-01-01..2038-12-31 year relative none"),
-        ("2033년에 만나고 2036년에 헤어졌다", "2033-01-01..2033-12-31 year absolute none"),
-        ("2033년에 심고서 2036년에 거뒀다", "2033-01-01..2033-12-31 year absolute none"),
-        ("2033년에 심고 나서 2036년에 거뒀다", "2033-01-01..2033-12-31 year absolute none"),
-        ("그저께 앓다가 오늘 나았다", "2040-10-08..2040-10-08 exact relative none"),
-        ("작년에 심었는데 올해 시들었다", "2039-01-01..2039-12-31 year relative none"),
-        ("작년에 추운데 올해 따뜻하다", "2039-01-01..2039-12-31 year relative none"),
-        ("2033년에 심었지만 2036년에 시들었다", "2033-01-01..2033-12-31 year absolute none"),
-        ("작년에 이어 올해도 심었다", "2039-01-01..2039-12-31 year relative none"),
-        ("작년에 이어서 올해도 심었다", "2039-01-01..2039-12-31 year relative none"),
+        ("재작년에 심어서 올해 거뒀다", "2040-01-01..2040-12-31 year relative none"),
+        ("재작년에 사서 올해 거뒀다", "2040-01-01..2040-12-31 year relative none"),
+        ("2033년에 만나고 2036년에 헤어졌다", "2036-01-01..2036-12-31 year absolute none"),
+        ("2033년에 심고서 2036년에 거뒀다", "2036-01-01..2036-12-31 year absolute none"),
+        ("2033년에 심고 나서 2036년에 거뒀다", "2036-01-01..2036-12-31 year absolute none"),
+        ("그저께 앓다가 오늘 나았다", "2040-10-10..2040-10-10 exact relative none"),
+        ("작년에 심었는데 올해 시들었다", "2040-01-01..2040-12-31 year relative none"),
+        ("작년에 추운데 올해 따뜻하다", "2040-01-01..2040-12-31 year relative none"),
+        ("2033년에 심었지만 2036년에 시들었다", "2036-01-01..2036-12-31 year absolute none"),
+        ("작년에 이어 올해도 심었다", "2040-01-01..2040-12-31 year relative none"),
+        ("작년에 이어서 올해도 심었다", "2040-01-01..2040-12-31 year relative none"),
         ("2033년에 심고 1년 뒤에 거뒀다", "2034-01-01..2034-12-31 circa relative soft"),   // 거리는 앞에 말한 때에서 센다
         ("지난달에 다쳐서 어제 나았다", "2040-10-09..2040-10-09 exact relative none"),
         ("4년 전에 옮기고 2039년에 또 옮겼다", "2039-01-01..2039-12-31 year absolute none"),
-        ("3월에 심어서 8월에 거뒀다", "2040-03-01..2040-03-31 month absolute none"),
+        ("3월에 심어서 8월에 거뒀다", "2040-08-01..2040-08-31 month absolute none"),
         ("그저께 그리고 어제 심었다", "ask:conflict"),
         ("작년, 재작년에 심었다", "ask:conflict"),
         ("작년 마을에서 그저께 들에서 걸었다", "2040-10-08..2040-10-08 exact relative none"),
     ])
-    func joinedClausesKeepOneReading(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
+    func joinedClausesTakeTheLaterDeed(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 
     /// 나이 · 나잇대 범위 — A 의 처음 … B 의 끝(끝을 버리지 않는다) · 해 · 달의 「A에서 B 사이 · A~B」는 읽는 차례 그대로.
     @Test(arguments: [

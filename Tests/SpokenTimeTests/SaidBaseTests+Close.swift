@@ -34,7 +34,7 @@ extension SaidBaseTests {
         ("2085년 3월 5일인 월요일에 출국했다. 이틀 뒤에 출근했다", "2096-10-10", "2085-03-07..2085-03-07 exact relative soft"),
         ("7일 전 금요일에 이사했고 이틀 뒤에 출근했다", "2096-10-10", "2096-10-05..2096-10-05 exact relative soft"),
         ("1주 전 금요일에 이사했고 이틀 뒤에 출근했다", "2096-10-10", "2096-10-07..2096-10-07 exact relative soft"),
-        ("2085년 3월에 가게를 열었다. 두 달 뒤에, 정확히 5월 1일에 문을 닫았다", "2085-10-10", "2085-05-01..2085-05-01 exact absolute none"),
+        ("2085년 3월에 가게를 열었다. 두 달 뒤에, 정확히 5월 1일에 문을 닫았다", "2085-10-10", "2085-05-01..2085-05-01 exact relative none"),
         ("2084년 1월에 출국했다. 2월 28일에 귀국했다. 이틀 뒤에 출근했다", "2095-10-10", "2084-03-01..2084-03-01 exact relative soft"),
         ("2085년 3월에 이사하고 두 달이 지나, 5월에 결혼하고 사흘 뒤에 여행을 갔다", "2096-10-10", "2085-05-04..2085-06-03 circa relative soft"),
     ])
@@ -61,19 +61,21 @@ extension SaidBaseTests {
         #expect(reading("2085년 3월에 이사했고 " + String(repeating: "아주 ", count: 100) + "깊이 잠들었고 5월에 결혼하고 두 달 뒤에 취직했다") == "2085-07-01..2085-07-31 circa relative soft")
     }
 
-    /// 거리가 여섯을 넘게 이어져도 지금에서 세지 않는다 — 여섯째 걸음의 때다. 사건에 맞닿아 한 번에 더한 토막들은 한 걸음이다.
+    /// 거리가 길게 이어져도 걸음마다 잇는다 — 스물넷을 넘으면 스물넷째 걸음의 때고, 지금에서 세지 않는다. 사건에 맞닿아 한 번에 더한 토막들은 한 걸음이다.
     @Test func manyDistancesInARow() {
         let wedding = anchors([("wedding", "2085-03-05")])
-        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 9)) == "2085-03-11..2085-03-11 exact relative soft")
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 9)) == "2085-03-14..2085-03-14 exact relative soft")
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 30)) == "2085-03-29..2085-03-29 exact relative soft")
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 6) + "다음 달 15일에 검진을 받았다") == "2085-04-15..2085-04-15 exact relative soft")
         #expect(told("결혼하고 " + String(repeating: "하루 뒤에 ", count: 9) + "이사했다", context: wedding) == "2085-03-06..2085-03-06 exact lifeEvent none")
         #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 6) + "하루 뒤에 이사했다", context: wedding) == "2085-03-12..2085-03-12 exact lifeEvent none")
-        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 14) + "하루 뒤에 이사했다", context: wedding) == "2085-03-17..2085-03-17 exact lifeEvent soft")
+        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 14) + "하루 뒤에 이사했다", context: wedding) == "2085-03-20..2085-03-20 exact lifeEvent soft")
     }
 
-    /// 앞일의 글에서 빼고 말한 때(「3월 말고」)는 셀 자리도 답도 아니다 — 지금에서 센다.
-    @Test(arguments: ["2085년 3월 말고 두 달 뒤에 갈래", "3월 말고 두 달 뒤에 갈래"])
-    func aTimeSetAsideLookingAhead(_ sentence: String) {
-        #expect(reading(sentence, direction: .future) == "2096-12-01..2096-12-31 month relative none", "\(sentence)")
+    /// 앞일의 글에서 빼고 말한 때(「3월 말고」)는 셀 자리도 답도 아니다 — 어느 쪽으로 읽어도 지금에서 센다.
+    @Test(arguments: ["2085년 3월 말고 두 달 뒤에 갈래", "3월 말고 두 달 뒤에 갈래"], [SpokenReading.Direction.past, .future])
+    func aTimeSetAsideLookingAhead(_ sentence: String, _ direction: SpokenReading.Direction) {
+        #expect(reading(sentence, direction: direction) == "2096-12-01..2096-12-31 month relative none", "\(sentence)")
     }
 
     /// 기록의 사건에서 센다 — 해를 넘긴 겨울의 이듬해는 겨울이 시작한 해의 다음 해 · 붙여 쓴 「갔다왔다」는 다녀온 날 · 첫 기록만 오늘보다 앞이면 새 회사에 들어간 날을 모른다 · 주년 앞의 일에는 주년의 해를 붙이지 않는다.

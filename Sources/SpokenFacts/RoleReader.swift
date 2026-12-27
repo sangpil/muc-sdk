@@ -69,7 +69,7 @@ struct RoleReader {
     private func read(_ k: Int, _ after: String, _ lead: String) -> Role {
         if Rx.has(lead, p.versus), Rx.has(after, p.differs) { return .unmoved }
         // 「배송비 3천 원 별도로 2만 원 냈다」 — 뒤에 댄 값이 치른 값이다
-        if Rx.has(after, p.apartFee) { return .aside }
+        if k + 1 < said.count, said[k].goesOn, Rx.has(text[said[k].amount.range.upperBound..<said[k + 1].amount.range.lowerBound], p.apartFee), !Rx.has(lead, p.toldLead) { return .aside }
         if isCut(k, after, lead) { return isMissed(k, after) ? .unmoved : .cut }
         if Rx.has(after, p.uncut) || isShift(k, after) { return .unmoved }
         // 「1인당 5천 원 추가」 — 몫을 말했으면 얹은 값도 제 몫이다
@@ -116,7 +116,9 @@ struct RoleReader {
         let before = text.lead(to: said[k - 1].span.upperBound, from: 0, reach: MoneyText.reach * 5)
         let mentions = before.ranges(of: named)
         // 말한 적 없는 곳을 「그 가게」처럼 가리키면 앞의 그곳이다
-        if mentions.isEmpty { return !Rx.has(lead(k), p.pointed) }
+        guard let last = mentions.last else { return !Rx.has(lead(k), p.pointed) }
+        // 「편의점 앞을 지나 카페에서 3만 원 결제했다. 편의점에서 거스름돈 …」 — 그 뒤에 딴 곳에서 치렀다
+        if Rx.all(before, p.placeSaid).contains(where: { $0.lowerBound >= last.upperBound }) { return true }
         // 「편의점 가기 전에」는 아직 가지 않은 곳이다
         return !mentions.contains { !Rx.has(String(before[$0.upperBound...].prefix(MoneyText.reach)), p.notThere) }
     }
@@ -318,6 +320,15 @@ struct RoleReader {
 
     /// 딴 비용의 이름을 앞에 둔 금액인가(「주차비 5천 원」).
     func isCost(_ k: Int) -> Bool { Rx.has(lead(k), p.costLead) }
+
+    /// 앞 금액의 일을 마치고 이어 말한 딴 비용인가(「리터당 1,700원인데 주유했고 주차비 5천 원 냈어」) — 「1,700원이라 주유비 3만 원」은 앞 금액의 일이다.
+    func isAnotherCost(_ k: Int) -> Bool {
+        guard isCost(k) else { return false }
+        let gap = text[said[k - 1].rest]
+        // 「리터당 1,700원인데 가득 넣고 주유비 6만 원 냈어」는 그 값으로 산 것의 비용이고, 「1,700원이라 주유는 안 했고 주차비 5천 원 냈어」는 치른 것이 그것뿐이다
+        if Rx.has(gap, p.balked) || Rx.has(text[said[k - 1].amount.range.upperBound..<said[k].amount.range.lowerBound], p.fuelCost) { return false }
+        return words(gap).dropFirst(gap.first?.isWhitespace == false ? 1 : 0).contains { Rx.has($0, p.joins) || Rx.has($0, p.clauseEnd) }
+    }
 
     /// 바로 뒤에서 다른 값으로 바뀐 금액인가(「12만 원을 10만 원만 받으셨다」) · 그 일부만 움직였나(「2천만 원 빌려준 거 절반 천만 원 돌려받았다」).
     func isSwapped(_ k: Int) -> Bool { said[k].goesOn && [p.swapped, p.portion].contains { Rx.has(tail(k), $0) } }

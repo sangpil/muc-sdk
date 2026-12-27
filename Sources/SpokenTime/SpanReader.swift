@@ -13,7 +13,7 @@ struct SpanReader: Sendable {
     let day: DayReader
     /// 두 자리 해의 방향(지난 일 ⟂ 앞일).
     let direction: SpokenReading.Direction
-    /// 읽기 앞에 바꾼 낱말 — `phrase` 에는 말한 글자를 낸다(`DayReader.renamed`).
+    /// 읽기 앞에 바꾼 낱말 — `phrase` 에는 말한 글자를 낸다(`reworded` — 두 번 바꾼 말도 맨 처음 글자를 갖는다).
     var renamed: [(read: String, said: String)] = []
     /// 앞 사건에서 센 때의 답 — 글의 자리표 글자가 가리킨다(`countFromEvents`).
     var counted: [Counted] = []
@@ -77,8 +77,23 @@ struct SpanReader: Sendable {
     }
     func finish(_ s: S) -> SpokenReading.Span {
         let said = counted.enumerated().reduce(s.phrase) { $0.replacingOccurrences(of: SpanReader.mark($1.offset), with: $1.element.phrase) }
-        let phrase = renamed.reduce(said.replacingOccurrences(of: SpanReader.gap, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
+        let phrase = spelled(said.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: SpanReader.lost, with: ""))
         return day.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: phrase)
+    }
+    /// 바꾼 낱말을 말한 글자로 되돌린 글 — 앞에서부터 한 번 훑고, 한 자리에 여럿이 맞으면 긴 것이다(「십이월」의 「12월」 속에서 「2월」을 찾지 않는다).
+    func spelled(_ text: String) -> String {
+        guard renamed.contains(where: { text.contains($0.read) }) else { return text }
+        var out = "", rest = text[...]
+        while let c = rest.first {
+            guard let x = renamed.filter({ rest.hasPrefix($0.read) }).max(by: { $0.read.count < $1.read.count }) else {
+                out.append(c)
+                rest = rest.dropFirst()
+                continue
+            }
+            out += x.said
+            rest = rest.dropFirst(x.read.count)
+        }
+        return out
     }
     func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, candidates: [SpokenReading.Span] = [], direction: SpokenReading.Direction? = nil) -> SpokenReading {
         .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule, candidates: candidates, direction: direction))
@@ -96,9 +111,14 @@ struct SpanReader: Sendable {
         // 지난 꼴 = 한 번 일어난 일 — 과거 선어말(받침 ㅆ — 있 · 겠 밖) · 「-ㄴ 적」. 낱말 목록이 아니라 꼴로 잡으니 자모로 푼 글에서 본다 ·
         // 앞에 꾸밈 · 이음(는 — 대이름씨에 붙은 토씨 「나는」 밖 · 는데 · 지만 · 면서) · 지난 버릇(어간에 붙은 곤 하다 · 번씩)이 서면 거기서 끊는다(빈도).
         // 빈도 토막 바로 뒤가 「-던」 + 이름씨(「런던」 밖 · 받침 ㄴ · ㄹ 관형과 「는」은 이름씨 · 토씨와 꼴로 갈리지 않아 보지 않는다 · 「61년에 한 번 열리던 축제에 갔다」)면 빈도는 이름씨를 꾸민 것 — 사건의 때도 되풀이도 아니니 가리고 둘레를 읽는다
-        while words.may("frequency", raw), let m = Rx.first(raw, p.frequency), Rx.hasDecomposed(SpanReader.lead(raw[m.range.upperBound...]), p.frequencyModifies) {
-            raw.replaceSubrange(m.range, with: " ")
-            raw = clear(raw)
+        for _ in 0..<SpanReader.most where words.may("frequency", raw) {
+            var body = "", from = raw.startIndex
+            for r in Rx.all(raw, p.frequency) where Rx.hasDecomposed(SpanReader.lead(raw[r.upperBound...].prefix(SpanReader.near)), p.frequencyModifies) {
+                body += raw[from..<r.lowerBound] + " "
+                from = r.upperBound
+            }
+            guard from > raw.startIndex else { break }
+            raw = clear(body + raw[from...])
         }
         let t = Rx.strip(raw)
         let frequency = (words.may("frequency", raw) ? Rx.first(raw, p.frequency) : nil).flatMap { m in Rx.hasDecomposed(String(raw[m.range.upperBound...]), p.pastAfter) ? nil : m.range }
@@ -118,7 +138,7 @@ struct SpanReader: Sendable {
         if let m = Rx.first(raw, p.range), case .span(let a) = readOne(m.g[0], now: now, context: context) {
             let named = fromStartYear(m.g[1], d(a.from).y), said = named?.text ?? m.g[1]
             let end = distanceEnd(said, from: d(a.from), through: d(a.to), now: now, context: context)
-                ?? inheritEnd(said, from: d(a.from)).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
+                ?? inheritEnd(said, from: d(a.from), exact: a.from == a.to).map { SpokenReading.span(finish($0)) } ?? readOne(said, now: now, context: context)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
                 let tail = named.map { b.phrase.replacingOccurrences(of: $0.read, with: $0.said) } ?? b.phrase
@@ -170,10 +190,24 @@ struct SpanReader: Sendable {
     }
 
     /// 마디 하나의 읽음 — 때가 둘이면 먼저 가르고(`SaidTimes` — 고름 · 꾸미는 때 · 겹치지 않는 둘) 남은 하나를 읽는다.
-    func readOne(_ raw: String, now: Date, context: SpokenReading.Context) -> SpokenReading {
-        let raw = raw.trimmingCharacters(in: .whitespaces)
-        let drawn = draw(raw, now: now, context: context)
-        return twoTimes(raw, drawn, now: now, context: context) ?? pick(raw, drawn, now: now, context: context)
+    func readOne(_ raw: String, now: Date, context: SpokenReading.Context, chosen: Bool = false) -> SpokenReading {
+        var raw = raw.trimmingCharacters(in: .whitespaces), chosen = chosen
+        for _ in 0..<SpanReader.most {
+            let drawn = draw(raw, now: now, context: context)
+            if let x = twoTimes(raw, drawn, now: now, context: context, chosen: chosen) { return x }
+            guard let a = drawn.rest, lacksYear(a, drawn.life, raw) else { return pick(raw, drawn, now: now, context: context) }
+            // 때가 여섯 넘게 선 글은 가려 가며 다시 읽지 않는다(길이에 비례하는 만큼만 일한다)
+            guard drawn.list.count < SpanReader.most else { break }
+            (raw, chosen) = (SpanReader.gapped(raw, a.parts), true)
+        }
+        return ask(.noExpression, nil, "none")
+    }
+    /// 앞에 선 해를 모르는 달인가 — 올해로 채우지 않고, 가린 뒤 남은 말을 읽는다. 「어느 해 5월 · 첫 5월 · 옛날 5월」(`unknownYear`)과 날을 모르는 사건 · 나이에 맞닿은 달(「결혼하고 이듬해 5월」).
+    private func lacksYear(_ a: S, _ life: Life?, _ raw: String) -> Bool {
+        guard a.bare, let at = a.parts.first?.lowerBound else { return false }
+        if Rx.has(SpanReader.slice(raw, max(0, at - SpanReader.near)..<at), p.unknownYear) { return true }
+        guard let life, case .ask = life, case let end = lifeReach(life, raw: raw, t: Rx.strip(raw)).upperBound, end <= at else { return false }
+        return SpanReader.slice(raw, end..<at).allSatisfy { $0 == " " }
     }
 
     /// 읽는 차례가 하나를 고른다 — 첫 뽑음(`draw` — 생년 · 기준 사건으로 읽은 토막 + 바로 뒤 「때」를 지운 나머지의 절대 · 상대)에서.
@@ -192,9 +226,8 @@ struct SpanReader: Sendable {
                 case .ask(let w, let k, let b, let r): if first { return ask(w, k, b, candidates: countedCandidates(t[r])) }
                 }
             }
-            // 토씨 없이 이름씨를 꾸미는 연대는 학년에도 진다 · 해를 채운 달은 학년에 붙은 달에 진다
-            if let x = lifeHit, case let reach = lifeReach(x, raw: raw, t: t),
-               (gradeMonthOf(x, in: t) && a.bare && !describes(reach, a, raw)) || (a.decade && SpanReader.isGrade(x) && decadeYields(a, to: reach, raw)) { return settled(x, t) }
+            // 해를 채운 달은 학년에 붙은 달에 진다
+            if let x = lifeHit, gradeMonthOf(x, in: t), a.bare { return settled(x, t) }
             if case .span(let l, let r)? = lifeHit, a.from <= l.to, l.from <= a.to {
                 let f = max(a.from, l.from), e = min(a.to, l.to)
                 if (f, e) != (a.from, a.to) {

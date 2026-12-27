@@ -10,14 +10,15 @@ extension DoerReader {
         return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || Rx.has(text.after(d.at), p.mustDo) || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
     }
 
-    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다」) — 움직였는지 갈린다. 까닭 · 자리를 모르는 말(「왜 샀는지」)은 아니다.
+    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다」) — 움직였는지 갈린다. 같은 마디에서 까닭 · 자리를 물으면(「왜 샀는지 · 왜 냈어?」) 아니다.
     func isAsked(_ d: Deed) -> Bool {
         guard d.act.moves else { return false }
-        let after = text.after(d.at)
-        // 「사야 해? · 내야 할까 · 결제할까 고민」 — 할지 묻거나 망설이는 말은 한 일이 아니다
-        let isWeighed = Rx.has(after, p.mustAsk) || Rx.has(text.after(d.range.upperBound), p.considering)
-        return isWeighed || Rx.has(after, p.questioned) || Rx.has(after, p.wondering) && !Rx.has(before(d), p.askedWhy)
+        let after = text.after(d.at), front = before(d), from = Rx.all(front, p.clauseHead).last?.upperBound ?? front.startIndex
+        return isWeighed(d) || (Rx.has(after, p.questioned) || Rx.has(after, p.wondering)) && !Rx.has(String(front[from...]), p.askedWhy)
     }
+
+    /// 할지 묻거나 망설이는 일인가(「갚아야 돼? · 내야 할까 · 결제할까 고민」) — 한 일이 아니다.
+    func isWeighed(_ d: Deed) -> Bool { Rx.has(text.after(d.at), p.mustAsk) || Rx.has(text.after(d.range.upperBound), p.considering) }
 
     /// 그 일 앞의 같은 문장.
     func before(_ d: Deed) -> String {
@@ -36,7 +37,8 @@ extension DoerReader {
         let between = text[d.range.upperBound..<max(d.range.upperBound, min(next.range.lowerBound, d.range.upperBound + 2 * MoneyText.reach))]
         if Rx.has(between, p.otherTopic) { return false }
         if next.act == .regain { return true }
-        let bought = text[max(0, d.range.upperBound - MoneyText.reach)..<d.range.upperBound]
+        // 「샀던」의 던은 꼴 밖에 선다 — 낱말의 끝까지 본다
+        let end = text.wordRange(d.at).upperBound, bought = text[max(0, end - MoneyText.reach)..<end]
         return next.act == .idle && Rx.has(text[next.range], p.returnAsked) && !Rx.has(bought, p.boughtAt)
     }
 

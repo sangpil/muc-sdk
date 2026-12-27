@@ -5,7 +5,7 @@ import Testing
 // 때처럼 보이는 낱말 — 해 없는 달의 임자 · 「N월생」 · 두 낱말에 걸친 날 낱말 · 「후」 · 나이 차 · 견줌.
 
 extension SaidTimesTests {
-    /// 해 없는 달 · 날은 바로 앞에 맞닿은 「N년 · N해 전 · 뒤 · 후」의 것이다 — 토씨 · 쉼표 · 꾸미는 마디 너머는 아니다.
+    /// 해 없는 달 · 날은 앞에 맞닿은 「N년 · N해 전 · 뒤 · 후」의 것이다(토씨 · 쉼표가 끼어도) — 꾸미는 마디나 다른 일 너머는 아니다.
     @Test(arguments: [
         Said("4년 전 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
         Said("4년 전 5월 3일에 우물을 팠다", "2036-05-03..2036-05-03 exact relative none"),
@@ -25,20 +25,21 @@ extension SaidTimesTests {
         Said("4년 전 5월에 만난 동무를 7월에 또 만났다", "2040-07-01..2040-07-31 month absolute none"),
         Said("4년 전에 만난 동무를 5월에 또 만났다", "2040-05-01..2040-05-31 month absolute none"),
         Said("4년 전에 팠고 5월에 또 팠다", "2040-05-01..2040-05-31 month absolute none"),
-        Said("4년 전에 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
-        Said("4년 전, 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("4년 전에 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
+        Said("4년 전, 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
         Said("세 해 전 5월에 우물을 팠다", "2037-05-01..2037-05-31 month relative none"),
-        Said("4년 전 지난 5월에 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("4년 전 지난 5월에 우물을 팠다", "ask:conflict", ["2036-01-01..2036-12-31", "2040-05-01..2040-05-31"]),
         Said("4년 전 13월에 우물을 팠다", "2036-01-01..2036-12-31 year absolute none"),
         Said("몇 년 전 5월에 우물을 팠다", "ask:unbounded"),
         Said("4년 전 5월에 파서 작년에 메웠다", "2039-01-01..2039-12-31 year relative none"),
     ])
     func monthBelongsToYearsAgo(_ r: Said) { r.check() }
 
-    /// 해 없는 달 · 날은 바로 앞에 맞닿은 한 해짜리 학년의 것이다(1 · 2월은 이듬해) — 여러 해 구간 · 「고3 1월」은 그대로.
+    /// 해 없는 달 · 날은 앞에 맞닿은 한 해짜리 학년의 것이다(「고3 때 1월」은 이듬해 — 「때」 없이 말한 「고3 1월」은 두 1월을 묻는다) — 여러 해에 걸친 때(「중학교 때 6월」)면 어느 해의 그달인지 몰라 그 때 전체다.
     @Test(arguments: [
         Said("고3 때 6월 잔치에 갔다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("고3 6월에", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
+        Said("고3 1월에 배를 탔다", "ask:conflict", ["2068-01-01..2068-01-31", "2069-01-01..2069-01-31"], in: "born", now: later),
         Said("고3 때 6월 3일에 배를 탔다", "2068-06-03..2068-06-03 exact grade none", in: "born", now: later),
         Said("고3 때 6월 말에 배를 탔다", "2068-06-21..2068-06-30 circa grade soft", in: "born", now: later),
         Said("고3 때 6월쯤 배를 탔다", "2068-06-01..2068-06-30 circa grade soft", in: "born", now: later),
@@ -54,14 +55,14 @@ extension SaidTimesTests {
         Said("고3 때 6월 그림을 8월에 봤다", "2090-08-01..2090-08-31 month absolute none", in: "born", now: later),
         Said("고3 때 6월에 탔다. 8월에 또 탔다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("2068년 고3 때 6월에 배를 탔다", "2068-06-01..2068-06-30 month absolute none", in: "born", now: later),
-        Said("고3 1월에 배를 탔다", "2090-01-01..2090-01-31 month absolute none", in: "born", now: later),
+        Said("고3 1월에 배를 탔다", "ask:conflict", ["2068-01-01..2068-01-31", "2069-01-01..2069-01-31"], in: "born", now: later),
         Said("고3 때 동무를 6월에 만났다", "2090-06-01..2090-06-30 month absolute none", in: "born", now: later),
-        Said("고3 때, 6월에 배를 탔다", "2090-06-01..2090-06-30 month absolute none", in: "born", now: later),
-        Said("대학교 3학년 때 6월에 배를 탔다", "2090-06-01..2090-06-30 month absolute none", in: "born", now: later),
-        Said("중학교 때 6월에 배를 탔다", "2090-06-01..2090-06-30 month absolute none", in: "born", now: later),
-        Said("스무 살 때 6월에 배를 탔다", "2090-06-01..2090-06-30 month absolute none", in: "born", now: later),
-        Said("30대 때 6월에 배를 탔다", "2090-06-01..2090-06-30 month absolute none", in: "born", now: later),
-        Said("고3 때 6월에 배를 탔다", "2090-06-01..2090-06-30 month absolute none", in: "early", now: later),
+        Said("고3 때, 6월에 배를 탔다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
+        Said("대학교 3학년 때 6월에 배를 탔다", "2071-03-01..2075-02-28 period grade soft", in: "born", now: later),
+        Said("중학교 때 6월에 배를 탔다", "2063-03-01..2066-02-28 period schoolStage soft", in: "born", now: later),
+        Said("스무 살 때 6월에 배를 탔다", "2069-01-01..2070-12-31 period age soft", in: "born", now: later),
+        Said("30대 때 6월에 배를 탔다", "2079-01-01..2089-12-31 period ageBand soft", in: "born", now: later),
+        Said("고3 때 6월에 배를 탔다", "1967-03-01..1969-02-28 period grade soft", in: "early", now: later),
         Said("고3 때 6월에 배를 탔다", "ask:needsBirth", now: later),
         Said("고3 때 6월부터 8월까지 섬에 살았다", "ask:needsBirth", now: later),
         Said("고3 때 6월 그림을 8월에 봤다", "2090-08-01..2090-08-31 month absolute none", now: later),
@@ -125,7 +126,7 @@ extension SaidTimesTests {
         Said("내 일부터 매일 한다", "recurring", direction: .future),
         Said("오늘부터 내 일 마칠 때까지 쉰다", "2040-10-10..2040-10-10 exact relative soft"),
         Said("내일까지 마친다", "2040-10-11..2040-10-11 exact relative none"),
-        Said("내일모레 간다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일모레 간다", "2040-10-12..2040-10-12 exact relative none"),
         Said("올 해 심었다", "2040-01-01..2040-12-31 year relative none"),
         Said("지난 주에 심었다", "2040-10-01..2040-10-07 month relative none"),
     ])
@@ -195,7 +196,7 @@ extension SaidTimesTests {
         Said("4일후출발한다", "2040-10-14..2040-10-14 exact relative none"),
         Said("4년 후부터 짓는다", "2044-01-01..2044-12-31 year relative none"),
         Said("4년 전 후배를 만났다", "2036-01-01..2036-12-31 year relative none"),
-        Said("이틀 후배를 만났다", "2040-10-12..2040-10-12 exact relative none"),
+        Said("이틀 후배를 만났다", "ask:noExpression"),
     ])
     func afterIsNotAWord(_ r: Said) { r.check() }
 
@@ -311,7 +312,7 @@ extension SaidTimesTests {
         Said("5월 3일보다 8일에 바빴다", "2040-05-08..2040-05-08 exact absolute none"),
         Said("5월 3일보다 8일 더 걸렸다", "ask:noExpression"),
         Said("5월 3일보다 8일이나 늦었다", "ask:noExpression"),
-        Said("5월 3일보다 8일쯤 일찍 끝났다", "ask:noExpression"),
+        Said("5월 3일보다 8일쯤 일찍 끝났다", "2040-04-25..2040-04-25 exact relative soft"),
         Said("작년은 5월보다 나았다", "2039-01-01..2039-12-31 year relative none"),
         Said("작년은 5월보다 7월이 더웠다", "2039-07-01..2039-07-31 month relative none"),
         Said("어릴 때보다 키가 컸다", "ask:noExpression", in: "born", now: later),
@@ -324,7 +325,7 @@ extension SaidTimesTests {
         Said("몇 년 전보다 낫다", "ask:noExpression"),
         Said("매일 작년보다 더 걷는다", "recurring"),
         Said("5월보다 6월부터 8월까지 바빴다", "2040-06-01..2040-08-31 year absolute none"),
-        Said("그저께 보다 만 그림을 오늘 봤다", "2040-10-08..2040-10-08 exact relative none"),
+        Said("그저께 보다 만 그림을 오늘 봤다", "2040-10-10..2040-10-10 exact relative none"),
         Said("그저께 그림을 보다가 잤다", "2040-10-08..2040-10-08 exact relative none"),
         Said("그저께보다가 잤다", "2040-10-08..2040-10-08 exact relative none"),
         Said("작년에 산 배보다 그저께 산 배가 낫다", "2040-10-08..2040-10-08 exact relative none"),

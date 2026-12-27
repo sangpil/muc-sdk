@@ -137,7 +137,7 @@ import SpokenFacts
         #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
     }
 
-    /// 준 것인지 받은 것인지 갈리면 방향을 비운다.
+    /// 준 것인지 받은 것인지 갈리면 방향을 비운다 — 「시험 끝나고 사 먹으라고」는 통째로 건네며 한 말일 수도 있다.
     @Test(arguments: [
         "누나가 시험을 잘 봐서 맛있는 거 사 먹으라고 2만 원 줬어", "누나가 필요한 돈 2만 원 입금해 줬어", "아들이 먹고 싶은 거 사 먹으라고 2만 원 줬어",
         "아들이 시험 끝나고 맛있는 거 사 먹으라고 2만 원 줬어", "딸이 졸업하고 여행 가라고 2만 원 줬어", "아들이 취직하고 용돈 하라고 2만 원 줬어",

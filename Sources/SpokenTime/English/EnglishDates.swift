@@ -27,8 +27,10 @@ struct EnglishDates: ZoneAnchored, Sendable {
 
     // ── 해 없는 때
 
-    /// 오늘 앞(이번 달 포함)의 가장 가까운 그 달 — 「since May」 · 「지금까지」의 시작.
-    func latestMonth(_ m: Int) -> (CivilDay, CivilDay) { DateMath.month(m <= today.m ? today.y : today.y - 1, m) }
+    /// 오늘까지 시작한 것 가운데 가장 가까운 것 — 「since May」 · 「지금까지」의 시작. `make` 는 그 해의 구간(29일이 없는 해는 nil).
+    func latest(_ make: (Int) -> (CivilDay, CivilDay)?) -> (CivilDay, CivilDay)? {
+        (today.y - 8...today.y).reversed().lazy.compactMap(make).first { $0.0 <= today }
+    }
 
     // ── 계절 — `first` = 첫 달(3 · 6 · 9 · 12) · 겨울은 이듬해 2월까지
 

@@ -50,6 +50,23 @@ extension SpanReader {
     /// 거리 뒤의 마디에 지난 풀이말이 있는가.
     func saysPast(after rest: Substring) -> Bool { happened(tail(rest).text[...]) }
 
+    /// 때 뒤의 첫 풀이말이 지난 꼴인가.
+    func saysPast(_ after: String) -> Bool {
+        SpanReader.afterParticle(after).first { closes($0) }.map { SpanReader.pastPredicate($0.trimmingCharacters(in: .punctuationCharacters)) } ?? false
+    }
+    /// 거리 뒤가 지난 일인가 — 이름씨로 맺은 일(「두 달 뒤 출국」)도 든다.
+    func done(_ rest: Substring) -> Bool { saysPast(after: rest) || linkedTail(rest) == .past && !endsPresent(rest) && Rx.strip(tail(rest).text).count > 1 }
+    /// 거리 뒤의 마디가 다시 만난 일인가 — 처음 만난 일(「지금 아내를 만났다」) · 치르고 얻은 일(「시험을 봤다」)은 아니다.
+    func reunites(_ rest: Substring) -> Bool {
+        let s = tail(rest).text
+        return Rx.has(s, p.reunion) && !Rx.has(s, p.firstMeeting)
+    }
+    /// 거리 바로 뒤에 고름 말로 이은 거리가 서는가.
+    func leadsChoice(_ rest: Substring) -> Bool {
+        let near = String(rest.prefix(32))
+        return Rx.next(near, p.stepAfter, from: near.startIndex).map { isChoice(String(near[..<$0.range.lowerBound])) } ?? false
+    }
+
     /// 지난 풀이말이 없이 지금 꼴의 풀이말로 끝나는가(「먹는다 · 걷고 싶습니다」) — 이름씨(「첫 휴가 · 제대」) · 「…함」으로 끝난 글은 아니다.
     func endsPresent(_ rest: Substring) -> Bool {
         let s = tail(rest).text
@@ -70,7 +87,7 @@ extension SpanReader {
         if Rx.has(word, p.twinWord), Rx.has(next, p.verbTail) || k > 0 && Rx.has(said[k - 1], p.numberOnly) { return nil }
         // 목적어가 잇달아 서면 앞의 것은 꾸밈말이다(「닿을 섬을」)
         if Rx.has(word, p.comingWord) || Rx.has(pair, p.comingObject) { return .coming }
-        if Rx.has(word, p.doneWord) || timed && (Rx.has(word, p.timedWord) || Rx.has(pair, p.timedPair)) { return .done }
+        if Rx.has(word, p.doneWord) || timed && (Rx.has(word, p.timedWord) || Rx.has(pair, p.timedPair) || k > 0 && Rx.has(said[k - 1] + " " + word, p.decidedWord)) { return .done }
         return Rx.has(word, p.goingWord) ? .going : nil
     }
 
@@ -151,14 +168,14 @@ extension SpanReader {
 
     /// 옮긴 말이 그 말을 한 때의 느낌 · 모습인가(「고맙다고 전화가 왔다 · 보고 싶다는 연락 · 옷이 작다고 · 암이라는 진단」) — 거리는 그 말을 한 때다.
     ///   움직씨의 지금 꼴(「간다고」)과 잡아 둔 일(「시험이라고 · 생일이래」)은 앞일이다.
-    private func feels(_ said: String) -> Bool {
+    func feels(_ said: String) -> Bool {
         if Rx.has(said, p.feltNow) || Rx.has(said, p.toldNoun) && !Rx.has(said, p.toldPlan) { return true }
         guard let state = Rx.first(said, p.toldState) else { return false }
         return ![4, 20].contains(SpanReader.coda(said[..<state.range.lowerBound]))
     }
 
     /// 옮긴 말(「온다고 · 가자고 · 된대 · 생일이래 · 온다는 소식」) — 옮긴 것이 지난 일이면(「이사했다고」) 그 일은 일어났다 · 「엄마라고 부르다」는 옮긴 말이 아니다.
-    private func told(_ word: String, _ next: String, past: Bool) -> Bool {
+    func told(_ word: String, _ next: String, past: Bool) -> Bool {
         if next.isEmpty, Rx.has(word, p.toldLast) { return true }
         // 「온대 · 온다는」은 앞 글자의 받침이 ㄴ 일 때만 옮긴 말이다 · 「대」로 끝나면 글의 끝에서만이다(「인대 수술」)
         let short = [p.toldShort, p.toldNow].lazy.compactMap { Rx.first(word, $0)?.range }.first { r in

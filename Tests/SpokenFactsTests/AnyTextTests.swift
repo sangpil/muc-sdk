@@ -49,14 +49,24 @@ import Testing
                       ("3만 원, ", "3만 원 형이 냈다"), ("3만 원짜리 책과 ", "3만 원짜리 책"), ("하", "# 2만 원"), ("장비 ", "민수 서연"), ("고민하다 ", "3만 원에 샀다"),
                       ("1인당 3만 원 총 6만 원 친구한테 ", ""), ("한 명당 만 원씩 총 2만 원 ", ""), ("친구한테 1인당 만 원씩 총 2만 원 보냈고 ", ""), ("이모 고모 용돈 만 원씩 ", "")] as [(String, String)])
     func growsWithLength(_ unit: String, _ tail: String) {
-        func seconds(_ n: Int) -> Double {
-            let s = "5천 원짜리 " + String(repeating: unit, count: n) + tail
-            let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
-            _ = (SpokenMoney.amount(s), SpokenMoney.cadence(s), SpokenMoney.direction(s), SpokenMoney.isMine(s), SpokenPeople.names(s))
-            return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
-        }
-        _ = seconds(10)
-        let short = seconds(400), long = seconds(1_600)
+        _ = Self.seconds(10, unit, tail)
+        let short = Self.seconds(400, unit, tail), long = Self.seconds(1_600, unit, tail)
         #expect(long < short * 10, "\(unit) \(short) → \(long)")
+    }
+
+    /// 금액마다 문장 전체를 다시 훑지 않는다 — 마침표 없이 금액을 거듭 말한 글은 금액 하나에 드는 시간이 커서 짧은 두 길이를 견준다(길이가 여덟 배면 제곱은 예순네 배다).
+    @Test(arguments: ["총 3만 원, ", "커피값 5천 원 냈어, ", "걔네끼리 갔는데 5만 원 냈고 ", "총 6만 원 들었는데 ", "시급 만 원인데 ", "형이 커피 한 잔을 5천 원에 샀고 "])
+    func amountsGrowWithLength(_ unit: String) {
+        _ = Self.seconds(10, unit, "")
+        let short = Self.seconds(50, unit, ""), long = Self.seconds(400, unit, "")
+        #expect(long < short * 20, "\(unit) \(short) → \(long)")
+    }
+
+    /// 되풀이한 글을 읽는 데 이 실이 쓴 CPU 시간(초).
+    private static func seconds(_ n: Int, _ unit: String, _ tail: String) -> Double {
+        let s = "5천 원짜리 " + String(repeating: unit, count: n) + tail
+        let began = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        _ = (SpokenMoney.amount(s), SpokenMoney.cadence(s), SpokenMoney.direction(s), SpokenMoney.isMine(s), SpokenPeople.names(s))
+        return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - began) / 1e9
     }
 }

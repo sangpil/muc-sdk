@@ -124,7 +124,7 @@ struct Said: Sendable, CustomTestStringConvertible {
         ("20대 아니면 40대 말에 온실을 지었다", "ask:conflict"),
         ("20대, 40대 때 온실을 지었다", "ask:conflict"),
         ("20대 초반 그리고 30대 후반 섬에서 지냈다", "ask:conflict"),
-        ("대학교 때 40대 그림을 그렸다", "2089-01-01..2099-12-31 period ageBand soft"),
+        ("대학교 때 40대 그림을 그렸다", "2069-03-01..2076-02-29 period schoolStage soft"),
         ("20대 40대쯤 온실을 지었다", "2069-01-01..2079-12-31 period ageBand soft"),
         ("20대 그리고 온실을 30대에 지었다", "2069-01-01..2079-12-31 period ageBand soft"),
         ("20대 30대 40대에 온실을 지었다", "2069-01-01..2079-12-31 period ageBand soft"),

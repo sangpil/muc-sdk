@@ -6,8 +6,11 @@ extension RoleReader {
     /// 값을 매긴 단위(「한 잔에 5천 원 · 권당 만 원」) — 말하지 않았으면 nil.
     func unit(_ k: Int) -> String? { Rx.groups(lead(k), p.eachLead)?.first { !$0.isEmpty } }
 
-    /// 단위로 센 물건의 이름(「커피 한 잔에 5천 원」의 커피) — 말하지 않았으면 nil.
-    func thingName(_ k: Int) -> String? { Rx.first(lead(k), p.eachLead).flatMap { words(String(lead(k)[..<$0.range.lowerBound])).last } }
+    /// 단위로 센 물건의 이름(「커피는 한 잔에 5천 원」의 커피) — 말하지 않았으면 nil.
+    func thingName(_ k: Int) -> String? {
+        guard let each = Rx.first(lead(k), p.eachLead), let name = words(String(lead(k)[..<each.range.lowerBound])).last else { return nil }
+        return Rx.groups(name, p.thingTopic)?.first ?? name
+    }
 
     /// 잰 것의 값(「kg당 9천 원 · 리터에 1,650원 · 시급 만 원」)에 곱할 수 — 잰 값이 아니면 nil, 같은 것을 잰 수가 하나가 아니거나 사람 · 날 · 번을 따로 셌으면 `.unclear`.
     func measured(_ k: Int) -> PieceReader.Pieces.Measured? {
@@ -22,13 +25,16 @@ extension RoleReader {
         guard let rate = Rx.first(lead, p.rateLead), let unit = rate.g.dropFirst().first(where: { !$0.isEmpty }), let per = measure(unit), !Rx.has(lead, p.packLead) else { return nil }
         // 「1kg에 만 원 주고 샀는데」 — 「…에」의 값을 바로 치렀다고 하면 그것이 치른 값이다
         if !Rx.has(lead, p.perLead), Rx.has(after(k), p.paidRight) { return nil }
-        let each = Double(rate.g[0]) ?? 1
+        let each = Self.size(rate.g[0]) ?? 1, again = rounds(k)
         // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
         let from = around(k), at = said[k].amount.range.lowerBound
-        let others = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)] + " " + text[at..<max(at, from.upperBound)]
+        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)]
+        let others = front + " " + text[at..<max(at, from.upperBound)], told = front.count + 1 + said[k].amount.range.count
         let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String, isUsed: Bool)? in
-            guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Double(g[0]) ?? Self.count(g[0]).map(Double.init) else { return nil }
-            return (n * m.size, m.family, Rx.has(String(others[r.upperBound...]), p.usedAfter))
+            guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Self.size(g[0]) else { return nil }
+            let rest = String(others[r.upperBound...]), before = String(others[..<r.lowerBound])
+            let isUsed = again.map(Double.init) == n ? isUsed(rest, m) : Rx.has(rest, p.usedAfter)
+            return (n * m.size, m.family, isUsed && !isOtherStock(front, before.count < told ? before : String(before.dropFirst(told).drop(while: Hangul.isWord))))
         }
         let isShared = Rx.has(others, p.manyHands)
         // 「주차비 한 시간에 3천 원 냈어」 — 센 것이 없으면 「…에」의 값은 말한 그대로 치른 값일 수 있다
@@ -39,18 +45,42 @@ extension RoleReader {
         return .times(one.amount / (each * per.size))
     }
 
+    /// 잰 수 뒤의 말이 그만큼 사거나 썼다는 말인가 — 때는 사이에 낱말이 서도 된다(「세 시간 동안 차를 세워 뒀다」 — 「세 시간 동안 고민했다」는 아니다).
+    func isUsed(_ rest: String, _ measure: FactWords.Measure?) -> Bool { Rx.has(rest, p.usedAfter) || measure?.wage != nil && Rx.has(rest, p.usedLong) }
+
+    /// 값을 매긴 것과 다른 것을 쟀나(「휘발유는 리터당 1,700원이고 경유 30리터 넣었어」) — `front` 는 값의 단위 앞의 글, `before` 는 잰 수 앞의 글이다(값보다 뒤에서 쟀으면 값과 그 수의 사이).
+    private func isOtherStock(_ front: String, _ before: String) -> Bool {
+        let near = words(before)
+        // 「휘발유를 평소처럼 30리터」 — 수 바로 앞이 잰 것의 이름이 아니면 「…을」로 댄 것을 본다
+        guard let name = words(front).last, let other = near.last(where: { stock($0) != nil && ($0 == near.last || Rx.has($0, p.stockTold)) }) else { return false }
+        return isOtherStock(name, than: other)
+    }
+
+    /// 이름을 아는 두 물건이 서로 딴것인가 — 모르는 말이 끼었으면 아니다. 갈래와 그 안의 것(「기름 · 휘발유」)은 같은 것일 수 있다.
+    func isOtherStock(_ one: String, than other: String) -> Bool {
+        guard let one = stock(one), let other = stock(other), one != other else { return false }
+        // 「방울토마토」는 「토마토」다 — 한 글자 이름은 끝이 같아도 딴것이다(「양파 · 파」)
+        return ![(one, other), (other, one)].contains { $1.count > 1 && $0.hasSuffix($1) || Rx.has($0 + " " + $1, p.sameStock) }
+    }
+
+    /// 물건의 이름으로 아는 낱말의 토씨를 뗀 말 — 모르는 말이면 nil.
+    private func stock(_ word: String) -> String? { Rx.groups(word, p.stockName)?.first }
+
     /// 금액을 말한 문장 — 긴 문장에서도 금액마다 드는 품이 같도록 금액에서 `reach` 의 두세 배 안만 본다.
     func around(_ k: Int) -> Range<Int> {
         let at = said[k].amount.range, sentence = text.sentence(said[k].about.lowerBound)
         return max(sentence.lowerBound, at.lowerBound - 2 * MoneyText.reach)..<max(at.upperBound, min(sentence.upperBound, at.upperBound + 3 * MoneyText.reach))
     }
 
-    private func measure(_ name: String) -> FactWords.Measure? { text.words.measures.first { $0.names.contains(name) || $0.wage?.contains(name) == true } }
+    /// 이름이 이르는 단위 — 영문자는 크고 작음을 가리지 않는다(「KG · mL」).
+    func measure(_ name: String) -> FactWords.Measure? {
+        text.words.measures.first { ($0.names + ($0.wage ?? [])).contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
+    }
 
     /// 값을 매긴 단위와 다른 꾸러미로 샀거나(「개당 700원짜리 3박스」) 여럿 가운데 몇만 냈다(「1인당 3만 원인데 넷 중 두 명만」) — 곱할 수가 갈린다.
     func isOtherwiseCounted(_ k: Int) -> Bool {
         let rest = text[said[k].rest]
-        if Rx.has(lead(k), p.perHead), Rx.has(rest, p.partOfHeads) { return true }
+        if Rx.has(lead(k), p.perHead), Rx.has(rest, p.partOfHeads) || isUnevenHeads(k) { return true }
         // 「사과 두 개랑 배 세 개, 개당 2천 원」 — 센 것이 둘이면 어느 것의 값인지 갈린다
         if unit(k) != nil, Rx.all(lead(k), p.leadCount).count > 1 { return true }
         guard let unit = unit(k), let pack = Rx.groups(rest, p.otherPack)?.first else { return false }
@@ -92,6 +122,12 @@ extension RoleReader {
 
     /// 말한 수(「세 · 3」) — 수가 아니면 nil.
     static func count(_ said: String) -> Int? { NumberWords.shared.native(Rx.strip(said)) ?? Int(said) }
+
+    /// 잰 크기(「1,500 · 1.5 · 두 · 백」) — 수가 아니면 nil.
+    static func size(_ said: String) -> Double? {
+        let plain = Rx.strip(said).filter { $0 != "," }
+        return Double(plain) ?? count(plain).map(Double.init) ?? NumeralStack(Array(plain)[...])?.value
+    }
 
     /// 두 수의 곱 — `Int` 를 넘으면 가장 큰 수다. 그 수를 곱한 금액은 읽는 크기를 넘어 비운다.
     private static func product(_ a: Int, _ b: Int) -> Int {

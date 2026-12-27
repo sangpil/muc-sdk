@@ -28,18 +28,18 @@ import Testing
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 앞 마디에 말한 때가 없으면 뒤가 무엇이든 답이 달라지지 않는다 — 앞 사건의 날을 묻거나 · 때를 내지 않거나 · 지금에서 센다.
+    /// 앞 마디에 말한 때가 없으면 — 앞 사건의 날을 묻거나 · 일어난 일이면 때를 내지 않거나 · 아직 오지 않은 때면 지금에서 센다.
     @Test(arguments: [
         ("이사했는데 두 달 뒤에 갈 걸 그랬어", "ask:needsAnchor:move"),
-        ("일주일 뒤에 나온 결과가 좋았다", "2096-10-17..2096-10-17 exact relative none"),
+        ("일주일 뒤에 나온 결과가 좋았다", "ask:noExpression"),
         ("결혼했고 두 달 뒤에 이사하기로 했어", "ask:noExpression"),
         ("이직했는데 1년 뒤에 다시 옮길 줄은 몰랐어", "ask:noExpression"),
         ("두 달 뒤에 이사할 거라고 했어", "2096-12-01..2096-12-31 month relative none"),
         ("한 달 뒤에 갔으면 좋았을 텐데", "2096-11-01..2096-11-30 month relative none"),
         ("두 달 뒤에 본 걸 기억한다", "2096-12-01..2096-12-31 month relative none"),
         ("한 달 뒤에 간 곳", "2096-11-01..2096-11-30 month relative none"),
-        ("한 달 뒤에 간 곳이 좋았다", "2096-11-01..2096-11-30 month relative none"),
-        ("이사하기로 했고 실제로 두 달 뒤에 갔다", "2096-12-01..2096-12-31 month relative none"),
+        ("한 달 뒤에 간 곳이 좋았다", "ask:noExpression"),
+        ("이사하기로 했고 실제로 두 달 뒤에 갔다", "ask:noExpression"),
         ("그로부터 세 달 뒤에 이사했다", "ask:noExpression"),
         ("결혼하고 두 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
         ("작년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
@@ -89,7 +89,7 @@ import Testing
         ("오늘부터 사흘 뒤에 간다", "2096-10-13..2096-10-13 exact relative none"),
         ("오늘은 바쁘고 3일 뒤에 만나자", "2096-10-13..2096-10-13 exact relative none"),
         ("내일 말고 3일 뒤에 만난다", "2096-10-13..2096-10-13 exact relative none"),
-        ("어제 먹고 3일 뒤에 먹는다", "2096-10-13..2096-10-13 exact relative none"),
+        ("어제 먹고 3일 뒤에 먹는다", "2096-10-09..2096-10-09 exact relative none"),
         ("내일 이사하고 사흘 뒤에 출근해", "2096-10-14..2096-10-14 exact relative soft"),
         ("다음 달, 그리고 5년 뒤 유럽에 가고 싶어", "ask:conflict{2096-11-01..2096-11-30,2101-01-01..2101-12-31}"),
         ("작년 두 달 뒤", "2095-01-01..2095-12-31 year relative none"),

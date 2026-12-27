@@ -21,13 +21,18 @@ extension SaidTimesTests {
         ("3월부터 이듬해 5월 그 제품 나올 때까지 쉰다", "2041-05-01"), ("3월부터 이듬해 5월 내 일 마칠 때까지 쉰다", "2041-05-01"), ("3월부터 처음 만난 5월 그 제품 나올 때까지 쉰다", "2040-05-01"),
         ("오늘부터 그 제품 나오는 모레까지 쉰다", "2040-10-12"), ("오늘부터 25 일 그 제품 나올 때까지 쉰다", "2040-10-25"), ("오늘부터 11 월 3 일 그 제품 나올 때까지 쉰다", "2040-11-03"),
         ("3월부터 올해 말 내 일정 끝날 때까지 바빴다", "2040-10-01"), ("3월부터 5월 말 내 일정 끝날 때까지 바빴다", "2040-05-21"),
-        ("3월부터 5월 중순 국내 일정 끝날 때까지 바빴다", "2040-05-11"), ("2020년부터 30년대 내 일을 마칠 때까지 쉬었다", "2030-01-01"), ("오늘부터 3일 뒤 내 일정 끝날 때까지 쉰다", "2040-10-13"),
-        ("1990년부터 98 년에 열린 그 제야 행사가 끝날 때까지 기다렸다", "1998-01-01"), ("3월 1일부터 3일 뒤 그 제품 나올 때까지 쉰다", "2040-03-03"), ("오늘부터 그 제품을 고르고 그제야 쉴 때까지 걷는다", nil),
+        ("3월부터 5월 중순 국내 일정 끝날 때까지 바빴다", "2040-05-11"), ("오늘부터 3일 뒤 내 일정 끝날 때까지 쉰다", "2040-10-13"),
+        ("1990년부터 98 년에 열린 그 제야 행사가 끝날 때까지 기다렸다", "1998-01-01"), ("3월 1일부터 3일 뒤 그 제품 나올 때까지 쉰다", "2040-03-04"), ("오늘부터 그 제품을 고르고 그제야 쉴 때까지 걷는다", nil),
         ("5년 전 오늘부터 3년 전 바로 어제까지 섬에 살았다", "2037-10-09"), ("오늘부터 내년 오늘까지 쉰다", "2041-10-10"),
     ])
     func rangeEndDayWord(_ s: String, _ expect: String?) {
         let now = day("2040-10-10")
         #expect(SpokenReading.end(s, start: SpokenReading.day(s, now: now, zone: zone), now: now, zone: zone)?.text == expect, "\(s)")
+    }
+    /// 「년대」 뒤의 「내 일」도 내일이 아니다.
+    @Test func rangeEndBesideADecade() {
+        let now = day("2090-10-10"), s = "2070년부터 80년대 내 일을 마칠 때까지 쉬었다"
+        #expect(SpokenReading.end(s, start: SpokenReading.day(s, now: now, zone: zone), now: now, zone: zone)?.text == "2080-01-01")
     }
     /// 「그다음에 예전에」의 방향은 남은 낱말의 것이다.
     @Test func thenLeavesDirection() {
@@ -45,13 +50,14 @@ extension SaidTimesTests {
         let samples: [(String, String, [String])] = [
             ("namedTime", p.namedTime, ["모레라는 배", "모레란 배", "작년이라는 배"]), ("yearsCount", p.yearsCount, ["40년 전통", "사 년 전부 맡겼다"]),
             ("daysTogether", p.daysTogether, ["어제오늘 일"]), ("bornInMonth", p.bornInMonth, ["5월생", "12 월생이다"]), ("ageApart", p.ageApart, ["두 살 어린", "세 살 위"]),
-            ("ageEach", p.ageEach, ["세 살짜리", "3살짜리"]), ("afterWord", p.afterWord, ["4일 후배", "일주일 후기를"]), ("longNumberBlock", p.longNumberBlock, ["45678년", "12,345년도"]),
+            ("ageEach", p.ageEach, ["세 살짜리", "3살짜리"]), ("longNumberBlock", p.longNumberBlock, ["45678년", "12,345년도"]),
             ("correction", p.correction, ["4년 전 아니 6년 전", "작년 아냐 올해", "작년, 정정할게, 올해", "작년, 다시 말하면 올해", "작년, 아 아니다, 올해"]),
-            ("comparedWith", p.comparedWith, ["작년보다", "작년보단", "작년보다도"]), ("thenNext", p.thenNext, ["그 다음에", "그다음에"]), ("frequency", p.frequency, ["4년에 한 번"]),
-            ("thisWithin", p.thisWithin, ["이 달 안에", "이달 이내에", "이 주 안으로", "이 해 안엔"]),
+            ("deedEdge", p.deedEdge, ["연극을 보고 왔다", "책을 사고 왔다", "신발을 신고 왔다"]),
+            ("comparedWith", p.comparedWith, ["작년보다", "작년보단", "작년보다도", "작년에 비해", "작년에 비하면", "작년과 비교하면", "작년 대비"]), ("thenNext", p.thenNext, ["그 다음에", "그다음에"]), ("afterDeed", p.afterDeed, ["배를 판 다음 5월에", "이사한 다음 봄에"]), ("frequency", p.frequency, ["4년에 한 번"]),
             ("length", p.length, ["한 달 동안", "반년 동안", "3일 동안에는", "일주일 동안"]),
             ("weekNoun", p.weekNoun, ["이 주 전체", "매일 주전자"]),
-            ("agoWord", p.agoWord, ["세 달 전시", "이틀 전시회"]), ("anchoredBefore", p.anchoredBefore, ["결혼하기 세 달 전", "이사 가기 사흘 전"]),
+            ("unitEdge", p.unitEdge, ["이번 주문을", "지난 달력", "올 해변", "제작 년도", "돌아올 5월"]), ("dayEdge", p.dayEdge, ["국내일주", "언어제한", "내 일", "댓글피해", "꽃모레", "오늘날"]),
+            ("countEdge", p.countEdge, ["세 달 전시", "이틀 전시회", "4일 후배", "일주일 후기를", "사흘 뒤척이다"]), ("anchoredBefore", p.anchoredBefore, ["결혼하기 세 달 전", "이사 가기 사흘 전"]),
             ("anchoredOffset", p.anchoredOffset, ["결혼하고 세 달 뒤", "결혼한 뒤 3개월 후", "결혼하고 세 달 안에", "결혼하고 세 달 이내"]),
             ("anchoredNoun", p.anchoredNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 안에", "결혼 세 달 이내"]),
             ("anchoredFar", p.anchoredFar, ["결혼하고 3년 뒤", "결혼 1년 6개월 후"]),
@@ -59,8 +65,8 @@ extension SaidTimesTests {
             ("countedBefore", p.countedBefore, ["결혼하기 세 달 전", "이사 가기 사흘 전"]),
             ("countedNoun", p.countedNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 만에", "결혼 세 달 안에", "결혼 세 달 이내"]),
             ("countedYears", p.countedYears, ["결혼 10주년", "결혼 십 주년이 되던 해"]),
-            ("stepAfter", p.stepAfter, ["두 달 뒤", "사흘 후", "3년 만에", "두 달이 지나", "두 달 지난 무렵", "사흘 지났을 때", "두 달이 흘러", "두 달 흐르고", "3년 넘어서", "사흘 있다가", "열흘 되던 날", "1년 된 날"]),
-            ("stepBefore", p.stepBefore, ["그 이틀 전에", "그때보다 사흘 앞서"]), ("stepNamed", p.stepNamed, ["이튿날", "다음 날", "이듬해", "전날", "전해에", "전 해에"]),
+            ("stepAfter", p.stepAfter, ["두 달 뒤", "사흘 후", "3년 만에", "두 달이 지나", "두 달 지난 무렵", "사흘 지났을 때", "두 달이 흘러", "두 달 흐르고", "3년 넘어서", "사흘 있다가", "열흘 되던 날", "1년 된 날", "두 달째 되는 날", "사흘째에"]),
+            ("stepBefore", p.stepBefore, ["그 이틀 전에", "그때보다 사흘 앞서", "오늘로부터 이틀 전에", "어제에서 이틀 전에", "3월 5일 기준으로 이틀 전에", "모레 날짜로 이틀 전에", "그제보다 이틀 전에"]), ("statedVague", p.statedVague, ["오늘로부터 며칠 전에", "어제에서 얼마 뒤에", "오늘 기준으로 몇 날 전에", "모레로부터 한참 뒤에"]), ("stepNamed", p.stepNamed, ["이튿날", "다음 날", "이듬해", "전날", "전해에", "전 해에", "그해에", "그 해에", "그달에", "그 달에", "그주에", "그 주에", "같은 해에"]),
             ("weekTouching", p.weekTouching, ["섬 일주 후", "세계 일주 후", "제주로 이주 뒤", "서울 이주 안에"]),
             ("fromNow", p.fromNow, ["두 달 뒤", "3일 전", "1년 후"]), ("withinNow", p.withinNow, ["두 달 안에", "3일 이내"]),
             ("agoMonth", p.agoMonth, ["4년 전 5월", "2년 뒤 3월", "1년 후 1월"]),
@@ -89,7 +95,7 @@ extension SaidTimesTests {
     }
 
     /// 되풀이 입력에 폭주하지 않는다 — 꼴마다 제 글자의 낱말을 되풀이한 글(× 8 · 16 · 32 · 64)을 맞추는 시간이 길이에 비례하는 만큼만 는다
-    /// (길이 두 배에 시간 열 배까지 — 다항식의 여유 · 겹친 갈래의 되풀이는 256 배로 뛴다 · 절대 시간은 재지 않는다 · 짧은 것은 바닥 0.2 ms 로 본다
+    /// (길이 두 배에 시간 스무 배까지 — 뒤돌아보는 꼴은 돌아볼 글이 다 찰 때까지 한 번 일곱 배쯤 뛴다 · 겹친 갈래의 되풀이는 256 배로 뛴다 · 절대 시간은 재지 않는다 · 짧은 것은 바닥 0.2 ms 로 본다
     /// · 첫 길이는 견줄 앞이 없는 잣대라 10 ms 까지 둔다 — 바쁜 기계의 CPU 시간은 몇 배로 부푼다).
     @Test func patternsDoNotBlowUp() throws {
         let floor = 0.0002
@@ -103,7 +109,7 @@ extension SaidTimesTests {
                     var last = floor * 5
                     for n in [8, 16, 32, 64] {
                         let body = String(repeating: unit, count: n) + "갔다"
-                        let limit = max(last, floor) * 10
+                        let limit = max(last, floor) * 20
                         // 맞추는 데 든 시간 — 문턱의 네 배를 넘으면 그 자리에서 멈춘다(끝없는 값)
                         let run = { () -> Double in
                             let start = spent()

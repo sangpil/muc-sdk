@@ -50,13 +50,13 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 날을 낼 수 없는 앞 거리가 풀이말의 때면 이름씨를 꾸미는 때를 대신 내지 않는다 — 그 거리도 이름씨를 꾸미면 말한 때 그대로다.
+    /// 날을 낼 수 없는 거리가 풀이말의 때면 이름씨를 꾸미는 때나 앞의 일의 때를 대신 내지 않는다 — 그 거리도 이름씨를 꾸미면 말한 때 그대로다.
     @Test(arguments: [
         ("2084년에 산 시계를 며칠 전에 잃어버렸다", "ask:noExpression"),
         ("2059년에 산 땅을 팔아 버린 지 이제 두 해 됐다", "ask:noExpression"),
         ("작년에 산 노트북을 잃어버린 지 일주일이 지났다", "ask:noExpression"),
         ("며칠 전에 산 책이 2080년에 나왔다", "2080-01-01..2080-12-31 year absolute none"),
-        ("작년에 이사했고 며칠 전에 또 이사했다", "2095-01-01..2095-12-31 year relative none"),
+        ("작년에 이사했고 며칠 전에 또 이사했다", "ask:noExpression"),
     ])
     func aTimeOfANounDoesNotStandInForAnUnreadDistance(_ sentence: String, _ expect: String) {
         #expect(reading(sentence) == expect, "\(sentence)")
@@ -74,29 +74,29 @@ extension SaidBaseTests {
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 거리 뒤에 말한 때는 뒤에 이름씨가 와도 가리지 않는다 — 거리보다 앞에 말한 때만 이름씨의 때로 가린다.
+    /// 이름씨에 딸린 때(「2080년에 지은 집을 · 작년 옷을」)는 거리의 앞에 서든 뒤에 서든 풀이말의 거리에 진다 — 두 때가 다 풀이말에 걸리면 묻는다.
     @Test(arguments: [
         ("3년 전, 그리고 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
-        ("3년 전과 그저께 우물을 청소했다", "2096-10-08..2096-10-08 exact relative none"),
+        ("3년 전과 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
         ("며칠 전, 그리고 어제 약을 먹었다", "2096-10-09..2096-10-09 exact relative none"),
         ("3년 전 아니 그저께 우물을 청소했다", "2096-10-08..2096-10-08 exact relative none"),
         ("3년 전이나 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
         ("3년 전에 이사한 뒤 어제 책을 샀다", "2096-10-09..2096-10-09 exact relative none"),
         ("3년 전에 비해 어제 비를 많이 맞았다", "2096-10-09..2096-10-09 exact relative none"),
         ("3년 전, 그리고 그저께 우물을 청소함", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
-        ("3년 전에 그저께 우물을 청소했다", "2096-10-08..2096-10-08 exact relative none"),
-        ("3년 전에 2080년에 지은 집을 팔았다", "2080-01-01..2080-12-31 year absolute none"),
-        ("며칠 전에 작년 옷을 버렸다", "2095-01-01..2095-12-31 year relative none"),
+        ("3년 전에 그저께 우물을 청소했다", "ask:conflict{2093-01-01..2093-12-31,2096-10-08..2096-10-08}"),
+        ("3년 전에 2080년에 지은 집을 팔았다", "2093-01-01..2093-12-31 year relative none"),
+        ("며칠 전에 작년 옷을 버렸다", "ask:noExpression"),
         ("2080년에 지은 집을 3년 전에 팔았다", "2093-01-01..2093-12-31 year relative none"),
         ("2080년에 지은 집을 며칠 전에 팔았다", "ask:noExpression"),
-        ("6년 전에 옆집 사는 분이 2071년산 와인을 주셨다", "2071-01-01..2071-12-31 year absolute none"),
-        ("석 달 전 우연히 2070년 사진 앨범을 찾았다", "2070-01-01..2070-12-31 year absolute none"),
-        ("한 달 전에 처음 들었어, 2080년 노래를", "2080-01-01..2080-12-31 year absolute none"),
-        ("두 달 전에 가게를 넘겼어. 2080년에 차린 가게를.", "2080-01-01..2080-12-31 year absolute none"),
-        ("얼마 전에 2080년에 지은 집을 팔았다", "2080-01-01..2080-12-31 year absolute none"),
-        ("며칠 전에 2080년 앨범을 찾았다", "2080-01-01..2080-12-31 year absolute none"),
+        ("6년 전에 옆집 사는 분이 2071년산 와인을 주셨다", "2090-01-01..2090-12-31 year relative none"),
+        ("석 달 전 우연히 2070년 사진 앨범을 찾았다", "2096-07-01..2096-07-31 month relative none"),
+        ("한 달 전에 처음 들었어, 2080년 노래를", "2096-09-01..2096-09-30 month relative none"),
+        ("두 달 전에 가게를 넘겼어. 2080년에 차린 가게를.", "2096-08-01..2096-08-31 month relative none"),
+        ("얼마 전에 2080년에 지은 집을 팔았다", "2095-10-10..2096-10-10 period relative soft"),
+        ("며칠 전에 2080년 앨범을 찾았다", "ask:noExpression"),
     ])
-    func aTimeSaidAfterADistanceIsNotTheNouns(_ sentence: String, _ expect: String) {
+    func aTimeOfANounLosesToADistanceOnEitherSide(_ sentence: String, _ expect: String) {
         #expect(told(sentence, context: .empty) == expect, "\(sentence)")
     }
 
@@ -160,6 +160,8 @@ extension SaidBaseTests {
         ("작년에 만난 친구랑 두 달 뒤에 여행 가기로 했어", "2096-12-01..2096-12-31 month relative none"),
         ("2080년에 졸업한 지 이십 년 되는 해에 다시 모이기로 했다", "2100-01-01..2100-12-31 circa relative soft"),
         ("2080년에 결혼하고 두 달 뒤에 여행 가기로 했어", "2096-12-01..2096-12-31 month relative none"),
+        ("오늘은 바쁘고 3일 뒤에 만나자", "2096-10-13..2096-10-13 exact relative none"),
+        ("어제 먹고 3일 뒤에 먹는다", "2096-10-13..2096-10-13 exact relative none"),
     ])
     func readingAheadCountsAPlanFromNow(_ sentence: String, _ expect: String) {
         #expect(reading(sentence, direction: .future) == expect, "\(sentence)")

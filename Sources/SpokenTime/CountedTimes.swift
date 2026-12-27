@@ -38,7 +38,7 @@ extension SpanReader {
             }
             body = SpanReader.gapped(body, x.parts)
             guard !x.bound, solid(Mention(s: x, parts: x.parts, mask: x.parts, life: false), text) || compound(x, text) else { continue }
-            found.append(Said(time: x, turn: x.bare ? .year(x.from, x.to) : nil, small: false))
+            found.append(Said(time: x, turn: x.bare ? yearly(x) : nil, small: false))
         }
         return found + smallTimes(body, now: now)
     }
@@ -98,9 +98,16 @@ extension SpanReader {
         }
     }
     /// 되돌아오는 차례 — 해마다 오는 구간 · 달마다 오는 날 · 주마다 오는 요일(월요일이 0)과 그 날 수.
-    private enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
+    enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
 
-    /// 읽개가 읽고 남은 글 `body` 의 작은 때 — 계절 · 날 · 요일 · 주말 · 연말 · 정한 날(크리스마스).
+    /// 해 없이 말한 때가 되돌아오는 차례 — 기준 해에 없어 굴러간 「2월 29일」은 말한 날로 되돌린다.
+    func yearly(_ s: S) -> Turn {
+        guard s.from == s.to, let said = Rx.ints(Rx.strip(s.phrase), p.monthDay), said.count == 2, (said[0], said[1]) != (s.from.m, s.from.d), DayReader.isMonthDay(said[0], said[1]) else { return .year(s.from, s.to) }
+        let there = D(s.from.y, said[0], said[1])
+        return .year(there, there)
+    }
+
+    /// 읽개가 읽고 남은 글 `body` 의 작은 때 — 계절 · 날 · 요일 · 주말 · 연말.
     private func smallTimes(_ body: String, now: Date) -> [Said] {
         let n = d(now)
         var out: [Said] = [], at = body.startIndex
@@ -118,8 +125,6 @@ extension SpanReader {
                 turn = .week((k + 5) % 7, days: 1)
             } else if word(3) != nil {
                 turn = .week(5, days: 2)
-            } else if let x = words.fixedDays.first(where: { $0.word == said }) {
-                turn = .year(D(n.y, x.month, x.day), D(n.y, x.month, x.day))
             } else {
                 turn = .year(D(n.y, 10, 1), D(n.y, 12, 31))
             }
@@ -129,16 +134,33 @@ extension SpanReader {
         return out
     }
 
+    /// 읽개가 읽고 남은 글의 「9일에 · 연말에」 — 되풀이에 붙은 것은 아니다.
+    func smallDates(_ body: String, now: Date) -> [(time: S, turn: Turn, at: Int)] {
+        guard Rx.has(body, p.smallTime) else { return [] }
+        return smallTimes(SpanReader.blanked(body, p.habitTime), now: now).compactMap { x in
+            guard let turn = x.turn, let at = x.time.parts.first?.lowerBound else { return nil }
+            var time = x.time
+            switch turn {
+            case .month: break
+            case .year(let from, let to) where from.m == 10 && to.m == 12: time.soft = true
+            case .year, .week: return nil
+            }
+            return (time, turn, at)
+        }
+    }
+
     /// 해 없이 말한 때 `x` 가 `known` 뒤로 처음 오는 자리 — 날은 앞의 때가 한 달 안일 때, 요일은 한 주 안일 때만 안다.
-    private static func next(_ x: S, _ turn: Turn, after known: S) -> S? {
+    static func next(_ x: S, _ turn: Turn, after known: S) -> S? {
         var y = x
         y.bare = known.bare
         switch turn {
         case .year(let from, let to):
             // 구간의 끝인 달의 끝 날은 옮겨 간 해에서도 그 달의 끝 날이다(하루로 말한 「2월 28일」은 그 날이다)
             let moved = { (a: D, n: Int) in from < to && a == D.last(a.y, a.m) ? D.last(a.y + n, a.m) : a.adding(.year, n) }
-            let years = known.from.y - from.y, n = moved(to, years) < known.from ? years + 1 : years
-            (y.from, y.to) = (from.adding(.year, n), moved(to, n))
+            let years = known.from.y - from.y, near = moved(to, years) < known.from ? years + 1 : years
+            // 그 해에 없는 날(2월 29일)은 그 날이 있는 해까지 간다
+            let n = from == to ? (near...near + 8).first { D.last(from.y + $0, from.m).d >= from.d } ?? near : near
+            (y.from, y.to) = from == to ? (D(from.y + n, from.m, from.d), D(from.y + n, from.m, from.d)) : (from.adding(.year, n), moved(to, n))
         case .month(let day):
             let first = D(known.from.y, known.from.m, 1), month = day < known.from.d ? first.adding(.month, 1) : first
             guard known.to < known.from.adding(.month, 1), (1...D.last(month.y, month.m).d).contains(day) else { return nil }

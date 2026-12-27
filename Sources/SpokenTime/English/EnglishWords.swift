@@ -36,7 +36,10 @@ struct EnglishWords: Decodable, Sendable {
     }
     /// 글을 가르는 꼴 — 따옴표 · 마디 · 고친 말 · 「since」.
     struct Frame: Decodable, Sendable {
-        var quotes: String, clauseEnd: String, clauseStart: String
+        /// 여는 따옴표 · 따옴표가 멈추는 자리(묶음이 서면 닫는 따옴표).
+        var quoteStart: String, quoteStop: String
+        /// 마디의 가장자리(쉼표 · 마침표 · 「but」).
+        var clauseEdge: String
         var correction: String, correctionGap: String
         var since: String, sinceWord: String, thisBefore: String
         /// 견줌에 딸려 가려지면 안 되는 날(그 문장은 묻는다).

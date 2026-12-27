@@ -3,12 +3,12 @@ import SpokenBase
 
 extension SpanReader {
     /// 「A부터 N 뒤」 = A 를 기준 시각으로 삼아 읽은 거리 — 거리가 「부터」 바로 뒤에 서고 때 A 가 「부터」에 맞닿을 때만이다.
-    ///   A 가 오늘이면 오늘에서 센 것과 같고 「…뒤까지」는 구간의 끝(`distanceEnd`)이라 그대로 둔다. 이 거리보다 먼저 읽는 다른 날 낱말이 선 글도 그대로다.
+    ///   「…뒤까지」는 구간의 끝(`distanceEnd`)이라 그대로 둔다. 이 거리보다 먼저 읽는 다른 날 낱말이 선 글도 그대로다.
     func sinceStart(_ raw: String, now: Date) -> S? {
         guard Rx.holds(raw, words.from), let said = sinceDistance(raw) else { return nil }
         let chars = Array(raw)
         guard let a = sinceHead(String(chars[..<said.cut]), now: now), !a.bound, let head = a.parts.first?.lowerBound, let tail = a.parts.last?.upperBound,
-              Rx.has(Rx.strip(String(chars[tail..<said.cut])), p.startTail), (a.from, a.to) != (d(now), d(now)) else { return nil }
+              Rx.has(Rx.strip(String(chars[tail..<said.cut])), p.startTail) else { return nil }
         let rest = SpanReader.blank(raw, [head..<said.piece.upperBound])
         if day.dayRelative(rest, now: now) != nil {
             let other = Rx.strip(rest)

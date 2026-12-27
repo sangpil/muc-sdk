@@ -179,8 +179,9 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         ("eve", "2096년 1월에 결혼하고 한 달 뒤에 이사하고 두 달 뒤에 수술했다", "2096-03-01..2096-03-31 month lifeEvent none"),
         ("kept", "결혼하고 한 달 뒤에 이사하고 세 달 뒤에 퇴사했다", "2094-09-01..2094-09-30 month lifeEvent none"),
         ("kept", "결혼하기 세 달 전에 이사하고 한 달 뒤에 퇴사했다", "2094-03-01..2094-03-31 month lifeEvent none"),
-        // 풀이말이 둘이면 나란한 두 일 — 앞 토막 그대로
-        ("kept", "결혼하고 세 달 뒤에 이사했고, 퇴사하고 한 달 뒤에 여행을 갔다", "2094-08-01..2094-08-31 month lifeEvent none"),
+        // 뒤의 일을 기록에 없는 사건(「퇴사하고」)에서 세면 그 때를 모른다 — 앞의 일이나 다른 사건의 날로 대신하지 않는다
+        ("kept", "결혼하고 세 달 뒤에 이사했고, 퇴사하고 한 달 뒤에 여행을 갔다", "ask:noExpression"),
+        ("kept", "이사했고, 퇴사하고 한 달 뒤에 여행을 갔다", "ask:noExpression"),
         // 지난 일인데 이어 센 때가 오늘 뒤면 묻는다
         ("late", "결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 출산했다", "ask:conflict:wedding"),
         ("kept", "동생이 결혼하고 한 달 뒤에 임신하고 아홉 달 뒤에 낳았다", "ask:noExpression"),
@@ -195,14 +196,19 @@ private func told(_ sentence: String, _ name: String = "none", direction: Spoken
         ("kept", "이사 이 년 후", "2094-01-01..2094-12-31 year lifeEvent none"),
         ("kept", "결혼하고 열 석 달 뒤에 이사했다", "2095-06-01..2095-06-30 month lifeEvent none"),
         ("kept", "아내의 출산 세 달 뒤에", "2095-04-01..2095-04-30 month lifeEvent none"),
-        ("kept", "결혼하고 세 달 뒤에 이사했어 퇴사하고 한 달 뒤에 여행 갔어", "2094-08-01..2094-08-31 month lifeEvent none"),
+        ("kept", "결혼하고 세 달 뒤에 이사했어 퇴사하고 한 달 뒤에 여행 갔어", "ask:noExpression"),
         ("kept", "결혼하고 한 달 뒤에 일본 가고 두 달 뒤에 돌아왔다", "2094-08-01..2094-08-31 month lifeEvent none"),
         ("kept", "결혼하고 한 달 뒤에 부산 가서 두 달 뒤에 돌아왔다", "2094-08-01..2094-08-31 month lifeEvent none"),
         ("kept", "결혼하고 한 달 뒤에 부서 옮기고 두 달 뒤에 수술했다", "2094-08-01..2094-08-31 month lifeEvent none"),
         ("kept", "결혼하고 한 달 뒤에 퇴사하고 이 주 안에 이사했다", "2094-06-01..2094-06-30 month lifeEvent none"),
-        ("kept", "결혼하고 한 달 뒤에 직장을 바꿔서 이사하고 두 달 뒤에 수술했다", "2094-06-01..2094-06-30 month lifeEvent none"),
-        ("kept", "결혼하고 한 달 뒤에 회사를 그만둬서 이사하고 두 달 뒤에 수술했다", "2094-06-01..2094-06-30 month lifeEvent none"),
-        ("kept", "결혼하고 한 달 뒤에 회사를 다녔어 이사하고 두 달 뒤에 수술했다", "2094-06-01..2094-06-30 month lifeEvent none"),
+        ("kept", "결혼하고 한 달 뒤에 직장을 바꿔서 이사하고 두 달 뒤에 수술했다", "2094-08-01..2094-08-31 circa lifeEvent soft"),   // 결혼 앞의 이사 기록은 이 이사가 아니다
+        ("kept", "결혼하고 한 달 뒤에 회사를 그만둬서 이사하고 두 달 뒤에 수술했다", "2094-08-01..2094-08-31 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달 뒤에 짐을 싸고 이사하고 두 달 뒤에 수술했다", "2094-08-01..2094-08-31 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달 뒤에 배가 아파서 입원하고 두 달 뒤에 나았다", "2094-08-01..2094-08-31 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달 뒤에 회사를 다녔어 이사하고 두 달 뒤에 수술했다", "ask:conflict{2094-06-01..2094-06-30,2092-04-01..2092-04-30}"),
+        ("kept", "결혼하고 한 달 뒤에 바빠서 쉬고 두 달 뒤에 이사하고 한 달 뒤에 수술했다", "2094-09-01..2094-09-30 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달 뒤에 바빠서 쉬고 두 달 뒤에 떠나고 한 달 뒤에 수술했다", "2094-09-01..2094-09-30 circa lifeEvent soft"),
+        ("kept", "결혼하고 한 달 뒤에 배를 샀다. 두 달 뒤에 떠나고 한 달 뒤에 수술했다", "2094-09-01..2094-09-30 circa lifeEvent soft"),
         ("none", "수십 년 전에 결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
         ("none", "열한두 달 전에 입사하고 세 달 뒤에 퇴사했다", "ask:needsAnchor:first-job"),
     ])

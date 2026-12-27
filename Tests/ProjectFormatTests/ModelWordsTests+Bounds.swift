@@ -51,6 +51,7 @@ extension ModelWordsTests {
             ("낱말이 다른 긴 사슬", table(chain, models(count) { "\($0 % (20000 / part))" }), names),
             ("긴 고리 — 모델마다 다른 자리에서", table(bare, models(count) { "\($0)" }), names),
             ("낱말 많은 종류에 모델 많이 — 상한 가까이", table(#""k":{"words":{"x":[\#(wide)]}}"#, models(299 / part) { _ in "k" }), Array(names.prefix(299 / part))),
+            ("낱말이 아주 많은 종류 하나", table(#""k":{"words":{"x":[\#((0..<count).map { #""w\#($0)""# }.joined(separator: ","))]}}"#, models(1) { _ in "k" }), ["m0"]),
             ("NFD 이름의 62 겹 사슬에 모델 많이", nfd, names),
             ("닿지 않는 항목이 적은, 접으면 같은 글자", table(#""k":{"words":{"x":[\#(spread)]}}"#, #""m0":{"words":{"x":["w"]}}"#), ["m0"]),
             ("결합 글자가 이어진 낱말 · 키", #"{"version":1,"kinds":{\#(marks.replacingOccurrences(of: ",", with: ":{},")):{}},"models":{"m0":{"words":{"x":[\#(marks)]}}}}"#, names),

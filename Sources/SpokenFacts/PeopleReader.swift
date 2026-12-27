@@ -226,10 +226,11 @@ struct PeopleReader {
         return isName(n) || base.hasSuffix(w.mister) && isCalled(n, by: i) ? n : nil
     }
 
-    /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들. 하나뿐이면 「이」를 붙여 부른 이름만이다(「여울이, 지훈이한테」 — 「맑음, 지훈이랑」의 맑음은 아니다).
+    /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들. 하나뿐이면 「이」를 붙여 부른 이름만이다(「여울이, 지훈이한테」 — 「맑음, 지훈이랑」의 맑음과 「노을이, 민재한테」의 노을은 아니다).
     private func listed(before i: Int) -> [(Int, String)] {
         let row = said.row(from: i - 1, step: -1, most: Self.list) { isTitledName(Self.called($0, w)) || isKin($0) }
-        guard row.count >= 2 || row.contains(where: { Self.isCalledName(said[$0].text, w) }) else { return [] }
+        // 「하늘이, 민재한테 각각 전화했어」 — 저마다에게 한 일이면 앞말도 사람이다
+        guard row.count >= 2 || i + 1 < said.count && Rx.has(said[i + 1].text, p.eachOfThem) || row.contains(where: { Self.isCalledName(said[$0].text, w) && !w.thingsToo.contains(Self.called(said[$0].text, w)) }) else { return [] }
         return row.map { ($0, Self.called(said[$0].text, w)) }.filter { isTitledName($0.1) }
     }
 

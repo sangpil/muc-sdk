@@ -17,7 +17,7 @@ private let bornAndMarried = SpokenReading.Context(birth: day("2060-03-02"), anc
     @Test(arguments: [
         ("반 년 전", "2040-04-01..2040-04-30 month relative none"),
         ("한 반 년 전에 왔다", "2040-04-01..2040-04-30 month relative none"),
-        ("반 년 뒤에 갔다", "2041-04-01..2041-04-30 month relative none"),
+        ("반 년 뒤에 간다", "2041-04-01..2041-04-30 month relative none"),
         ("사흘전떠났어", "2040-10-07..2040-10-07 exact relative none"),
         ("사흘 전떠났어", "2040-10-07..2040-10-07 exact relative none"),
         ("일주일전만났던 사람", "2040-10-03..2040-10-03 exact relative none"),
