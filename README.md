@@ -287,7 +287,7 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **My share**: 「90만 원 모았는데 나는 25만 원 보탰어」 is 250,000 and 「합쳐서 30만 원짜리 샀는데 난 12만 원 보탰어」 120,000 (8.4.0 added the two up), 「숙소비 14만 원을 친구랑 절반씩 부담했어」 is 70,000, and 「12만 원 넷이서 엔빵」 is nil.
   - **A unit price times what was measured**: 「시급 1만 2천 원짜리 일 다섯 시간」 is 60,000, 「리터당 1,700원에 30리터」 51,000 and 「다이어리 세 권, 권당 8,800원」 26,400. A rate alone (「시급이 1만 2천 원으로 올랐다」), a range you only heard of (「150만 원에서 200만 원은 든다던데」) and a price for another length (「두 시간에 3만 원인데 네 시간 놀았어」) are nil.
   - **Two amounts**: said to be put together they are added (「월세 55만 원에 관리비 7만 원 합쳐서 이체함」 is 620,000); asked as a choice (「이십만원 드렸나 삼십만원 드렸나」) they are nil.
-  - **Which way it moved**: 「3만 원 환불해 줬어」 is `outgoing`, and money handed to you is `incoming` (「누나가 택시 타고 가라고 2만 원 쥐여줬어」). What was only asked or forgotten (「축의금 5만 원 내가 보냈던가?」, 「2만 원 갚아야 하는데 깜빡함」) is `unknown`.
+  - **Which way it moved**: 「3만 원 환불해 줬어」 is `outgoing`, and money handed to you is `incoming` (「누나가 택시 타고 가라고 2만 원 쥐여줬어」), and so is money given for your own day (「할머니가 내 생일이라 5만 원 줬어」; 8.4.0 answered `outgoing`). What was only asked or forgotten (「축의금 5만 원 내가 보냈던가?」, 「2만 원 갚아야 하는데 깜빡함」) is `unknown`.
   - **Whose money**: `isMine` is false for 「나래가 3만 원짜리 케이크 사 왔더라」, 「이준하는 3만 원 냈다」, 「법카로 5만 원 긁은 거라 내 돈은 아닌데」 and money not spent yet (「5만 원 써야 해?」).
   - **People**: every name of a list is read with the last one's particle (「민재, 여울이, 지훈이한테 만 원씩 줬다」 is three people and 30,000), a name before a title is the name (「여울 선배」 is 「여울」), and names that are also words count when their number is said (「이슬비, 알렉스 둘이서」). A full-width comma is a comma (「1，234원」).
 
@@ -295,7 +295,7 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **내 몫** — 「90만 원 모았는데 나는 25만 원 보탰어」 = 250,000 · 「합쳐서 30만 원짜리 샀는데 난 12만 원 보탰어」 = 120,000(8.4.0 은 두 값을 더했다) · 「숙소비 14만 원을 친구랑 절반씩 부담했어」 = 70,000 · 「12만 원 넷이서 엔빵」 = nil.
   - **낱값에 잰 수를 곱한다** — 「시급 1만 2천 원짜리 일 다섯 시간」 = 60,000 · 「리터당 1,700원에 30리터」 = 51,000 · 「다이어리 세 권, 권당 8,800원」 = 26,400. 값만 말하거나(「시급이 1만 2천 원으로 올랐다」) 들은 폭이거나(「150만 원에서 200만 원은 든다던데」) 다른 길이의 값이면(「두 시간에 3만 원인데 네 시간 놀았어」) nil 이다.
   - **두 금액** — 합쳤다고 하면 더하고(「월세 55만 원에 관리비 7만 원 합쳐서 이체함」 = 620,000), 어느 쪽인지 되물으면(「이십만원 드렸나 삼십만원 드렸나」) nil 이다.
-  - **움직인 쪽** — 「3만 원 환불해 줬어」는 `outgoing`, 나에게 건넨 돈은 `incoming`(「누나가 택시 타고 가라고 2만 원 쥐여줬어」). 묻거나 잊은 일(「축의금 5만 원 내가 보냈던가?」 · 「2만 원 갚아야 하는데 깜빡함」)은 `unknown` 이다.
+  - **움직인 쪽** — 「3만 원 환불해 줬어」는 `outgoing`, 나에게 건넨 돈은 `incoming`(「누나가 택시 타고 가라고 2만 원 쥐여줬어」), 내 날이라고 준 돈도 같다(「할머니가 내 생일이라 5만 원 줬어」 — 8.4.0 은 `outgoing`). 묻거나 잊은 일(「축의금 5만 원 내가 보냈던가?」 · 「2만 원 갚아야 하는데 깜빡함」)은 `unknown` 이다.
   - **누구의 돈인가** — 「나래가 3만 원짜리 케이크 사 왔더라」 · 「이준하는 3만 원 냈다」 · 「법카로 5만 원 긁은 거라 내 돈은 아닌데」와 아직 쓰지 않은 돈(「5만 원 써야 해?」)은 `isMine` 이 false 다.
   - **사람** — 벌여 부른 이름은 마지막 이름의 토를 함께 가진다(「민재, 여울이, 지훈이한테 만 원씩 줬다」 = 세 사람 · 30,000). 부르는 말 앞의 이름은 이름으로(「여울 선배」 = 「여울」), 낱말이기도 한 이름은 그 수를 말하면 읽는다(「이슬비, 알렉스 둘이서」). 전각 쉼표는 쉼표다(「1，234원」).
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
