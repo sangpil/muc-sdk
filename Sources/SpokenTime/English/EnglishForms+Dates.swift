@@ -32,7 +32,7 @@ extension EnglishParse {
             return add(day(x, .absolute), range)
         }
         // 「this May 15」 는 올해를 말한다
-        if plain.has(words.frame.thisBefore, in: 0..<range.lowerBound) {
+        if Rx.has(before(range.lowerBound), words.frame.thisBefore) {
             guard let x = dates.valid(dates.today.y, m, d), !contradicts((x, x)) else { return unclear(range) }
             return add(day(x, .absolute), range)
         }

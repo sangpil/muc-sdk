@@ -191,7 +191,7 @@ extension EnglishReadingTests {
         }
     }
 
-    /// 부르는 쪽이 `.future` 를 넘기면 「starts + 요일」 만 답한다 — 그 밖의 자리는 지난 일일 수 있어 묻는다.
+    /// 부르는 쪽이 `.future` 를 넘기면 앞일을 말한 요일(「starts Monday · is Saturday」)은 다가올 그 날이다 — 지난 꼴의 풀이말이나 다른 때와 함께면 묻는다.
     @Test func weekdaysInsideASentenceAhead() {
         for (sentence, expected) in [
             ("The class starts Monday.", exactly("2040-10-15")), ("Mom flies in Friday so I'm cleaning.", exactly("2040-10-12")), ("The fair is Saturday.", exactly("2040-10-13")),
@@ -287,17 +287,18 @@ extension EnglishReadingTests {
         #expect(ending("I fed the ducks yesterday.") == nil)
     }
 
-    /// 긴 글도 곧 읽는다 — 네 배 긴 글에 열 배까지 들지 않는다(길이를 따라 들면 네 배 남짓 · 제곱이면 열여섯 배).
-    @Test func longTextsAreRead() {
-        func spent(_ sentences: Int) -> Duration {
-            let long = String(repeating: "We walked past the pond and the old mill and talked about the hens. ", count: sentences) + "Yesterday."
-            return ContinuousClock().measure { #expect(english(long) == exactly("2040-10-09")) }
+    /// 긴 글도 길이만큼만 든다 — 네 배 긴 글에 열 배까지 들지 않는다(길이를 따라 들면 네 배 남짓 · 제곱이면 열여섯 배).
+    @Test(.timeLimit(.minutes(2)), arguments: [
+        "We walked past the pond and the old mill and talked about the hens. ", "We met last Monday. ", "10 days ago I sowed barley. ", "I learned to swim at 25. ", "The class starts Monday. ",
+        "We have been here since May. ", "The goats' pen isn't far. ",
+    ])
+    func longTextsAreRead(_ unit: String) {
+        let took = { (n: Int) -> Double in
+            let start = spent()
+            _ = english(String(repeating: unit, count: n) + "Yesterday.")
+            return spent() - start
         }
-        var short = Duration.seconds(60), whole = Duration.seconds(60)
-        for _ in 0..<3 {   // 번갈아 재고 저마다 가장 빠른 것
-            short = min(short, spent(60))
-            whole = min(whole, spent(240))
-        }
-        #expect(whole < short * 10, "60 문장 \(short) · 240 문장 \(whole)")
+        let limit = (0..<3).map { _ in took(40) }.min()! * 10
+        #expect((0..<3).lazy.map { _ in took(160) }.contains { $0 < limit }, "40 마디의 열 배(\(limit)초)를 넘는다")
     }
 }

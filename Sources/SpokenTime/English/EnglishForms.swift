@@ -34,7 +34,7 @@ extension EnglishParse {
         case .comparison:
             hidden = range.lowerBound..<max(range.upperBound, clauseEnd(after: range.upperBound))
             compared.append(hidden)
-            if text.has(words.frame.comparedDate, in: hidden) { blocked = true }
+            if !plain.matches(words.frame.comparedDate, in: hidden).isEmpty { blocked = true }
         case .recurring: recurring = true
         case .recurringOther: otherHabit = true
         case .vague: vagues.append(rule.direction)

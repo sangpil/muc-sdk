@@ -45,6 +45,10 @@ struct EnglishParse {
     let context: SpokenReading.Context
     /// 따옴표 안만 가린 글 — 말밖(앞뒤 낱말 · 시제)을 본다.
     let plain: EnglishText
+    /// 마디를 가르는 자리들(쉼표 · 마침표 · 「but」) — 앞에서부터.
+    let edges: [Range<Int>]
+    /// 토막의 앞뒤에서 보는 글자 수의 상한 — 쉼표 없는 긴 글도 길이만큼만 일한다.
+    static let near = 400
     /// 문장의 시제 — 해를 정하지 않는다. 말이 해를 정한 때와 어긋나면 묻고, 「in N days」 가 길이인지 때인지를 가른다.
     let direction: SpokenReading.Direction?
     /// 부른 쪽이 `.future` 를 넘겼다 — 해 없는 때를 앞의 것 하나로 답한다.
@@ -68,6 +72,7 @@ struct EnglishParse {
         for m in t.matches(words.frame.quotes) { t.hide(m.range) }
         text = t
         plain = t
+        edges = t.matches(words.frame.clauseEdge).map(\.range)
         let past = t.has(words.tense.past), future = t.has(words.tense.future)
         callerFuture = direction == .future && !t.has(words.tense.lastSaid)
         // 영문 밖 숫자 글자는 값을 읽지 못한다 — 읽지 않고 묻는다
@@ -97,38 +102,35 @@ struct EnglishParse {
 
     /// 말 고침 — 두 토막 사이에 고침 표지(와 군말)만 있으면 앞의 것을 버린다.
     private mutating func dropCorrected() {
-        var i = 0
-        while i + 1 < finds.count {
-            let gap = finds[i].range.upperBound..<finds[i + 1].range.lowerBound
-            let marks = plain.matches(words.frame.correction, in: gap)
-            guard !marks.isEmpty else { i += 1; continue }
-            var rest = plain
-            for m in marks { rest.hide(m.range) }
-            if rest.string(gap).replacingOccurrences(of: String(EnglishText.blank), with: " ").range(of: words.frame.correctionGap, options: .regularExpression) != nil {
-                finds.remove(at: i)
-            } else {
-                i += 1
-            }
+        var kept: [EnglishFind] = []
+        for f in finds {
+            if let last = kept.last, corrects(last.range.upperBound..<f.range.lowerBound) { kept.removeLast() }
+            kept.append(f)
         }
+        finds = kept
+    }
+    /// 두 토막 사이가 고침 표지와 군말뿐인가.
+    private func corrects(_ gap: Range<Int>) -> Bool {
+        let marks = plain.matches(words.frame.correction, in: gap)
+        guard !marks.isEmpty else { return false }
+        let rest = gap.map { i in plain.work[i] == EnglishText.blank || marks.contains { $0.range.contains(i) } ? " " : plain.work[i] }
+        return Rx.has(String(rest), words.frame.correctionGap)
     }
 
     /// 토막의 앞뒤 낱말 — 흐림(「about · -ish」) · 상한(「until · by」) · 다른 것을 꾸미는 때.
     private mutating func applyModifiers() {
         for i in finds.indices {
             var f = finds[i]
-            let start = clauseStart(before: f.range.lowerBound)
-            let before = plain.string(start..<f.range.lowerBound)
-            let after = plain.string(f.range.upperBound..<plain.count)
-            let has = { (s: String, p: String) in s.range(of: p, options: .regularExpression) != nil }
-            let soft = f.softens && (has(before, words.around.softBefore) || has(after, words.around.softAfter) || has(plain.string(f.range), words.around.softWord))
+            let before = before(f.range.lowerBound), after = after(f.range.upperBound)
+            let soft = f.softens && (Rx.has(before, words.around.softBefore) || Rx.has(after, words.around.softAfter) || Rx.has(plain.string(f.range), words.around.softWord))
             if soft, case .span(let a, let b, let rule, _) = f.value { f.value = .span(a, b, rule: rule, soft: true) }
-            if case .span = f.value, f.head == nil, has(before, words.around.bounded) {
+            if case .span = f.value, f.head == nil, Rx.has(before, words.around.bounded) {
                 f.value = .ask(.unbounded, key: nil, rule: EnglishRuleName.vague.rawValue)
             }
-            let described = has(after, words.around.possessiveAfter)
-                || (!soft && has(before, words.around.descriptiveBefore) && !has(before, words.around.asOf))
-                || (has(before, words.around.determinerBefore) && has(after, words.around.nounAfter))
-                || has(before, words.around.relative)
+            let described = Rx.has(after, words.around.possessiveAfter)
+                || (!soft && Rx.has(before, words.around.descriptiveBefore) && !Rx.has(before, words.around.asOf))
+                || (Rx.has(before, words.around.determinerBefore) && Rx.has(after, words.around.nounAfter))
+                || Rx.has(before, words.around.relative)
             if described { blocked = true }
             finds[i] = f
         }
@@ -139,12 +141,12 @@ struct EnglishParse {
         let since = finds.indices.filter { i in
             let f = finds[i]
             if case .ask = f.value { return false }
-            let before = plain.string(clauseStart(before: f.range.lowerBound)..<f.range.lowerBound)
-            return before.range(of: words.frame.since, options: .regularExpression) != nil || plain.string(f.range).range(of: words.frame.sinceWord, options: .regularExpression) != nil
+            return Rx.has(before(f.range.lowerBound), words.frame.since) || Rx.has(plain.string(f.range), words.frame.sinceWord)
         }
         guard !since.isEmpty else { return }
         if since.count < finds.count {
-            for i in since.reversed() { finds.remove(at: i) }
+            let background = Set(since)
+            finds = finds.indices.filter { !background.contains($0) }.map { finds[$0] }
         } else {
             // 아직 오지 않은 날부터 「지금까지」는 설 수 없다
             for i in since {
@@ -157,13 +159,17 @@ struct EnglishParse {
         }
     }
 
-    /// 토막이 든 마디의 시작.
-    func clauseStart(before index: Int) -> Int {
-        plain.matches(words.frame.clauseStart, in: 0..<index).last?.range.upperBound ?? 0
+    /// 같은 마디에서 그 자리 앞의 글.
+    func before(_ index: Int) -> String {
+        let n = edges.end(while: { $0.upperBound <= index })
+        return plain.string(max(n > 0 ? edges[n - 1].upperBound : 0, index - EnglishParse.near)..<index)
     }
+    /// 그 자리 뒤의 글.
+    func after(_ index: Int) -> String { plain.string(index..<min(plain.count, index + EnglishParse.near)) }
     /// 그 자리 뒤 마디의 끝.
     func clauseEnd(after index: Int) -> Int {
-        plain.matches(words.frame.clauseEnd, in: index..<plain.count).first?.range.lowerBound ?? plain.count
+        let n = edges.end(while: { $0.lowerBound < index })
+        return n < edges.count ? edges[n].lowerBound : plain.count
     }
 
     // ── 토막 넣기

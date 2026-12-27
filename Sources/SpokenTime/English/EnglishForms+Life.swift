@@ -18,7 +18,7 @@ extension EnglishParse {
             age(range, g[0])
         case .ageBare:
             guard ownAge(range), !plain.has(words.people.notAgeValue) else { return }
-            guard plain.has(words.people.firstPerson), !plain.has(words.people.otherPerson), !plain.has(words.people.notAge, in: 0..<range.lowerBound), let n = Int(g[0]), (13...99).contains(n) else { return }
+            guard plain.has(words.people.firstPerson), !plain.has(words.people.otherPerson), plain.first(words.people.notAge)?.upperBound ?? .max > range.lowerBound, let n = Int(g[0]), (13...99).contains(n) else { return }
             age(range, g[0])
         case .school:
             let name = rule.rule ?? EnglishRuleName.vague.rawValue
@@ -31,9 +31,9 @@ extension EnglishParse {
 
     /// 나이 말이 말한 사람의 것인가 — 마디 첫머리면 바로 뒤가 나를 이르는 말(또는 글 끝) · 아니면 같은 마디 앞에 나를 이르는 말이 있거나 임자말 없는 글.
     private func ownAge(_ range: Range<Int>) -> Bool {
-        let before = plain.string(clauseStart(before: range.lowerBound)..<range.lowerBound)
-        if before.allSatisfy(\.isWhitespace) { return plain.has(words.people.selfSubject, in: range.upperBound..<plain.count) }
-        return before.range(of: words.people.firstPerson, options: .regularExpression) != nil || plain.has(words.tense.subjectless)
+        let before = before(range.lowerBound)
+        if before.allSatisfy(\.isWhitespace) { return Rx.has(after(range.upperBound), words.people.selfSubject) }
+        return Rx.has(before, words.people.firstPerson) || plain.has(words.tense.subjectless)
     }
 
     private mutating func decade(_ range: Range<Int>, part: String, start: Int?) {

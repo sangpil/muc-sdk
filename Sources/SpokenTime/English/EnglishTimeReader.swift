@@ -89,8 +89,8 @@ extension EnglishParse {
             case .ask(let reason, let key, let rule): return finds.count == 1 ? ask(reason, key: key, rule: rule) : ask(.conflict)
             }
         }
-        var distinct: [(from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)] = []
-        for s in spans where !distinct.contains(where: { $0.from == s.from && $0.to == s.to }) { distinct.append(s) }
+        var seen: Set<[CivilDay]> = []
+        let distinct = spans.filter { seen.insert([$0.from, $0.to]).inserted }
         let made = { (s: (from: CivilDay, to: CivilDay, rule: String, soft: Bool, range: Range<Int>)) in
             dates.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: text.phrase([s.range]))
         }
@@ -139,10 +139,8 @@ extension EnglishParse {
     /// 「지금까지」가 읽은 때 바로 뒤에 붙어 있다.
     var runsToNow: Bool {
         plain.matches(words.lengths.untilNow).contains { said in
-            finds.contains { f in
-                f.range.upperBound <= said.range.lowerBound
-                    && !(f.range.upperBound..<said.range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
-            }
+            let n = finds.end(while: { $0.range.upperBound <= said.range.lowerBound })
+            return n > 0 && !(finds[n - 1].range.upperBound..<said.range.lowerBound).contains { plain.work[$0].isLetter || plain.work[$0].isNumber }
         }
     }
 
