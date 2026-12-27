@@ -117,6 +117,11 @@ struct DoerReader {
                 continue
             }
             if isUnreal(d) { continue }
+            // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
+            if isModifying(d), near[(k + 1)...].contains(where: { isReturn($0) && !isUnreal($0) && !isModifying($0) }) {
+                aside = aside ?? d
+                continue
+            }
             // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
             if Rx.has(text[d.range], p.costIs), Rx.has(after, p.yet), near[(k + 1)...].contains(where: { [.pay, .give].contains($0.act) && doer(of: $0) == .other }) {
                 aside = aside ?? d
@@ -132,6 +137,12 @@ struct DoerReader {
         }
         return aside ?? wavered
     }
+
+    /// 돌려받은 일이나 돌려받지 못하고 있다는 말(「환불 신청했어」)인가.
+    private func isReturn(_ d: Deed) -> Bool { d.act == .regain || d.act == .idle && Rx.has(text[d.range], p.returns) }
+
+    /// 이름씨를 꾸미는 꼴의 풀이말인가(「산 운동화 · 결제된 돈 · 환불받은 돈」).
+    private func isModifying(_ d: Deed) -> Bool { Rx.has(text.word(d.at).text, p.modifying) }
 
     /// 바로 뒤의 일을 하려고 치른 값인가(「10만 원 주고 샀대」) — 사이에 딴 임자가 섰거나 번 돈이면(「5만 원 벌고 옷 샀다」) 아니다.
     private func isMeans(_ d: Deed, to next: Deed) -> Bool {
@@ -151,6 +162,8 @@ struct DoerReader {
             // 「가게가 나한테 3만 원 환불해 줬다」 · 「손님한테 3만 원 환불해 줬다」 — 돌려준 사람과 돌려받은 사람을 말했다
             if whom == .me || who == .other && whom == nil { return isHeard ? .notMine : .mine(.incoming) }
             if who == .me || whom == .other && who != .other { return .mine(.outgoing) }
+            // 「3만 원 환불해 줬어」 — 돌려준 쪽(「가게가 · 카드사에서」)을 대지 않았으면 내가 돌려준 것이다
+            if who == nil, !isHeard, !text.wordsBefore(d.at).contains(where: { Rx.has($0.text, p.sourced) }) { return .mine(.outgoing) }
         }
         // 「동생이 취직해서 나한테 10만 원 줬다」 — 나한테 온 일은 남이 한 일이다
         if whom == .me, who != .me, let way = d.act.theirs(toMe: true) { return .mine(Rx.has(text[d.range], p.enters) ? .incoming : way) }
