@@ -30,6 +30,8 @@ import Testing
 
     @Test func quoteBoughtElsewhereIsNotPaid() { #expect(!SpokenMoney.isMine("견적 40만 원 받고 다른 데서 샀다")) }
 
+    @Test(arguments: ["택시 안 타서 3만 원 굳었다", "점심 안 사 먹어서 만 원 굳음"]) func savedMoneyDidNotMove(_ s: String) { #expect(!SpokenMoney.isMine(s), "\(s)") }
+
     /// 거스름돈은 같은 곳의 거래에서만 빼고, 낱값은 값을 매긴 물건을 센 수만 곱한다.
     @Test(arguments: [
         ("편의점 가기 전에 카페에서 커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다", 30_000),
