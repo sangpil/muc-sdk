@@ -95,7 +95,7 @@ struct MoneyReader {
         if role == .unmoved { return d.parts.append(k) }
         if d.isShare, let at = d.at { return role == .cut ? adjust(k, at, role, &d) : take(k, role, &d) }
         // 「택시비 3만 원 냈다. 두 곳 몫을 합쳐 총 5만 원 냈다」 — 앞의 것까지 센 합인지 갈린다
-        if role == .total, d.at != nil, roles.isOwnSum(k) { return (d.value, d.isOver) = (nil, true) }
+        if role == .total, let at = d.at, !isNotMine(at), !roles.isBalance(at), roles.isOwnSum(k) { return (d.value, d.isOver) = (nil, true) }
         if role == .total, let at = d.at, !isTotal(k, of: at) { return d.parts.append(k) }
         if role == .total || role == .share && (!d.isOver || said[k - 1].goesOn && roles.isSplit(k)) { return take(k, role, &d) }
         guard !d.isOver else { return }
@@ -242,8 +242,9 @@ struct MoneyReader {
         if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) { return nil }
         // 「견적 200만 원 받고 절반만 결제했다」 — 치른 값은 견적보다 적고 말하지 않았다
         if roles.isQuote(k), Rx.has(text[said[k].rest], p.paidPart) { return nil }
-        // 「일당 10만 원인데 사흘 못 벌었다」 — 하루의 값일 뿐이다
-        if Rx.has(roles.lead(k), p.dayRate), Rx.has(text[said[k].rest], p.missedDays) { return nil }
+        // 「일당 10만 원인데 사흘 못 벌었다」 — 하루의 값일 뿐이다. 번 날을 따로 말했으면(「사흘 벌었고 이틀은 못 벌었다」) 그 날을 곱한다
+        if Rx.has(roles.lead(k), p.dayRate), let missed = Rx.first(text[said[k].rest], p.missedDays),
+           Rx.first(text[said[k].rest], p.dayCount).map({ $0.range.lowerBound >= missed.range.lowerBound }) ?? true { return nil }
         if let n = roles.days(k) { return v * Double(n) }
         guard roles.isEach(k) else { return v * Double(roles.rounds(k) ?? 1) }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다

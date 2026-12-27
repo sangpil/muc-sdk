@@ -69,10 +69,10 @@ struct MoneyText {
     /// `i` 바로 앞의 짧은 글 — `from` 앞으로는 가지 않는다.
     func before(_ i: Int, from: Int = 0) -> String { self[max(from, i - 12)..<i] }
 
-    /// `i` 앞의 글 — 문장의 처음이나 `from` 부터.
-    func lead(to i: Int, from: Int) -> String {
+    /// `i` 앞의 글 — 문장의 처음이나 `from` 부터, 길어도 `reach` 글자.
+    func lead(to i: Int, from: Int, reach: Int = Self.reach) -> String {
         var at = i
-        while at > max(from, i - Self.reach), !Sentence.ends(c, at - 1) { at -= 1 }
+        while at > max(from, i - reach), !Sentence.ends(c, at - 1) { at -= 1 }
         return self[at..<i]
     }
 

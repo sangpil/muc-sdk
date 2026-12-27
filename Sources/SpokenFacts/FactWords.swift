@@ -12,14 +12,14 @@ final class FactWords: Decodable, Sendable {
         let end, particle, unitEnd, rough, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
         let vagueLead, rangeLead, placeLeadNumber, amid, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, spelledGap, isWord: String
         let countLead, tallyWord, tallyLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
-        let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfPaid, piece: String
+        let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfAt, halfPaid, piece: String
         let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, pieceAside, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, bundleOff, vagueCount, clauseStop: String
         /// 금액 뒤의 말이 이르는 뜻.
         let asked, stated, costIs, yet, chippedIn, told, heard, called, from, swapped, portion, around, spanned, ofThing, talked, billed, among, cut: String
         let extra, landed, bound, short, shortUnsure, sized, doubt, leftover, balance, freed, remains, worth, spent, paying, balked, each: String
         /// 금액 앞의 말이 이르는 뜻.
         let tagLead, paidLead, toldLead, cameBack, shareLead, ownShare, meLead, meAlone, meAfter, burden, totalLead, addedTo, budgetLead, spentAll, included, debtLead, receivable, paidOff, splitLead: String
-        let drawLead, placeLead, thatPlace, notThere, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, pooled, tiedWord, lastWhom, meNamed, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
+        let drawLead, placeLead, pointed, thatPlace, notThere, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, pooled, tiedWord, lastWhom, meNamed, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
         let attached, versus, differs, shifted, gifted, outcome, onlyPaid, eachOnly, eachTimes, heads, head, struck, wondered, atLeast, countNext: String
         /// 깎은 몫.
         let change, changeLead, owed, unused, more, couponTail, cutLead, redeemed, saleLead, dropped, withheld, waived, uncut, missed, granted: String
@@ -32,7 +32,7 @@ final class FactWords: Decodable, Sendable {
         /// 돈이 움직인 일의 꼴이 끼워 쓰는 토막.
         let paidOut, gained, got, moneyNoun, incomeNoun, toYou, sum, sumThen, did, ahead, org, moved: String
         /// 일을 한 사람 · 받은 사람.
-        let me, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
+        let me, meWords, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let gave, allOf, upTo: String
         let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String

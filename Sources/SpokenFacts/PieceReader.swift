@@ -28,12 +28,15 @@ struct PieceReader {
         self.words = words
     }
 
-    /// 먼저 센 것이 값을 매긴 물건이 아니고 그 물건을 뒤에서 따로 셌으면(「형은 두 잔 샀고 나는 커피 한 잔」) 그 수다. 먼저 센 것이 사람의 것이 아니면(「점심 두 개랑 커피 한 잔」) 갈린다.
+    /// 남이 센 수(「형은 두 잔」) 뒤에서 내가 그 물건을 따로 셌으면(「나는 커피 한 잔」) 내 수다. 먼저 센 것에 그 물건을 이어 붙였으면(「점심 두 개랑 커피 한 잔」) 갈린다.
     private func recounted(_ at: Int) -> Pieces? {
         guard let thingName, !said[..<at].contains(where: { $0.hasPrefix(thingName) }) else { return nil }
         for j in said.indices.dropFirst(at + 1) where said[j] == thingName {
             guard let found = count(from: j + 1), found.at <= j + 2 else { continue }
-            return said[..<at].contains { PeopleReader.isPerson($0, words.people) } ? found.pieces : .unclear
+            if j == at + 1, words.people.with.contains(where: said[at].hasSuffix) { return .unclear }
+            let isOthers = said[..<at].contains { PeopleReader.subjectWord($0, words.people) != nil }
+            let isMine = said[max(0, j - 2)..<j].contains { Rx.has($0, words.patterns.meDoer) }
+            return isOthers && isMine ? found.pieces : nil
         }
         return nil
     }

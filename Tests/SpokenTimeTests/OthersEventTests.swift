@@ -81,7 +81,10 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
 
     /// 남을 가리키는 낱말은 함께 쓰는 사람 낱말과 이 읽개의 것 모두 같은 판정이다 — 그 사람의 사건은 날이 없고, 그 사람이 선 거리는 거리다.
     @Test func everyoneListedOwnsTheirOwnEvents() {
-        let people = PeopleWords.shared.kin + ["그녀", "걔", "얘", "쟤", "너", "너희", "팀장", "부장", "과장", "선생"]
+        let own = listed(Words.shared.patterns.othersPerson).filter { !PeopleWords.shared.kin.contains($0) }
+        #expect(own.count >= 8)
+        let people = PeopleWords.shared.kin + own + ["너", "너희"]
+        #expect(people.count > 40)
         for who in people {
             #expect(whose("\(who) 결혼할 때") == "ask:noExpression", "\(who)")
             #expect(whose("\(who) 퇴직 때") == "ask:noExpression", "\(who)")
