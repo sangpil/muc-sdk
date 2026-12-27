@@ -6,7 +6,7 @@ import SpokenBase
 //   해 없는 달 · 달과 날 · 계절 · 앞말 없는 요일 · 두 세기가 서는 두 자리 해는 시제로 정하지 않는다 — 지난 것 · (오늘을 품은 것) · 앞의 것을 후보로 묻고,
 //   부르는 쪽이 `.future` 를 넘기면 앞의 것으로 답한다. 시제는 말이 해를 정한 때(「this May」)와 어긋날 때 묻고 「in N days」 가 길이인지를 가르는 데만 쓴다.
 //   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절은 묻는다.
-//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 꼴만 읽는다.
+//   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 · 「starts + 요일」 꼴만 답하고, 그 밖의 자리는 후보로 묻기만 한다. 날짜를 함께 말한 명절은 때가 아니라 사건의 이름이다.
 
 struct EnglishTimeReader: LanguageTimeReader {
     func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading {

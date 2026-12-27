@@ -32,6 +32,8 @@
     "firstjob": "(?:(?:(?:i\\s+)?(?:started|got|landed)\\s+my\\s+first\\s+job|starting\\s+my\\s+first\\s+job|my\\s+first\\s+job){follower})",
     "move": "(?:(?:(?:we|i)\\s+moved(?!\\s+(?:out|back|on|away|up|down|in\\s+with|the|our|my|a))|the\\s+move){follower})",
     "event": "(?:{wedding}|{childbirth}|{retirement}|{enlist}|{discharge}|{university}|{firstjob}|{move})",
+    "holiday": "(?:christmas|xmas|easter|thanksgiving|halloween|new\\s+year'?s?(?:\\s+eve|\\s+day)?|valentine'?s(?:\\s+day)?|hanukkah|diwali|lunar\\s+new\\s+year|memorial\\s+day|labor\\s+day|independence\\s+day|mother'?s\\s+day|father'?s\\s+day)",
+    "nextword": "(?:i|we|my|our|the(?!\\s*\\d)|a|an|he|she|they|it|there|and|but|so|with|at|in|because|when|to|was|were|had|got|went|felt|will|turned|is)",
     "daterange": "(?:(?:the\\s+)?{daynum}\\s+(?:of\\s+)?{month}(?:,?\\s+{year})?|{month}\\s+{daynum}(?:,?\\s+{year})?|{month}(?:,?\\s+(?:of\\s+)?{year})?|{year}-\\d{1,2}-\\d{1,2}|{year})",
     "nowword": "(?:now\\b|today\\b|(?:the\\s+)?present\\b(?!\\s+(?!and\\s+counting\\b)[a-z]))"
   },
@@ -107,6 +109,7 @@
     { "kind": "skip", "shape": "\\b(?:never|don't|doesn't|didn't|won't|wouldn't|can't|not)\\s+last\\b(?!\\s+(?:week|month|year|night|summer|winter|spring|fall|autumn|{weekday}|{month}))" },
     { "kind": "poison", "shape": "\\bhalf\\s+(?:an?\\s+)?(?:day|week|month|year)s?\\b|\\b(?:day|week|month|year)s?\\s+and\\s+a\\s+half\\b|\\band\\s+a\\s+half\\s+(?:days?|weeks?|months?|years?)\\b|\\d\\.\\d+\\s*(?:days?|weeks?|months?|years?)\\b|(?:^|\\s)-\\d+\\s*(?:days?|weeks?|months?|years?)\\b" },
     { "kind": "poison", "shape": "\\b{num}\\s+(?:or|to)\\s+{num}\\s+(?:days?|weeks?|months?|years?)\\b|\\b\\d+\\s*-\\s*\\d+\\s+(?:days?|weeks?|months?|years?)\\b|\\b(?:day|week|month|year)s?\\s+or\\s+(?:two|so)\\b" },
+    { "kind": "poison", "shape": "\\bturn(?:s|ed|ing)?\\s+(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\\s+{ones}\\s+{unit}\\s+(?:ago|back|from\\s+(?:now|today))\\b" },
     { "kind": "poison", "shape": "\\b(?:more|less|longer|shorter)\\s+than\\s+{num}\\b|\\b(?:at\\s+least|over|up\\s+to)\\s+{num}\\s+(?:days?|weeks?|months?|years?)\\s+(?:ago|back)\\b" },
     { "kind": "poison", "shape": "\\b(?:early|mid|late|later|earlier)\\s+(?:in|on\\s+in)\\s+(?:the\\s+)?(?=(?:{month}|{year}|'?\\d0s|last\\b|this\\b|next\\b|{season}))" },
     { "kind": "poison", "shape": "\\b(?:later|earlier|end|beginning|start|rest|middle)\\s+(?:in\\s+|of\\s+|on\\s+in\\s+)?(?:this|last|next)\\s+(?:week|weekend|month|year|{seasonword}|{month})\\b" },
@@ -114,10 +117,12 @@
     { "kind": "poison", "shape": "\\b{num}\\s+{unit}\\s*(?:,|and|plus)?\\s+(?:and\\s+)?{num}\\s+{unit}" },
     { "kind": "skip", "shape": "\\b(?:first|only|biggest|best|worst)\\b[^,.;!?]{0,30}?\\bin\\s+{num}\\s+(?:days?|weeks?|months?|years?|decades?)\\b" },
     { "kind": "comparison", "shape": "\\b(?:than|compared\\s+(?:to|with)|same\\s+as|as\\s+(?!of\\b)\\w+\\s+as|versus|vs)\\b\\.?|\\blike(?=\\s+(?:last|yesterday|the\\s+(?:last|old)|in\\s+\\d|(?:19|20)\\d\\d))" },
-    { "kind": "poison", "shape": "\\b(?:wasn'?t|isn'?t|weren'?t|not|never)\\s+(?:until\\s+)?(?:yesterday|today|tonight|tomorrow|last\\s+[a-z]+|next\\s+[a-z]+|this\\s+(?:week|month|year|morning|weekend)|on\\s+{weekday}|in\\s+{month}|in\\s+{year})\\b" },
+    { "kind": "poison", "shape": "\\b(?:wasn'?t|isn'?t|weren'?t|not|never)\\s+(?:until\\s+|even\\s+)?(?:{num}\\s+{unit}\\s+(?:ago|back|from\\s+(?:now|today))|yesterday|today|tonight|tomorrow|last\\s+[a-z]+|next\\s+[a-z]+|this\\s+(?:week|month|year|morning|weekend)|on\\s+{weekday}|in\\s+{month}|in\\s+{year})\\b" },
     { "kind": "poison", "shape": "\\b(?:hundred|thousand|million|dozen)s?\\b[^,.;!?]{0,25}?\\b(?:days?|weeks?|months?|years?)\\b|\\b{numword}\\s*(?:,|and|or|to)\\s*{numword}\\s+(?:days?|weeks?|months?|years?)\\b|\\b\\d{1,3}\\s*(?:or|to|and|-)\\s*\\d{1,3}\\s+(?:days?|weeks?|months?|years?)\\b" },
     { "kind": "poison", "shape": "\\bin\\s+{month}\\s+\\d{1,2}(?:st|nd|rd|th)?(?=\\s+(?!(?:i|we|my|our|he|she|they|the|a|an|was|is|has|had|as|its|his|this|yes|and|but|so|or|to|in|at|on|for|with|finally|when|of|it|there|mom|mum|dad)\\b)[a-z]+\\b)|\\blast\\s+(?:month|year)\\s+of\\b|\\b(?:first|final)\\s+(?:month|year|week)\\s+of\\b" },
     { "kind": "skip", "shape": "\\b(?:this|that|it|which)\\s+may(?=\\s+(?!(?:i|we|he|she|they|my|our|and|but|so|was|is|will|the|yesterday|today|last|next|this|of)\\b)[a-z]+\\b)" },
+    { "kind": "skip", "shape": "(?<!\\b(?:last|this|next|past|previous|coming|every|each|that|since|until|till|by|before|after|during|around|over)\\s)\\b{holiday}\\b(?=(?:\\s+(?!(?:and|but|or|so|then|when|while|after|before|until|till|since|from|to|not|never|[a-z]+n't)\\b)[a-z'-]+){0,4}?\\s+(?:on|is|was)\\s+(?:the\\s+)?(?:{month}\\s+{daynum}|{daynum}\\s+(?:of\\s+)?{month}|\\d{1,2}/\\d{1,2}\\b))" },
+    { "kind": "skip", "shape": "\\b(?:(?:favou?rite|best|worst|busiest)\\s+day(?:\\s+of\\s+(?:the|my)\\s+week)?|names?)\\s+(?:is|was)\\s+{weekday}" },
     { "kind": "recurring", "shape": "\\b(?:(?:every|each)\\s+(?:(?:single|other|few|second|couple\\s+of)\\s+|(?:\\d+|{numword})\\s+)?(?:(?:{timeunit})(?!\\s+of\\b)(?:\\s+(?:night|morning|afternoon|evening))?)|every\\s+time|every\\s+now\\s+and\\s+then|(?:every\\s+)?once\\s+in\\s+a\\s+while|usually|habitually)\\b|(?<!\\b(?:am|is|are|be|being|get|getting|got)\\s)(?<!'(?:m|re)\\s)\\bused\\s+to(?!\\s+be\\b)\\b|\\b(?:on\\s+weekends|weekly|daily|monthly|annually|yearly|often|regularly|(?:on\\s+)?(?:mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)|(?:once|twice|{numword}\\s+times|\\d+\\s+times)\\s+(?:a|per|every)\\s+(?:day|week|month|year)|on\\s+the\\s+(?:first|1st)\\s+of\\s+(?:the|every|each)\\s+month|\\d+[- ]year\\s+tradition)\\b" },
 
     { "kind": "recurringOther", "shape": "\\b(?:every|each)\\s+(?!(?:other|of)\\b)[a-z]+\\b" },
@@ -153,7 +158,7 @@
 
     { "kind": "dayRange", "shape": "(?<!\\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\\.?\\s{0,3})\\b(?:from\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:to|-|until|through)\\s*(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?({month})(?:,?\\s+({year}))?" },
     { "kind": "monthDayRange", "shape": "\\b(?:from\\s+)?({month})\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:to|-|until|through)\\s*(\\d{1,2})(?:st|nd|rd|th)?(?![\\d/a-z])(?!\\s+(?:of\\s+)?{month})(?:,?\\s+({year}))?" },
-    { "kind": "range", "shape": "\\bfrom\\s+({daterange})\\s+(?:to|until|till|through|-)\\s+({daterange}|{nowword})" },
+    { "kind": "range", "shape": "\\bfrom\\s+({daterange})\\s+(?:(?:(?:right|all\\s+the\\s+way)\\s+)?(?:up\\s+)?(?:to|until|till|through)|-)\\s+({daterange}|{nowword})" },
     { "kind": "range", "shape": "\\bbetween\\s+({daterange})\\s+and\\s+({daterange}|{nowword})" },
     { "kind": "range", "value": 1, "shape": "(?<![\\d/-])\\b({daterange})\\s*(?:-|to)\\s*({daterange}|{nowword})(?![\\d/-])" },
 
@@ -202,12 +207,15 @@
     { "kind": "school", "rule": "schoolStage", "shape": "\\b(?:in|during|at|through|back\\s+in|while\\s+in)\\s+(?:high\\s+school|middle\\s+school|elementary(?:\\s+school)?|grade\\s+school|college|uni|university)\\b|\\b(?:high\\s+school|middle\\s+school|elementary\\s+school|college)\\s+(?:was|days)\\b" },
     { "kind": "childhood", "shape": "\\b(?:as\\s+a\\s+(?:kid|child|little\\s+(?:kid|girl|boy)|teen|teenager)|when\\s+i\\s+was\\s+(?:a\\s+)?(?:kid|child|little|young|small|baby|teen|teenager)(?:\\s+(?:girl|boy|kid))?|(?:in|during)\\s+(?:my\\s+)?childhood|growing\\s+up)\\b" },
 
+    { "kind": "vague", "shape": "\\bwithin\\s+(?:(?:about|the\\s+next)\\s+)?{num}\\s+{unit}\\s+from\\s+(?:now|today)\\b" },
+    { "kind": "poison", "shape": "\\b(?:have|has|had|got|gets?|gives?|gave|given|needs?|needed|takes?|took|at\\s+least|over|under|up\\s+to)\\s+(?:(?:me|us|you|him|her|them|only|about|just|another)\\s+){0,2}{num}\\s+{unit}\\s+from\\s+(?:now|today)\\b" },
+    { "kind": "fromNow", "shape": "\\b({num})\\s+((?:days?|weeks?|wks?)\\b)\\s+from\\s+today\\b" },
     { "kind": "offsetDay", "value": 0, "shape": "\\b(?:(?:early|late)\\s+)?(?:today|tonight|this\\s+(?:morning|afternoon|evening)|2day|tonite)\\b" },
     { "kind": "offsetDay", "value": -1, "shape": "\\b(?:(?:early|late)\\s+)?(?:(?:yesterday|yday|yest)(?:\\s+(?:morning|afternoon|evening|night))?|last\\s+(?:night|evening))\\b" },
     { "kind": "offsetDay", "value": 1, "shape": "\\b(?:(?:early|late)\\s+)?(?:tomorrow|tmrw|tmr|2moro)(?:\\s+(?:morning|afternoon|evening|night))?\\b" },
 
     { "kind": "agoUnits", "shape": "\\b({num})\\s+({unit})\\s+(?:ago|back)\\b" },
-    { "kind": "fromNow", "shape": "\\b({num})\\s+({unit})\\s+from\\s+(?:now|today)\\b" },
+    { "kind": "fromNow", "shape": "\\b({num})\\s+({unit})\\s+from\\s+now\\b" },
     { "kind": "vague", "direction": "past", "shape": "\\b(?:days|weeks|months|years|ages|decades)\\s+(?:ago|back)\\b" },
     { "kind": "inUnits", "shape": "\\bin\\s+({num})\\s+({unit})(?:'?\\s+time)?\\b(?!\\s+(?:of|ago|before|after|later|time))" },
 
@@ -217,7 +225,9 @@
     { "kind": "weekday", "value": 0, "shape": "\\b(?:on\\s+)?this\\s+({weekday})(?:\\s+{timeofday})?" },
     { "kind": "weekday", "value": 1, "shape": "\\b(?:on\\s+)?next\\s+({weekday})(?:\\s+{timeofday})?" },
 
-    { "kind": "weekday", "value": 3, "shape": "(?<!\\x{0}[\\s,]{0,3})(?:^\\s*(?:on\\s+)?|\\bon\\s+)({weekday})(?:\\s+{timeofday})?(?![\\s,]*\\x{0})(?=\\s*$|\\s*[,.;:!?()]|\\s+-|\\s+(?:i|we|my|our|the(?!\\s*\\d)|a|an|he|she|they|it|there|and|but|so|with|at|in|because|when|to|was|were|had|got|went|felt|will|turned|is)\\b)" },
+    { "kind": "weekday", "value": 3, "shape": "(?<!\\x{0}[\\s,]{0,3})(?:^\\s*(?:on\\s+)?|\\bon\\s+)({weekday})(?:\\s+{timeofday})?(?![\\s,]*\\x{0})(?=\\s*$|\\s*[,.;:!?()]|\\s+-|\\s+{nextword}\\b)" },
+    { "kind": "weekday", "value": 4, "shape": "(?<=\\b(?:(?:starts?|starting|begins?|beginning|opens?|opening|reopens?|closes?|closing|ends?|ending|finish(?:es)?|leaves?|leaving|arrives?|arriving|comes?|coming|goes|going|lands?|landing|fly|flies|flying|departs?|returns?|returning|resumes?|launches|launching|moves?|moving|is|are|due)(?:\\s{1,3}(?:in|out|off|up|back|home|again|over|down))?)\\s{1,3})({weekday})(?:\\s+{timeofday})?(?![\\s,]*\\x{0})(?=\\s*$|\\s*[,.;:!?()]|\\s+-|\\s+{nextword}\\b)" },
+    { "kind": "weekday", "value": 5, "shape": "(?<!\\x{0}[\\s,]{0,3})(?<![\\w'/-])(?:(?<=\\bmake\\s{1,3}that\\s{1,3})|(?<!\\b(?:the|a|an|my|our|his|her|their|your|its|this|that|these|those|every|each|any|some|one|no|another|first|second|third|fourth|last|next|past|coming|previous|following|other|only|same|such|since|until|till|by|before|after|from|to|of|for|about|between|through|thru|during|near|than|like|as|vs|or|nor|except|besides|into|over|on|not|black|good|easter|ash|fat|cyber|palm|super|bowl|giving|holy|maundy|shrove|casual|throwback|taco|sunny|rainy|snowy|lazy|busy|quiet|perfect|typical|normal|average|regular|free|meatless|manic|bloody|freaky|ruby|business|whole|entire|all|happy|tgi|love|loved|hate|hated|miss|missed|liked|enjoy|enjoyed|dread|dreaded|prefer|called|named)\\s{1,3}))({weekday})(?:\\s+{timeofday})?(?![\\s,]*\\x{0})(?=\\s*$|\\s*[,.;:!?()]|\\s+-|\\s+(?:{nextword}|on(?!\\s+(?:the\\s+)?(?:{month}|\\d))|for|from|by|around|again|finally|just|then|too)\\b)" },
     { "kind": "weekend", "value": -1, "shape": "\\b(?:last|this\\s+past)\\s+weekend\\b" },
     { "kind": "weekend", "value": 0, "shape": "\\bthis\\s+weekend\\b" },
     { "kind": "weekend", "value": 1, "shape": "\\bnext\\s+weekend\\b" },
@@ -273,7 +283,7 @@
     "\\b(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)\\b|\\b(?:last|next|this|on)\\s+(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\\b",
     "\\b(?:last|next|this|in|the|of|early|late|mid|that|every|each|during|since|until|by|before|after|past|coming|one|{numword})[- ]+(?:spring|summer|fall|autumn|winter)s?\\b|\\b(?:spring|summer|fall|autumn|winter)\\s+(?:of\\s+)?(?:(?:19|20)\\d\\d|before|after|break|vacation|holidays?)\\b",
     "\\b(?:this|last|that|the|next|previous|every|each|tomorrow|yesterday|one)\\s+(?:night|morning|evening|afternoon)\\b",
-    "\\b(?:at|on|for|last|this|next|around|over|before|after|since|until|by|during|till)\\s+(?:christmas|xmas|easter|thanksgiving|halloween|new\\s+year'?s?(?:\\s+eve|\\s+day)?|valentine'?s(?:\\s+day)?|hanukkah|diwali|lunar\\s+new\\s+year|memorial\\s+day|labor\\s+day|independence\\s+day|mother'?s\\s+day|father'?s\\s+day)\\b",
+    "\\b(?:at|on|for|last|this|next|around|over|before|after|since|until|by|during|till)\\s+{holiday}\\b",
     "\\b(?:my|on|for|at)\\s+(?:\\w+\\s+)?(?:birthday|anniversary)\\b",
     "\\b(?:in|during|at|through|while\\s+in)\\s+(?:high\\s+school|college|uni|university)\\b|\\b(?:my|his|her|their|the|early|mid|late)[- ]+(?:teens|twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\\b",
     "\\b(?:christmas|xmas|easter|thanksgiving|halloween|hanukkah|diwali|new\\s+year'?s(?:\\s+eve|\\s+day)?|valentine'?s(?:\\s+day)?)\\b(?!\\s+(?:tree|trees|lights?|cards?|music|songs?|decorations?|presents?|gifts?|cookies?|sweaters?|eggs?|bunny|costumes?|candy|movies?|markets?|jumper|pudding)\\b)",

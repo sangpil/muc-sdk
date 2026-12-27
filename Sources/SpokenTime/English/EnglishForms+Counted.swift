@@ -51,10 +51,13 @@ extension EnglishParse {
         case 1:
             let near = dates.weekdayAfter(target), nextWeek = week.adding(.day, 7 + target)
             choose(near == nextWeek ? [one(near)] : [one(near), one(nextWeek)], rule, range, definite: true)
-        case 3:
-            // 앞말 없는 요일 — 지난 것 · 오늘 · 앞의 것을 함께 낸다
+        case 3, 4, 5:
+            // 앞말 없는 요일 — 지난 것 · 오늘 · 앞의 것을 함께 낸다. 문장 안의 요일(4 = 「starts + 요일」 · 5 = 그 밖)은 되풀이 · 끝 없는 때의 요일일 수 있으면 읽지 않고,
+            // 앞일로 부르면 4 만 답한다 — 읽지 않은 요일은 남은 때 낱말로 묻는다
+            guard way == 3 || !recurring && !otherHabit && vagues.isEmpty && (way == 4 || !callerFuture) else { return }
             let found = (callerFuture ? [] : [dates.weekdayBefore(target)]) + (t.weekday == target ? [t] : []) + [dates.weekdayAfter(target)]
             choose(found.map(one), rule, range, definite: true)
+            finds[finds.count - 1].isInside = way > 3
         default:
             let here = week.adding(.day, target)
             guard !(direction == .past && here > t), !(direction == .future && here < t) else { return unclear(range) }

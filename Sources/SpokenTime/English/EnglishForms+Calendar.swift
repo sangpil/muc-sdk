@@ -31,7 +31,8 @@ extension EnglishParse {
         case .monthBare:
             guard let m = words.month(g[0]) else { return }
             if plain.string(range).range(of: words.frame.sinceWord, options: .regularExpression) != nil {
-                add(span(dates.latestMonth(m), .absolute), range)
+                guard let last = dates.latest({ DateMath.month($0, m) }) else { return }
+                add(span(last, .absolute), range)
             } else {
                 choose(nearest { DateMath.month($0, m) }, .absolute, range)
             }

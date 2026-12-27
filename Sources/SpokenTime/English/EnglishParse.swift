@@ -23,6 +23,8 @@ struct EnglishFind: Sendable {
     var tail: (CivilDay, CivilDay)?
     /// 「지금까지」로 열린 구간.
     var open = false
+    /// 문장 안의 앞말 없는 요일 — 다른 때가 함께 서면 그 때에 딸린 요일일 수 있다.
+    var isInside = false
     /// 구간의 B 를 해 없이 말했으면 말한 달 · 날 — 끝 날은 받은 시작의 해에서 잇는다.
     var yearless: (month: Int?, day: Int?)?
 
@@ -87,6 +89,8 @@ struct EnglishParse {
 
     private mutating func settle() {
         dropCorrected()
+        // 「last week the furnace died Tuesday」 — 지난주의 화요일이지 지금에 가까운 화요일이 아니다
+        if finds.contains(where: \.isInside), !finds.allSatisfy(\.isInside) { blocked = true }
         applyModifiers()
         dropBackground()
     }

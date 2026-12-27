@@ -119,6 +119,88 @@ extension EnglishReadingTests {
         #expect(english("I started piano at age 6.", "born").hasSuffix("age none"))
     }
 
+    /// 「N days from today」 는 오늘이 아니라 거기서 센 날이다 — 달 · 해는 하루인지 그 달 · 해인지 몰라 묻고, 길이 · 마감은 날이 아니다.
+    @Test func countedFromToday() {
+        expect([
+            ("Three days from today we leave.", exactly("2040-10-13")),
+            ("Two weeks from today is the recital.", exactly("2040-10-24")),
+            ("90 days from today the permit runs out.", exactly("2041-01-08")),
+            ("About a week from today we sow.", "2040-10-17..2040-10-17 exact relative soft"),
+            ("A month from today I retire.", "ask:conflict"),
+            ("We have three days from today to finish.", "ask:conflict"),
+            ("We need at least two weeks from now.", "ask:conflict"),
+            ("The shop is shut for three days from today.", "ask:conflict"),
+            ("Three days from today's fair we leave.", "ask:conflict"),
+            ("It is not three weeks from today but four.", "ask:conflict"),
+            ("My son turns twenty two weeks from today.", "ask:conflict"),
+            ("My dad turned sixty two weeks ago.", "ask:conflict"),
+            ("We finish within two weeks from now.", "ask:unbounded"),
+            ("We finish by two weeks from today.", "ask:unbounded"),
+        ])
+    }
+
+    /// 「지금까지」 온 때의 시작은 오늘을 넘지 않는 가장 가까운 것이다 — 말한 날이 올해 아직 오지 않았으면 지난해의 것.
+    @Test func openRangesStartAtTheLatestOne() {
+        expect([
+            ("From May 3 until today I slept badly.", "2039-05-03..2040-05-01 year absolute none"),
+            ("I slept badly between May 3 and now.", "2039-05-03..2040-05-01 year absolute none"),
+            ("From May until today it rained.", exactly("2040-05-01", "absolute")),
+            ("I wore the sling from Dec 14 right up to today.", "2039-12-14..2040-05-01 year absolute none"),
+        ], now: "2040-05-01")
+        expect([("From May 3 until today I slept badly.", exactly("2040-05-03", "absolute"))], now: "2040-05-03")
+        expect([("The pump ran from February 29 until today.", "2040-02-29..2042-10-10 period absolute none")], now: "2042-10-10")
+        expect([("The pump ran from February 30 until today.", "ask:conflict"), ("The pump ran from May 3, 2041 until today.", "ask:conflict")])
+        let now = day("2040-05-01"), said = "From May 3 until today I slept badly."
+        let start = SpokenReading.day(said, language: "en", now: now, zone: zone)
+        #expect(start.map(shown) == "2039-05-03 exact")
+        #expect(SpokenReading.ending(said, language: "en", start: start, now: now, zone: zone).map { "\(shown($0.day)) \($0.basis.rawValue)" } == "2040-05-01 exact now")
+    }
+
+    /// 날짜를 함께 말한 명절은 때가 아니라 사건의 이름이다 — 날짜를 말하지 않았거나 다른 일의 날짜면 묻는다.
+    @Test func aHolidayWithItsDate() {
+        expect([
+            ("We're hosting Thanksgiving on November 26th.", "ask:conflict{2039-11-26..2039-11-26,2040-11-26..2040-11-26}"),
+            ("The Halloween party is October 30.", "ask:conflict{2039-10-30..2039-10-30,2040-10-30..2040-10-30}"),
+            ("We hosted Thanksgiving on November 24, 2039.", exactly("2039-11-24", "absolute")),
+            ("Our Lunar New Year dinner on January 24, 2039 went well.", exactly("2039-01-24", "absolute")),
+            ("Last Thanksgiving on November 24 we hosted.", "ask:conflict"),
+            ("We met at Christmas and moved in on May 3, 2039.", "ask:conflict"),
+            ("We left after Thanksgiving on November 28, 2039.", "ask:conflict"),
+            ("Thanksgiving isn't on November 26, 2039.", "ask:conflict"),
+            ("We visit at Christmas.", "ask:conflict"),
+        ])
+        #expect(english("We're hosting Thanksgiving on November 26th.", direction: .future) == exactly("2040-11-26", "absolute"))
+    }
+
+    /// 문장 안의 요일 — 지난 것과 앞의 것을 후보로 묻는다. 이름 · 되풀이 · 상한 · 날짜에 붙은 요일은 후보를 내지 않는다.
+    @Test func weekdaysInsideASentence() {
+        let monday = "ask:conflict{2040-10-08..2040-10-08,2040-10-15..2040-10-15}"
+        let tuesday = "ask:conflict{2040-10-09..2040-10-09,2040-10-16..2040-10-16}"
+        expect([
+            ("My second year at the mill starts Monday.", monday), ("Got stung Monday on the way to the barn.", monday),
+            ("The furnace died Tuesday night and we slept in hats.", tuesday), ("We met on Monday - I mean Tuesday.", tuesday),
+            ("We saw the otters on Monday, sorry, Tuesday, it was Tuesday.", tuesday), ("We met Friday, make that Tuesday.", tuesday),
+            ("We usually swim Monday.", "recurring"),
+        ])
+        for sentence in [
+            "Black Friday was busy.", "Friday the 13th was scary.", "Friday prayers were quiet.", "The stall is open Monday to Friday.", "I love Friday.",
+            "Since Monday we have been sick.", "The fair opens Monday, May 3.", "The class starts Monday mornings.", "We left the Monday after the fair.",
+            "Last week the furnace died Tuesday night.", "We flew in on May 3, 2019 and left Monday.",
+        ] {
+            #expect(english(sentence) == "ask:conflict", "\(sentence)")
+        }
+    }
+
+    /// 부르는 쪽이 `.future` 를 넘기면 「starts + 요일」 만 답한다 — 그 밖의 자리는 지난 일일 수 있어 묻는다.
+    @Test func weekdaysInsideASentenceAhead() {
+        for (sentence, expected) in [
+            ("The class starts Monday.", exactly("2040-10-15")), ("Mom flies in Friday so I'm cleaning.", exactly("2040-10-12")), ("The fair is Saturday.", exactly("2040-10-13")),
+            ("The furnace died Tuesday night.", "ask:conflict"), ("We met last week, I mean Tuesday.", "ask:conflict"), ("My favorite day is Friday.", "ask:noExpression"),
+        ] {
+            #expect(english(sentence, direction: .future) == expected, "\(sentence)")
+        }
+    }
+
     /// 해 · 달 · 계절 · 주말의 경계.
     @Test func boundaries() {
         expect([
