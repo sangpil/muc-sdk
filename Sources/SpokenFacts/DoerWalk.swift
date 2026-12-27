@@ -18,7 +18,7 @@ extension DoerReader {
         var isPlain = true, isSent = false
         /// 마디를 잇는 말을 지났다 · 쉼표나 남의 말을 듣고 한 까닭(「배고프다고 해서 · 춥다니까」)을 지났다 — 그 너머의 임자는 건넨 사람이 아니다.
         var isJoined = false, isCut = false
-        /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …데 · …지만 · …고」 · 「서」 없이 이은 말. 「고마워서 · 미안해서」는 치지 않는다.
+        /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …데 · …지만」 · 「끝나고 · 졸업하고」 · 「서」 없이 이은 말. 「고마워서 · 미안해서」는 치지 않는다.
         var isSince = false, isSighted = false, isLoose = false
         var isClaused: Bool { isSince || isSighted || isLoose }
         /// 바로 지난 낱말 · 풀이말까지 사이에 선, 임자를 앞에 둔 꾸미는 말(「부탁한 · 사 온」).
@@ -273,7 +273,7 @@ extension DoerReader {
         passed.isSince = passed.isSince || isNeeded || isSince(w.text) || !isNext && !isSpoken && Self.isLinked(w.text, p) && deeds.said(in: w.range).isEmpty
         passed.isSighted = passed.isSighted || Rx.has(w.text, p.sawEnd)
         // 「아들이 시험 끝나고 타고 오라고」 — 손아래 사람이 한 일에 「…고」로 이은 말도 까닭과 같다
-        let isThen = Rx.has(w.text, p.eventThen) || !isSpoken && Rx.has(w.text, p.carries) && Rx.has(w.text, p.thenEnd)
+        let isThen = Rx.has(w.text, p.eventThen) || !isSpoken && Rx.has(w.text, p.thenEnd)
         passed.isLoose = passed.isLoose || isThen || Rx.has(w.text, p.looseEnd)
     }
 
