@@ -3,7 +3,15 @@ import SpokenBase
 
 /// 값표 뒤의 개수(「…짜리 양말 두 켤레」)를 읽는 손.
 struct PieceReader {
-    enum Pieces: Equatable { case none, unclear, count(Int) }
+    enum Pieces: Equatable {
+        case none, unclear, count(Int)
+        /// 잰 값에 곱할 수 — 수가 아니라 잰 크기다(100g 에 얼마이면 500g 은 다섯 곱이다).
+        enum Measured: Equatable { case unclear, times(Double) }
+        /// 똑같이 나눈 몫 — 절반이거나 갈린다.
+        enum Share: Equatable { case unclear, half }
+        /// 남과 나란히 말한 내 것 — 산 개수이거나 사지 않았다.
+        enum Mine: Equatable { case bought(Int), notBought }
+    }
 
     /// 값표와 개수 사이에 서는 낱말의 수 — 더 멀면 다른 것의 개수다.
     private static let reach = 4

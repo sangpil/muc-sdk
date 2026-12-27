@@ -61,7 +61,7 @@ struct DoerReader {
             let isNamed = said.indices.contains { i in
                 name.map(said[i].hasPrefix) == true || i > 0 && said[i].hasPrefix(unit) && (NumberWords.shared.native(said[i - 1]) ?? Int(said[i - 1])) != nil
             }
-            if [.pay, .buy].contains(d.act), isNamed, !isUnreal(d), doer(of: d) == .me { return .mine(d.act.mine) }
+            if [.pay, .buy].contains(d.act), isNamed, !isUnreal(d), !isAsked(d), doer(of: d) == .me { return .mine(d.act.mine) }
         }
         return nil
     }
@@ -100,15 +100,9 @@ struct DoerReader {
         return text.wordsBefore(d.at).contains { $0.text.contains(him) && !Rx.has($0.text, p.toWhom) }
     }
 
-    /// 아직 하지 않은 일인가(「내기 전에 · 갚으려고 · 받았어야 했는데」).
-    private func isUnreal(_ d: Deed) -> Bool {
-        let after = text.after(d.range.upperBound)
-        return d.act != .idle && (Rx.has(after, p.unreal) || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal))
-    }
-
     /// 그 자리에서 뜻을 정하는 일 — 하지 않은 일(「사려다」)은 건너뛰고, 때를 말한 일(「월급 들어오자마자 돌려줌」)과 마음만 먹은 일(「고민하다가 샀다 · 안 사려다 샀다」)은 다른 일이 없을 때만 본다.
     func deed(in area: Range<Int>) -> Deed? {
-        var aside: Deed?, wavered: Deed?
+        var aside: Deed?, asked: Deed?, wavered: Deed?
         let near = deeds.said(in: area)
         for (k, d) in zip(near.indices, near) {
             let after = text.after(d.range.upperBound), isAnd = Rx.has(text.after(d.at), p.andThen)
@@ -117,6 +111,15 @@ struct DoerReader {
                 continue
             }
             if isUnreal(d) { continue }
+            if isAsked(d) {
+                asked = asked ?? d
+                continue
+            }
+            // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
+            if isModifying(d), near[(k + 1)...].contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) {
+                aside = aside ?? d
+                continue
+            }
             // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
             if Rx.has(text[d.range], p.costIs), Rx.has(after, p.yet), near[(k + 1)...].contains(where: { [.pay, .give].contains($0.act) && doer(of: $0) == .other }) {
                 aside = aside ?? d
@@ -130,7 +133,7 @@ struct DoerReader {
             }
             return d
         }
-        return aside ?? wavered
+        return aside ?? asked ?? wavered
     }
 
     /// 바로 뒤의 일을 하려고 치른 값인가(「10만 원 주고 샀대」) — 사이에 딴 임자가 섰거나 번 돈이면(「5만 원 벌고 옷 샀다」) 아니다.
@@ -146,11 +149,15 @@ struct DoerReader {
 
     private func judge(_ d: Deed, _ who: Who?, _ whom: Who?) -> Verdict {
         guard d.act.moves else { return .notMine }
+        if isAsked(d) { return who == .other ? .notMine : .mine(.unknown) }
         let isHeard = Rx.has(text.after(d.at), p.hearsay)
         if d.act == .regain, Rx.has(text.after(d.range.upperBound), p.refunds) {
             // 「가게가 나한테 3만 원 환불해 줬다」 · 「손님한테 3만 원 환불해 줬다」 — 돌려준 사람과 돌려받은 사람을 말했다
             if whom == .me || who == .other && whom == nil { return isHeard ? .notMine : .mine(.incoming) }
             if who == .me || whom == .other && who != .other { return .mine(.outgoing) }
+            // 「3만 원 환불해 줬어」 — 금액 말고는 앞선 말 없이 잘라 말하면 내가 돌려준 것이다
+            if who == nil, !isHeard, Rx.has(text.after(d.range.upperBound), p.refundedFlat), isBare(before: d),
+               !text.wordsBefore(d.at).contains(where: { Rx.has($0.text, p.sourced) }) { return .mine(.outgoing) }
         }
         // 「동생이 취직해서 나한테 10만 원 줬다」 — 나한테 온 일은 남이 한 일이다
         if whom == .me, who != .me, let way = d.act.theirs(toMe: true) { return .mine(Rx.has(text[d.range], p.enters) ? .incoming : way) }
@@ -218,9 +225,9 @@ struct DoerReader {
         // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다
         for (k, w) in before.enumerated() where !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
             defer { next = w.text }
-            // 「우리 가족이 냈다」
+            // 「우리 가족이 냈다」는 나이고, 「나 대신 · 내 줬어」의 나는 내는 일을 한 사람이 아니다
             let isUs = Rx.has(w.text, p.usAs) && k + 1 < before.count && Rx.has(before[k + 1].text, p.us)
-            let isMe = isUs || Rx.has(w.text, p.meDoer), isModified = Rx.has(next, p.relative)
+            let isMe = isUs || Rx.has(w.text, p.meDoer) && !Rx.has(text.after(w.range.lowerBound), p.forMe), isModified = Rx.has(next, p.relative)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다
             if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : .me }
             if Rx.has(next, p.thanks), Rx.has(w.text, p.reasoned) {

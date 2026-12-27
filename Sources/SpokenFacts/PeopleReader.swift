@@ -182,7 +182,7 @@ struct PeopleReader {
         // 「진호 대리랑 · 희영 과장님이」 — 직함 앞의 흔한 이름
         if i > 0, goesOn(i - 1), isRank(said[i].text) {
             let n = Self.called(said[i - 1].text, w)
-            if Self.isGivenName(n, w) || Self.hasGivenName(n, w) { return n }
+            if Self.isGivenName(n, w) || Self.hasGivenName(n, w) || w.namesToo.contains(n) && !w.actions.contains(n) { return n }
         }
         guard let kin = kin(at: i), isTitle(kin.word) else { return nil }
         return nameBefore(i, sure: false)

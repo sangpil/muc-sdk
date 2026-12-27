@@ -18,8 +18,9 @@ enum Role {
 }
 
 /// 금액마다 한 번만 짓는 앞뒤의 글과 맡은 뜻 — 여러 손이 거듭 묻는다.
-private final class Kept {
+final class Kept {
     var after: [Int: String] = [:], lead: [Int: String] = [:], role: [Int: Role] = [:]
+    var mine: [Int: PieceReader.Pieces.Mine?] = [:], measured: [Int: PieceReader.Pieces.Measured?] = [:]
 }
 
 /// 금액마다 앞뒤의 말에서 맡은 뜻을 읽는 손.
@@ -31,7 +32,7 @@ struct RoleReader {
 
     let text: MoneyText
     let said: [Told]
-    private let kept = Kept()
+    let kept = Kept()
     var p: FactWords.Patterns { text.p }
 
     init(text: MoneyText, said: [Told]) { (self.text, self.said) = (text, said) }
