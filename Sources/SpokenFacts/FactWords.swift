@@ -42,6 +42,7 @@ final class FactWords: Decodable, Sendable {
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct Acting: Decodable, Sendable { let act: Act; let pattern: String }
     final class People: Decodable, Sendable {
+        /// 사람 낱말 — 말을 읽는 모듈이 함께 쓰는 표(`PeopleWords`)에 이 모듈만의 것(자원의 `people.kin` — 배우자 · 아이를 이르는 말 · 다른 낱말의 끝에 서는 말)을 더한 것.
         let kin: Set<String>
         /// 직함 — 다른 뜻도 흔해, 사람들과 벌여 말했을 때만 사람이다(「팀장 과장 대리 다 휴가」).
         let ranks: Set<String>
@@ -136,8 +137,9 @@ final class FactWords: Decodable, Sendable {
     static func decode(_ data: Data) throws -> FactWords {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let raw = object["patterns"] as? [String: String] else { throw Failure.shape("patterns") }
-        if var people = object["people"] as? [String: Any], let others = people["notName"] as? [String], let places = people["places"] as? [String: String] {
+        if var people = object["people"] as? [String: Any], let others = people["notName"] as? [String], let places = people["places"] as? [String: String], let own = people["kin"] as? [String] {
             people["notName"] = others + places.flatMap { first, rest in rest.map { first + String($0) } }
+            people["kin"] = PeopleWords.shared.kin + own
             object["people"] = people
         }
         let given = NumberWords.shared.slots

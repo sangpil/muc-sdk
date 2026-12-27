@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 import Testing
 @testable import SpokenTime
 
@@ -20,6 +21,7 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
         "조카 입대 후", "삼촌 결혼 때", "아들 군대 갔을 때", "아들 입대 때", "그녀가 결혼했을 때", "걔 입사 때", "할아버지 전역 후", "아들 첫 취업 때",
         "이모 결혼 때부터", "아들이 입사했을 때", "아내 입사 때", "남편이 퇴직한 뒤", "남편 입대 때", "아내가 퇴직한 때", "팀장님 퇴직 때", "너 결혼할 때",
         "동생이 결혼했을 때", "누나 결혼할 때", "형 결혼 무렵", "친구 결혼식 때",
+        "아저씨 결혼할 때", "남친 입대 때", "애인이 입대했을 때", "원장님 퇴직 때", "이모부 퇴직 때", "처제 결혼식 때", "룸메 이사할 때",
     ])
     func othersEventsGiveNoDay(_ s: String) { #expect(whose(s) == "ask:noExpression", "\(s)") }
 
@@ -77,16 +79,25 @@ private func whose(_ sentence: String) -> String { told(sentence, context: conte
     ])
     func myOwnDay(_ s: String, _ expect: String) { #expect(whose(s) == expect, "\(s)") }
 
-    /// 남을 가리키는 낱말은 자원의 것 모두 같은 판정이다 — 그 사람의 사건은 날이 없고, 그 사람이 선 거리는 거리다.
+    /// 남을 가리키는 낱말은 함께 쓰는 사람 낱말과 이 읽개의 것 모두 같은 판정이다 — 그 사람의 사건은 날이 없고, 그 사람이 선 거리는 거리다.
     @Test func everyoneListedOwnsTheirOwnEvents() {
-        let people = listed(Words.shared.patterns.othersPerson)
-        #expect(people.count > 40)
+        let people = PeopleWords.shared.kin + ["그녀", "걔", "얘", "쟤", "너", "너희", "팀장", "부장", "과장", "선생"]
         for who in people {
             #expect(whose("\(who) 결혼할 때") == "ask:noExpression", "\(who)")
             #expect(whose("\(who) 퇴직 때") == "ask:noExpression", "\(who)")
             #expect(told("\(who) 일주 전에 수술했어", context: .empty) == "2096-10-03..2096-10-03 exact relative none", "\(who)")
         }
     }
+
+    /// 사람 낱말로 끝나는 다른 말은 남이 아니다 — 읽개는 빈칸을 뺀 글의 끝에 선 낱말을 맞댄다. 배우자를 이르는 말의 출산도 내 일이다.
+    @Test(arguments: [
+        ("판매부 퇴직 때", "2096-07-01..2096-07-01 exact lifeEvent soft"),
+        ("경제부 입사 때", "2086-03-02..2086-03-02 exact lifeEvent soft"),
+        ("장애인 이사 때", "2092-02-29..2092-02-29 exact lifeEvent soft"),
+        ("마누라 출산 때", "2095-01-31..2095-01-31 exact lifeEvent soft"),
+        ("우리 가족 이사할 때", "2092-02-29..2092-02-29 exact lifeEvent soft"),
+    ])
+    func wordsThatOnlyEndLikeAPersonStayMine(_ s: String, _ expect: String) { #expect(whose(s) == expect, "\(s)") }
 
     /// 사건 낱말 뒤의 센 거리는 기록이 없으면 날을 짓지 않는다 — 낱말은 자원의 것 모두.
     @Test func noEventNounGivesADayWithoutARecord() {

@@ -152,7 +152,7 @@ struct Words: Decodable, Sendable {
     static func decode(_ data: Data) throws -> Words {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let raw = object["patterns"] as? [String: String] else { throw WordsError.shape("patterns") }
-        let expanded = try WordPatterns.expand(raw)
+        let expanded = try WordPatterns.expand(raw, with: PeopleWords.shared.slots)
         object["patterns"] = expanded
         let filled = { (value: Any?, key: String) throws -> [[String: Any]] in
             guard let rows = value as? [[String: Any]] else { throw WordsError.shape(key) }
