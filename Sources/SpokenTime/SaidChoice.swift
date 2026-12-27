@@ -52,7 +52,11 @@ extension SpanReader {
     }
     /// 견줄 때들 — 다툴 만하지 않은 때(「두 살 어린 사촌 · 20대는」)와 뺀 때(「어제 말고 · 3월은 아니고」)는 다른 때가 없거나 그것과 겹칠 때만 본다.
     private func rivals(_ times: [Mention], _ raw: String) -> [Mention] {
-        let solid = times.filter { self.solid($0, raw) && !Rx.has(SpanReader.slice(raw, $0.hi..<raw.count), p.exceptTime) }
+        let solid = times.filter { m in
+            // 「대신」은 바로 뒤에 다른 때가 섰을 때만(「어제 대신 오늘」) 앞의 때를 뺀다
+            let next = times.first { $0.lo >= m.hi }?.lo
+            return self.solid(m, raw) && !Rx.has(SpanReader.slice(raw, m.hi..<(next ?? raw.count)) + (next == nil ? "" : SpanReader.gap), p.exceptTime)
+        }
         // 앞의 때 뒤에서만 때가 되는 말(지난 일을 읽을 때의 「가을에」 · 「9일에」)만으로는 때가 아니다
         guard solid.contains(where: { $0.turn == nil }) else { return [] }
         return times.filter { m in solid.contains { $0.lo == m.lo || marked(m, raw) && !(apart($0, m) ?? true) } }
@@ -197,7 +201,7 @@ extension SpanReader {
         guard let s = x.time.s else { return nil }
         // 앞일을 읽는데 앞에 말한 때가 모두 지났으면(「어제 산 빵을 30일에 먹을 거다」) 오늘 뒤로 처음 오는 그때다
         if direction == .future, x.time.merged, x.time.turn != nil, all.allSatisfy({ y in y.time.lo >= x.time.lo || y.time.s.map { $0.to < today } ?? false }) { return .set(s) }
-        guard let last = all.last(where: { !$0.isNoun && isBefore($0, x) && ($0.time.s.map { !$0.bound } ?? $0.time.needsBirth) }) else { return nil }
+        guard let last = all.last(where: { !$0.isNoun && !$0.isAside && isBefore($0, x) && ($0.time.s.map { !$0.bound } ?? $0.time.needsBirth) }) else { return nil }
         var known = last.time
         // 앞의 때도 해 없이 말했으면(「2085년 봄에 심고, 여름에 가꾸고, 가을에 거뒀다」) 그것부터 놓는다
         if known.s?.bare ?? false, let first = placed(last, after: all, today: today) {
@@ -208,22 +212,23 @@ extension SpanReader {
         // 「9일에」는 앞에 말한 날의 달에서 찾는다 — 날까지 말하지 않았으면(「지난달에 냈는데 9일에 돌려받았다」) 어느 달인지 모른다
         if case .month? = x.time.turn {
             guard a.from == a.to, let next = next(x.time, after: known) else { return nil }
-            return direction == .past && next.from > today ? .ask([known, x.time]) : .set(next)
+            return direction == .past && next.from > today ? .ask([known]) : .set(next)
         }
         // 해를 채운 때 뒤에는 앞일이거나(「3월에 심고 12월에 거둔다」) 계절 · 연말일 때만 놓는다 — 지난 달은 저마다 기준 해의 것이다
         guard !a.bare || direction == .future || x.time.turn != nil && a.from <= today else { return nil }
         // 여러 해에 걸친 때(「서른 살에 결혼하고 5월에 이사했다」) 뒤면 어느 해의 그달인지 모른다
         if a.to >= a.from.adding(.month, 13) { return .ask(Rx.has(s.phrase, p.nextNamed) ? [known] : [known, x.time]) }
-        // 해만 밝힌 때 뒤의 「다음 5월」(「2033년에 배를 팔고 다음 5월에」)은 그 해의 것인지 이듬해의 것인지 모른다
+        // 해만 밝힌 때 뒤의 「다음 5월」(「2033년에 배를 팔고 다음 5월에」)은 그 해의 것인지 이듬해의 것인지 모른다 — 지난 일인데 이듬해의 것이 아직 오지 않았으면 그 해의 것이다
         var start = known
         start.s?.to = a.from
-        if isTold(known), a.to >= a.from.adding(.month, 6), Rx.has(s.phrase, p.nextNamed), let near = next(x.time, after: start), let far = next(x.time, after: known), far.from <= today || direction == .future {
+        if isTold(known), a.to >= a.from.adding(.month, 6), Rx.has(s.phrase, p.nextNamed), let near = next(x.time, after: start), let far = next(x.time, after: known), near.from <= today || direction == .future {
+            if direction == .past, far.from > today { return .set(near) }
             return .ask([near, far].map { Mention(s: $0, parts: x.time.parts, mask: x.time.mask, life: false, merged: true) })
         }
         guard let next = next(x.time, after: known) else { return nil }
         // 앞일(「작년엔 못 갔으니까 5월엔 갈래」)은 지난 일 뒤에 놓지 않는다
         if direction == .future, x.tense != .past, next.to < today { return nil }
-        return direction == .past && a.from <= today && next.from > today ? .ask([known, x.time]) : .set(next)
+        return direction == .past && a.from <= today && next.from > today ? .ask([known]) : .set(next)
     }
     /// 해 없이 말한 때 `x` 를 `known` 뒤로 처음 오는 자리에 놓은 것 — 해를 세기만 한 때(「4년 전에 팠고 5월에 또 팠다」) 뒤는 기준 해의 그달이라 nil.
     private func next(_ x: Mention, after known: Mention) -> S? {
@@ -261,7 +266,7 @@ extension SpanReader {
         var out = stands
         // 지난 일로 이어 말한 「다음 봄」(「2085년 봄에 계약했고 다음 봄에 이사했다」)은 지금이 아니라 앞의 일에서 센다
         for i in out.indices where out[i].isDeed && out[i].tense == .past {
-            guard let s = out[i].time.s, Rx.has(s.phrase, p.nextNamed), let known = stands.last(where: { !$0.isNoun && isBefore($0, out[i]) }), next(out[i].time, after: known.time) != nil else { continue }
+            guard let s = out[i].time.s, Rx.has(s.phrase, p.nextNamed), let known = stands.last(where: { !$0.isNoun && !$0.isAside && isBefore($0, out[i]) }), next(out[i].time, after: known.time) != nil else { continue }
             out[i].time.s?.bare = true
         }
         for small in stands where small.isDeed && isOpen(small) {

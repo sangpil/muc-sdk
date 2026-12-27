@@ -40,6 +40,9 @@ import Testing
         Said("다가올 5월에 배를 탄다", "2041-05-01..2041-05-31 month absolute none", direction: .future),
         Said("돌아오는 5월에 배를 탄다", "2041-05-01..2041-05-31 month absolute none", direction: .future),
         Said("다가오는 봄에 배를 탄다", "2041-03-01..2041-05-31 circa relative+season soft", direction: .future),
+        Said("역시 지난 밤에 비가 왔구나", "2040-10-09..2040-10-09 exact relative none"),
+        Said("친구분 지난 밤에 입원했어", "2040-10-09..2040-10-09 exact relative none"),
+        Said("한 시간 두 분 전에 전화했다", "2040-10-10..2040-10-10 exact relative none"),
     ])
     func sameDayOtherWord(_ x: Said) { x.check() }
 
@@ -167,6 +170,13 @@ import Testing
         #expect(reading("두 시간 전에 배가 떠났다", now: "2040-10-10", hour: 1) == "2040-10-09..2040-10-09 exact relative none")
         #expect(reading("조금 전에 배가 떠났다", now: "2040-10-10", hour: 1) == "2040-10-10..2040-10-10 exact relative none")
         #expect(reading("두 시간 뒤에 배가 뜬다", now: "2040-10-10", hour: 23, direction: .future) == "2040-10-11..2040-10-11 exact relative none")
+    }
+
+    /// 두 번 바꿔 읽은 말도 말한 글자 그대로 돌려준다.
+    @Test(arguments: [("삼월말일에 이사했다", "삼월말일"), ("지난달말일에 이사했다", "지난달말일"), ("올 추석에 이사했다", "올추석"), ("담주 화욜에 이사했다", "담주화욜")])
+    func phrasesKeepTheSaidLetters(_ s: String, _ phrase: String) {
+        guard case .span(let x) = SpokenReading.read(s, now: day("2040-10-20"), zone: zone, direction: s.hasPrefix("담") ? .future : .past) else { Issue.record("\(s)"); return }
+        #expect(x.phrase == phrase, "\(s) → \(x.phrase)")
     }
 
     /// 어림말이 앞에 선 고친 거리.

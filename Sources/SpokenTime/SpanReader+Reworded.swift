@@ -25,7 +25,7 @@ extension SpanReader {
                 guard let read = reading(row, m.g.map { $0.map { String(s[$0]) } ?? "" }, before: s[..<m.range.lowerBound], after: s[at...], now: now) else { continue }
                 out += s[end..<m.range.lowerBound] + read
                 end = at
-                let pair = (read: Rx.strip(read), said: Rx.strip(String(s[m.range])))
+                let pair = (read: Rx.strip(read), said: spelled(Rx.strip(String(s[m.range]))))
                 if pairs.count < SpanReader.mostSteps, !pairs.contains(where: { $0 == pair }) { pairs.append(pair) }
             }
             guard end > s.startIndex else { continue }
@@ -43,7 +43,7 @@ extension SpanReader {
         switch row.by {
         case nil: return row.read.flatMap { filled($0, g) }.flatMap { standsInMonth(String(before.suffix(SpanReader.near)) + $0) ? $0 : nil }
         case .fixedDay: return fixedDay(g, before: before, after: after, now: now)
-        case .lunarDay: return now.flatMap { lunarYear(g, now: $0) }
+        case .lunarDay: return now.flatMap { lunarYear(g, before: before, now: $0) }
         case .lastDay: return lastDay(g, late: row.read ?? "", now: now)
         case .part: return now.flatMap { yearOrMonthPart(g, before: before, now: $0) }
         case .hours: return now.flatMap { hours(g, most: row.most, before: before, after: after, now: $0) }
@@ -86,7 +86,8 @@ extension SpanReader {
         return "\(x.month)" + words.monthUnit + " \(x.day)" + words.dayUnit
     }
     /// 「지난 추석 · 이번 설」 → 그 해 — 올해의 그 날이 지났는지 모를 때(9월의 「지난 추석」)와 오지 않은 날을 지난 일로 말했을 때는 nil.
-    private func lunarYear(_ g: [String], now: Date) -> String? {
+    ///   「이번 추석에는 쉬고 다음 추석에」의 다음은 앞에 말한 추석의 이듬해다.
+    private func lunarYear(_ g: [String], before: Substring, now: Date) -> String? {
         guard let x = words.lunarDays.first(where: { Rx.has(g[1], "^(?:" + $0.word + ")") }) else { return nil }
         let today = d(now), early = D(today.y, x.first[0], x.first[1]), late = D(today.y, x.last[0], x.last[1])
         let past = words.monthShift.past.contains(g[0]), next = words.monthShift.future.contains(g[0])
@@ -94,7 +95,9 @@ extension SpanReader {
         if !past, !next, direction == .past, today < early { return nil }
         // 「올 추석」은 지났어도 올해의 것이다
         let this = words.monthShift.present.contains(g[0])
-        return named(words.yearOffset, past && today < early ? -1 : late < today && (next || !past && !this && direction == .future) ? 1 : 0)
+        guard !past else { return named(words.yearOffset, today < early ? -1 : 0) }
+        let second = g[0] == words.monthShift.future.last && Rx.has(String(before.suffix(SpanReader.originReach)), p.thisLunar + "(?:" + x.word + ")")
+        return named(words.yearOffset, (late < today && (next || !this && direction == .future) ? 1 : 0) + (second ? 1 : 0))
     }
     /// 「5월 말일」 → 그 달의 끝 날. 해를 모르는 2월과 오늘을 모르는 「이번 달 말일」은 `late`(말)다 — 지난 일로 말했는데 아직 오지 않았으면 그 달까지만 읽는다.
     private func lastDay(_ g: [String], late: String, now: Date?) -> String? {
@@ -157,11 +160,11 @@ extension SpanReader {
         return g[5].isEmpty ? (lo, hi) : (lo - lo / 4, hi + hi / 4)
     }
 
-    /// 거리의 말(「다음 해」)이 지금에서 센 앞일인가 — 앞에 때나 이름씨를 꾸미는 지난 일이 섰으면 거기서 센다.
+    /// 거리의 말(「다음 해」)이 지금에서 센 앞일인가 — 앞에 때나 이름씨를 꾸미는 지난 일, 이어 말한 앞의 일(「결혼하고 다음 해에」)이 섰으면 거기서 센다.
     private func isFromNow(_ before: Substring, _ after: Substring, now: Date) -> Bool {
         guard direction == .future, !saysPast(after: after) else { return false }
         let near = String(before.suffix(SpanReader.originReach)), last = near.split(separator: " ").last.map(String.init) ?? ""
-        return !Rx.has(last, p.doneWord) && !Rx.has(last, p.timedWord) && saidTimes(near, now: now).isEmpty
+        return ![p.doneWord, p.timedWord, p.stepLead].contains { Rx.has(last, $0) } && saidTimes(near, now: now).isEmpty
     }
     /// 표에서 그 값의 낱말.
     private func named(_ list: [Words.Valued], _ n: Int) -> String? { list.first { $0.value == n }?.word }

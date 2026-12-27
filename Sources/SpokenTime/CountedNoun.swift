@@ -52,7 +52,7 @@ extension SpanReader {
         guard k + 1 < said.count else { return nil }
         let word = said[k], next = said[k + 1]
         if Rx.has(word, p.gluedThing) || k > from && Rx.has(said[k - 1] + " " + word, p.haltedWord) { return .done }
-        if Rx.has(word, p.notWord), k + 2 < said.count, !Rx.has(said[k + 2], p.notThing), let kind = ending(next) { return kind }
+        if Rx.has(word, p.notWord), k + 2 < said.count, !Rx.has(said[k + 2], p.notThing), let kind = negated(said, k, from: from) { return kind }
         if Rx.has(next, p.thingNoun), k + 2 < said.count, let kind = ending(word) { return kind }
         return linked(usedTo(said, k) ? .done : adnominal(said, k, timed: true), said, k, from: from, since: since)
     }
@@ -60,6 +60,12 @@ extension SpanReader {
     private func linked(_ kind: Adnominal?, _ said: [String], _ k: Int, from: Int, since: Bool) -> Adnominal? {
         guard let kind, kind != .going || k == from else { return nil }
         return !since && Rx.has(said[max(from, k - SpanReader.most)..<k].joined(separator: " "), p.ownWhen) ? nil : kind
+    }
+    /// 「안 · 못」 뒤의 낱말이 꾸밈꼴이면 그 꼴 — 토씨 없는 이름씨 뒤의 「안」은 안쪽일 수도 있어(「방 안 사진 정리를 했다」 ⟂ 「엄마 안 가본 길을 갔다」) 꾸밈말로 아는 낱말만 본다. 때 바로 뒤의 「안 사실을」은 알게 된 것이다.
+    private func negated(_ said: [String], _ k: Int, from: Int) -> Adnominal? {
+        if let kind = adnominal(said, k + 1, timed: true) { return kind }
+        guard k == from || Rx.has(said[k - 1], p.withParticle) && !Rx.has(said[k + 1], p.objectEnd) else { return nil }
+        return ending(said[k + 1])
     }
     /// 꾸밈꼴의 말끝(「-ㄴ · -던 · -ㄹ · -는」).
     func ending(_ word: String) -> Adnominal? {

@@ -62,6 +62,10 @@ extension RewordedTests {
         Said("어린이날마다 섬에 갔다", "recurring"),
         Said("어릴 때 어린이날에 섬에 갔다", "ask:needsBirth"),
         Said("9월 어린이날에 섬에 갔다", "2040-09-01..2040-09-30 month absolute none"),
+        Said("작년 신정이라 떡국을 먹었다", "2039-01-01..2039-01-01 exact relative none"),
+        Said("작년 신정과 어린이날에 쉬었다", "ask:conflict", ["2039-01-01..2039-01-01", "2039-05-05..2039-05-05"]),
+        Said("작년 신정동에 살았다", "2039-01-01..2039-12-31 year relative none"),
+        Said("작년 신정이가 놀러 왔다", "2039-01-01..2039-12-31 year relative none"),
     ])
     func namedDaysInSentences(_ x: Said) { x.check() }
 
@@ -92,6 +96,9 @@ extension RewordedTests {
         Said("설에 섬에 갔다", "ask:noExpression"),
         Said("추석에 섬에 갔다", "ask:noExpression"),
         Said("지난 설명은 길었다", "ask:noExpression"),
+        Said("이번 추석에는 쉬고 다음 추석에 섬에 간다", "2041-01-01..2041-12-31 year relative none", now: "2040-07-10", direction: .future),
+        Said("올 추석에는 쉬고 다음 추석에 섬에 간다", "2041-01-01..2041-12-31 year relative none", now: "2040-07-10", direction: .future),
+        Said("이번 설에는 쉬고 다음 설에 섬에 간다", "2042-01-01..2042-12-31 year relative none", now: "2040-07-10", direction: .future),
     ])
     func lunarDaysKnowTheYear(_ x: Said) { x.check() }
 
@@ -111,6 +118,7 @@ extension RewordedTests {
         Said("월말에 섬에 간다", "2040-10-21..2040-10-31 circa relative soft", direction: .future),
         Said("월초에 섬에 간다", "ask:noExpression", direction: .future),
         Said("5월 말일에 섬에 갔다", "2040-05-31..2040-05-31 exact absolute none"),
+        Said("삼월 말일에 이사했다", "2040-03-31..2040-03-31 exact absolute none"),
         Said("지난달 말일에 섬에 갔다", "2040-09-30..2040-09-30 exact relative none"),
         Said("2월 말일에 섬에 갔다", "2040-02-21..2040-02-29 circa absolute soft"),
         Said("2036년 2월 말일에 섬에 갔다", "2036-02-29..2036-02-29 exact absolute none"),
@@ -174,6 +182,10 @@ extension RewordedTests {
         Said("4년 전 어느 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
         Said("5월 어느 날 우물을 팠다", "2040-05-01..2040-05-31 month absolute none"),
         Said("2033년에 떠났다. 그 5월에 우물을 팠다", "2033-01-01..2033-12-31 year absolute none"),
+        Said("일본에 갔을 때 5월에 눈이 왔다", "ask:noExpression"),
+        Said("신입생 때 5월에 배를 탔다", "ask:noExpression"),
+        Said("회사 다닐 때 5월에 배를 탔다", "ask:noExpression"),
+        Said("태풍 때 9월 6일에 정전됐다", "2040-09-06..2040-09-06 exact absolute soft"),
     ])
     func monthsOfAnUnknownYear(_ x: Said) { x.check() }
 
@@ -201,6 +213,11 @@ extension RewordedTests {
         Said("지난주에 하기로 한 청소를 어제 끝냈다", "2040-10-09..2040-10-09 exact relative none"),
         Said("지난주에 하려던 청소를 어제서야 끝냈다", "2040-10-09..2040-10-09 exact relative none"),
         Said("내일 아니면 화요일에 떠난다", "ask:conflict", ["2040-10-11..2040-10-11", "2040-10-16..2040-10-16"], direction: .future),
+        Said("작년에 결혼했고 두 달 뒤에 이사할 거고요", "2040-12-01..2040-12-31 month relative none"),
+        Said("작년에 결혼했고 두 달 뒤에 이사할 거라네", "2040-12-01..2040-12-31 month relative none"),
+        Said("작년에 결혼했고 두 달 뒤에 이사할 거라잖아", "2040-12-01..2040-12-31 month relative none"),
+        Said("작년에 결혼했고 두 달 뒤에 이사할까 한다", "2040-12-01..2040-12-31 month relative none"),
+        Said("작년에 결혼했고 두 달 뒤에 이사할래거든", "2040-12-01..2040-12-31 month relative none"),
     ])
     func aheadEndings(_ x: Said) { x.check() }
 }

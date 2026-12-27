@@ -39,6 +39,7 @@ extension SpanReader {
 
         var isDeed: Bool { if case .deed = duty { true } else { false } }
         var isNoun: Bool { if case .noun = duty { true } else { false } }
+        var isAside: Bool { if case .aside = duty { true } else { false } }
         var isComing: Bool { if case .noun(.coming) = duty { true } else { false } }
         var isDone: Bool { if case .noun(.done) = duty { true } else { false } }
     }
@@ -105,8 +106,9 @@ extension SpanReader {
             let word = c.word(x.verb)
             x.beside = x.isDeed && (Rx.has(word, p.besideLink) || Rx.has(c.word(x.verb + 1), p.whenNext)) && !c.after(m).hasPrefix(words.from)
             x.heard = x.isDeed && Rx.has(word, p.heardPast) && SpanReader.pastPredicate(word)
-            // 앞의 때 안에서 자리를 찾는 때(「작년에 심었는데 3월에 못 거뒀다」)는 그 일의 때로 남는다
-            x.isUndone = x.isDeed && x.time.turn == nil && !(x.time.s?.bare ?? false) && Rx.has(c.word(x.verb - 1) + " " + word, p.notDone)
+            // 「밤새 안 자고 조립했다」의 때는 뒤에 다른 때가 없으면 이어 한 일의 때다
+            let goesOn = x.verb < c.last && Rx.has(word, p.goesOn) && !SpanReader.pastPredicate(word) && !out.contains { $0.isDeed && $0.verb > x.verb }
+            x.isUndone = x.isDeed && !goesOn && Rx.has(c.word(x.verb - 1) + " " + word, p.notDone)
             x.isTopic = x.isDone && x.verb >= 0 && Rx.has(nounEnd(c.said, x.verb), p.topicEnd)
             out.insert(x, at: 0)
         }
@@ -200,9 +202,11 @@ extension SpanReader {
             if Rx.has(c.said[k], p.planLink), Rx.has(c.word(k + 1), p.doesNext) { continue }
             // 「5년 전, 그러니까 3월에」의 그러니까는 때를 다시 말하는 말이다
             if Rx.has(c.said[k], p.restateWord) { continue }
+            // 「작년에(도) 그랬듯이」의 때는 견주는 때다 — 「작년엔 늘 그랬듯이」는 뒤의 풀이말에 걸린다
+            if k < c.last, Rx.has(c.said[k], p.asBefore), SpanReader.pastPredicate(c.said[k]), !main || Rx.has(tail, p.tooTime) { return Stand(time: m, duty: .aside, verb: k) }
             if let kind = modifies(c.said, k, from: start, since: tail.hasPrefix(words.from)) {
                 if main || isPlace((c.said, k, kind)) { continue }
-                return Stand(time: m, duty: Rx.has(nounEnd(c.said, k), p.thanEnd) ? .aside : .noun(kind), verb: k)
+                return Stand(time: m, duty: [c.word(k + 1), nounEnd(c.said, k)].contains { Rx.has($0, p.thanEnd) } ? .aside : .noun(kind), verb: k)
             }
             if tells(c.said, k) {
                 if main { continue }

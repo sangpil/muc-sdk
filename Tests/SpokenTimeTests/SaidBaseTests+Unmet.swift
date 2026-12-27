@@ -19,6 +19,13 @@ extension SaidBaseTests {
         Said("이대로 가면 두 달 뒤에 끝난다", "2040-12-01..2040-12-31 month relative none", direction: .future),
         Said("비 안 오면 3일 뒤에 가자", "2040-10-13..2040-10-13 exact relative none", direction: .future),
         Said("냉면 3일 뒤에 먹자", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("시험을 보면 3일 뒤에 결과가 나온다", "ask:noExpression", direction: .future),
+        Said("돈이 모이면 두 달 뒤에 이사할게", "ask:noExpression", direction: .future),
+        Said("마음이 안정되면 두 달 뒤에 이사할게", "ask:noExpression", direction: .future),
+        Said("다치면 이틀 뒤에 갈게", "ask:noExpression", direction: .future),
+        Said("합격 못 하면 사흘 뒤에 다시 접수한다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("주말이면 이틀 뒤에 갈게", "2040-10-12..2040-10-12 exact relative none", direction: .future),
+        Said("안되면 이틀 뒤에 갈게", "2040-10-12..2040-10-12 exact relative none", direction: .future),
     ])
     func distancesAfterACondition(_ x: Said) { x.check() }
 
@@ -43,6 +50,8 @@ extension SaidBaseTests {
         Said("이사한 다음 해에 집들이를 할 거야", "ask:needsAnchor:move", direction: .future),
         Said("이사한 다음 해에 집들이를 했다", "ask:needsAnchor:move"),
         Said("2033년에 심은 나무가 다음 해 가을에 열매를 맺었다", "2034-09-01..2034-11-30 circa relative soft"),
+        Said("결혼하고 다음 해에 이사할 거야", "ask:needsAnchor:wedding", direction: .future),
+        Said("땅을 사고 다음 해에 집을 지을 거야", "ask:noExpression", direction: .future),
     ])
     func theNextYear(_ x: Said) { x.check() }
 

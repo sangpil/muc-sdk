@@ -15,6 +15,11 @@ extension RewordedTests {
         Said("98년 무렵은 섬에 살았다", "1998-01-01..1998-12-31 year absolute none"),
         Said("10년쯤 전에 이사했다", "2030-01-01..2030-12-31 circa relative soft"),
         Said("10년 경기를 봤다", "ask:noExpression"),
+        Said("98년쯤 후배를 만났다", "1998-01-01..1998-12-31 circa absolute soft"),
+        Said("우리 아버지 98년 오늘 돌아가셨어", "1998-10-10..1998-10-10 exact relative none"),
+        Said("떠난 지 30년 오늘 잔치했다", "2040-10-10..2040-10-10 exact relative none"),
+        Said("30년쯤 뒤면 은퇴해", "2070-01-01..2070-12-31 circa relative soft", direction: .future),
+        Said("20년쯤 후면 은퇴한다", "2060-01-01..2060-12-31 circa relative soft", direction: .future),
     ])
     func twoDigitYearsAbout(_ x: Said) { x.check() }
 
@@ -39,6 +44,9 @@ extension RewordedTests {
         Said("그 집은 쉰 주 전에 팔았다", "2039-10-26..2039-10-26 exact relative none"),
         Said("저는 두 분 전에 말했어요", "ask:noExpression"),
         Said("미납액 이월에 동의했다", "ask:noExpression"),
+        Said("열 시 지난 밤에 떠났다", "ask:noExpression"),
+        Said("삼 일 지난 밤에 전화가 왔다", "ask:noExpression"),
+        Said("손님 두 분 전에 전화했다", "ask:noExpression"),
     ])
     func notCounted(_ x: Said) { x.check() }
 

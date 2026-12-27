@@ -222,7 +222,7 @@ extension SpanReader {
                 // 날을 모르는 때가 함께 서면(「월요일 아니면 화요일에 산 책을 며칠 전에 받았다」) 그것과 견준다
                 guard said.count > 1, let i = said.firstIndex(where: { $0.lo == first.lo }) else { return x.s.map { .span(finish($0)) } }
                 said[i] = x
-            } else if said.count == 1, let x = choiceApart(first, raw, now: now) {
+            } else if let own = sentences(raw).first(where: { $0.contains(first.lo) }), said.allSatisfy({ $0.lo == first.lo || !own.contains($0.lo) }), let x = choiceApart(first, raw, now: now) {
                 return x
             }
         }

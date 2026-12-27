@@ -61,17 +61,19 @@ extension SpanReader {
     func choiceAfter(_ m: Mention, _ raw: String, now: Date) -> (S, S, Int, Int)? {
         guard !m.life, let a = m.s, let x = Rx.first(SpanReader.slice(raw, m.hi..<raw.count), p.choiceAhead) else { return nil }
         let at = m.hi + SpanReader.offsets(SpanReader.slice(raw, m.hi..<raw.count), x.range).upperBound
-        if let (b, count) = weekday(beside: a, SpanReader.slice(raw, at..<raw.count)) { return (a, b, at, at + count) }
+        if let (b, count) = weekday(beside: a, SpanReader.slice(raw, at..<raw.count), today: d(now)) { return (a, b, at, at + count) }
         guard let whole = inherited(m, at: at, raw), let b = absRel(whole, now: now), let end = b.parts.last?.upperBound, end > at else { return nil }
         return (a, b, at, end)
     }
-    /// 오늘에서 말한 날 `a` 와 고른 요일(「내일 아니면 화요일에」)과 그 글자 수 — 앞도 요일로 말했으면(「지난주 월요일 아니면 수요일에」) 같은 주의 것이고, 아니면 앞일은 `a` 뒤 · 지난 일은 `a` 앞의 가까운 그 요일이다.
-    private func weekday(beside a: S, _ said: String) -> (S, Int)? {
+    /// 오늘에서 말한 날 `a` 와 고른 요일(「내일 아니면 화요일에」)과 그 글자 수 — 앞도 요일로 말했으면(「지난주 월요일 아니면 수요일에」) 같은 주의 것이고(지난 일인데 아직 오지 않았으면 그 앞 주의 것), 아니면 앞일은 `a` 뒤 · 지난 일은 `a` 앞의 가까운 그 요일이다.
+    private func weekday(beside a: S, _ said: String, today: D) -> (S, Int)? {
         guard a.from == a.to, a.rule == "relative", let m = Rx.first(said, p.endWeekday), let k = words.weekday[m.g[0]] else { return nil }
         var x = a.from.weekStart.adding(.day, (k + 5) % 7)
         if ![p.weekDay, p.thisWeekday, p.lastWeekday].contains(where: { Rx.has(a.phrase, $0) }) {
             if direction == .future, x <= a.from { x = x.adding(.day, 7) }
             if direction == .past, x >= a.from { x = x.adding(.day, -7) }
+        } else if direction == .past, x > today {
+            x = x.adding(.day, -7)
         }
         let word = String(said[m.range])
         return x == a.from ? nil : (S(from: x, to: x, rule: a.rule, soft: false, phrase: word), word.count)
@@ -100,7 +102,7 @@ extension SpanReader {
             m.mask = m.parts
             s.parts = m.parts
             m.s = s
-            // 해를 말하지 않은 첫 때(「3월이었나 작년 5월이었나」)는 기준 해의 것이다
+            // 해를 말하지 않은 첫 때(「3월이었나 작년 5월이었나」)는 가장 가까운 지난 그달이다 — 앞일이면 읽은 해 그대로다
             if s.bare { (m.s, m.merged) = (lately(m, now: now) ?? s, true) }
             m.s?.bare = false
             // 해에 붙지 않은 계절(「3년 전 봄이었나」)은 그 때의 자리다

@@ -13,7 +13,7 @@ struct SpanReader: Sendable {
     let day: DayReader
     /// 두 자리 해의 방향(지난 일 ⟂ 앞일).
     let direction: SpokenReading.Direction
-    /// 읽기 앞에 바꾼 낱말 — `phrase` 에는 말한 글자를 낸다(`reworded` — 나중에 바꾼 것부터 되돌린다).
+    /// 읽기 앞에 바꾼 낱말 — `phrase` 에는 말한 글자를 낸다(`reworded` — 두 번 바꾼 말도 맨 처음 글자를 갖는다).
     var renamed: [(read: String, said: String)] = []
     /// 앞 사건에서 센 때의 답 — 글의 자리표 글자가 가리킨다(`countFromEvents`).
     var counted: [Counted] = []
@@ -81,7 +81,7 @@ struct SpanReader: Sendable {
         return day.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: phrase)
     }
     /// 바꾼 낱말을 말한 글자로 되돌린 글 — 앞에서부터 한 번 훑고, 한 자리에 여럿이 맞으면 긴 것이다(「십이월」의 「12월」 속에서 「2월」을 찾지 않는다).
-    private func spelled(_ text: String) -> String {
+    func spelled(_ text: String) -> String {
         guard renamed.contains(where: { text.contains($0.read) }) else { return text }
         var out = "", rest = text[...]
         while let c = rest.first {
@@ -113,7 +113,7 @@ struct SpanReader: Sendable {
         // 빈도 토막 바로 뒤가 「-던」 + 이름씨(「런던」 밖 · 받침 ㄴ · ㄹ 관형과 「는」은 이름씨 · 토씨와 꼴로 갈리지 않아 보지 않는다 · 「61년에 한 번 열리던 축제에 갔다」)면 빈도는 이름씨를 꾸민 것 — 사건의 때도 되풀이도 아니니 가리고 둘레를 읽는다
         for _ in 0..<SpanReader.most where words.may("frequency", raw) {
             var body = "", from = raw.startIndex
-            for r in Rx.all(raw, p.frequency) where Rx.hasDecomposed(SpanReader.lead(raw[r.upperBound...]), p.frequencyModifies) {
+            for r in Rx.all(raw, p.frequency) where Rx.hasDecomposed(SpanReader.lead(raw[r.upperBound...].prefix(SpanReader.near)), p.frequencyModifies) {
                 body += raw[from..<r.lowerBound] + " "
                 from = r.upperBound
             }

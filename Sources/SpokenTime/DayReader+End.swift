@@ -86,12 +86,12 @@ extension DayReader {
     static func spanSignal(_ text: String, words: Words) -> Bool {
         let spaced = Rx.oneSpace(text)
         if Rx.has(Rx.strip(text), words.patterns.nights) || Rx.has(spaced, words.patterns.spanWords) { return true }
-        // 달력 물결 — 물결이 문장의 때를 구간으로 여는지는 어느 해 · 어느 달에 없는 날(2월 29일 · 다음 달 31일)에서만 기준 날을 탄다.
+        // 달력 물결 — 물결이 문장의 때를 구간으로 여는지는 「3월 2일~오늘」(한 해의 끝에서 보면 지난 날)과 어느 해 · 어느 달에 없는 날(2월 29일 · 다음 달 31일)에서만 기준 날을 탄다 — 해의 처음과 끝에서 본다.
         // 29 · 30 · 31일이 선 글만 여러 기준 날로 본다(윤년이 저마다 올해 · 작년 · N년 뒤 …에 들게 네 해씩 둘 — 한쪽이 윤년이 아닌 백 년에 닿아도 다른 쪽이 든다) — 하나에서라도 서면 신호다
         guard Rx.has(spaced, words.patterns.tilde), Rx.has(spaced, words.patterns.calendarTilde) else { return false }
         let utc = TimeZone(secondsFromGMT: 0)!, reader = SpanReader(zone: utc, words: words, direction: .past), plain = SpanReader.plainSpaces(text)
         let years = [(2081, 1), (2079, 12), (2080, 12), (2082, 12), (2087, 12), (2088, 12), (2089, 12), (2090, 12)]
-        return years.prefix(Rx.has(spaced, words.patterns.lateDay) ? years.count : 1).contains { y, m in
+        return years.prefix(Rx.has(spaced, words.patterns.lateDay) ? years.count : 2).contains { y, m in
             let now = reader.day.noon(y, m, 1)
             return reader.tilde(reader.compared(reader.settled(plain, now: now), now: now), now: now) != nil
         }
