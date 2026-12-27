@@ -19,7 +19,9 @@ extension RoleReader {
         let first = said[k - 1].amount.range, gap = text[first.upperBound..<said[k].amount.range.lowerBound]
         guard Rx.has(after(k), p.summed), Rx.has(gap, p.summedGap) else { return false }
         // 「3만 원에 친구가 2만 원 합쳐서 · 친구가 3만 원에 내가 2만 원 합쳐서」 — 남이 임자인 값은 내 돈에 더하지 않는다
-        return !namesAnother(gap) && !(Rx.has(gap, p.myself) && namesAnother(text.wordsBefore(first.lowerBound).first?.text ?? ""))
+        // 「내가 3만 원에 회사에서 2만 원 합쳐서」 — 값 바로 앞의 「회사에서」는 낸 곳이다(「회사에서 커피 5천 원」은 산 자리다)
+        let isFunded = gap.split(whereSeparator: \.isWhitespace).last.map { Rx.has(String($0), p.funder) } ?? false
+        return !isFunded && !namesAnother(gap) && !(Rx.has(gap, p.myself) && namesAnother(text.wordsBefore(first.lowerBound).first?.text ?? ""))
     }
 
     /// 나 아닌 임자를 댔나 — 사람(낱말이기도 한 이름까지)과 곳.
