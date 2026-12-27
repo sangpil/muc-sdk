@@ -196,7 +196,7 @@ extension SpanReader {
     private func isSeason(_ s: S?) -> Bool { s.map { $0.bare && $0.rule.hasSuffix("season") } ?? false }
     /// `x` 가 `last` 보다 앞에 말한 앞의 일인가.
     private func isBefore(_ x: Stand, _ last: Stand) -> Bool { x.verb < last.verb && x.time.lo < last.time.lo && x.clear > 0 }
-    /// 해 없이 말한 때를 앞의 일의 때 뒤로 처음 오는 자리에 놓은 것 — 놓을 수 없으면 nil. 지난 일인데 그 자리가 아직 오지 않았으면 두 때를 묻는다.
+    /// 해 없이 말한 때를 앞의 일의 때 뒤로 처음 오는 자리에 놓은 것 — 놓을 수 없으면 nil. 지난 일인데 그 자리가 아직 오지 않았으면 묻는다.
     private func placed(_ x: Stand, after all: [Stand], today: D) -> Choice? {
         guard let s = x.time.s else { return nil }
         // 앞일을 읽는데 앞에 말한 때가 모두 지났으면(「어제 산 빵을 30일에 먹을 거다」) 오늘 뒤로 처음 오는 그때다
@@ -209,7 +209,7 @@ extension SpanReader {
             (known.s, known.merged) = (s, true)
         }
         guard let a = known.s else { return .keep([last]) }
-        // 「9일에」는 앞에 말한 날의 달에서 찾는다 — 날까지 말하지 않았으면(「지난달에 냈는데 9일에 돌려받았다」) 어느 달인지 모른다
+        // 「9일에」는 앞에 말한 날의 달에서 찾는다 — 날까지 말하지 않았으면(「지난달에 냈는데 9일에 돌려받았다」) 어느 달인지 모른다. 아직 오지 않은 날이면 앞의 일보다 앞선 날을 후보로 내지 않는다
         if case .month? = x.time.turn {
             guard a.from == a.to, let next = next(x.time, after: known) else { return nil }
             return direction == .past && next.from > today ? .ask([known]) : .set(next)
@@ -228,7 +228,7 @@ extension SpanReader {
         guard let next = next(x.time, after: known) else { return nil }
         // 앞일(「작년엔 못 갔으니까 5월엔 갈래」)은 지난 일 뒤에 놓지 않는다
         if direction == .future, x.tense != .past, next.to < today { return nil }
-        return direction == .past && a.from <= today && next.from > today ? .ask([known]) : .set(next)
+        return direction == .past && a.from <= today && next.from > today ? .ask([known, x.time]) : .set(next)
     }
     /// 해 없이 말한 때 `x` 를 `known` 뒤로 처음 오는 자리에 놓은 것 — 해를 세기만 한 때(「4년 전에 팠고 5월에 또 팠다」) 뒤는 기준 해의 그달이라 nil.
     private func next(_ x: Mention, after known: Mention) -> S? {
