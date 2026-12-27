@@ -82,8 +82,8 @@ struct DoerReader {
         return who == .me && !text.wordsBefore(d.at).contains { Rx.has($0.text, p.usDoer) }
     }
 
-    /// 그 자리의 일을 「…고」로 끝맺었나(「3만 원 냈고 저녁에」) — 뒤의 말은 딴 일이다.
-    func isPassed(in area: Range<Int>) -> Bool { deed(in: area).map { Rx.has(text.after($0.range.upperBound), p.andThen) } ?? false }
+    /// 그 자리의 일을 「…고」로 끝맺었나(「3만 원 냈고 · 결제했고 저녁에」) — 뒤의 말은 딴 일이다.
+    func isPassed(in area: Range<Int>) -> Bool { deed(in: area).map { Rx.has(text.after($0.range.upperBound), p.passedOn) } ?? false }
 
     /// 앞사람이 낸 돈을 갚은 일인가 — 받는 이를 말했으면 그가 앞에서 낸 사람이어야 한다(「친구가 내줬는데 내가 동생에게 용돈을 줬다」는 딴 일이다).
     private func isBack(_ back: Deed, to d: Deed) -> Bool {

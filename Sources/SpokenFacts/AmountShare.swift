@@ -37,7 +37,7 @@ extension RoleReader {
         guard let found = Rx.first(sentence, p.myCount), let n = found.g.dropFirst().first(where: { !$0.isEmpty }).flatMap(Self.count),
               !Rx.has(String(sentence[found.range.upperBound...]), p.handedOver), isOthersPurchase(String(sentence[..<found.range.lowerBound])) else { return nil }
         // 「커피 한 잔에 5천 원인데 … 나는 물 세 잔 샀어」 — 값을 매긴 것과 다른 것을 샀다
-        if let name = thingName(k), words(found.g[0]).contains(where: { !isNeutral($0) && !$0.hasPrefix(name) }) { return .unclear }
+        if let name = thingName(k), words(found.g[0]).contains(where: { isOtherStock(name, than: $0) }) { return .unclear }
         return .bought(n)
     }
 
@@ -62,8 +62,8 @@ extension RoleReader {
         guard let found = half ?? Rx.first(rest, p.evenly), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
         // 「반반 냈어야 했는데 내가 냈어」 — 나누지 않았다
         if Rx.has(String(rest[found.range.upperBound...]), p.unreal) { return nil }
-        // 「친구 두 명이 반씩 냈다」 — 나를 넣어 세었는지 갈린다(「우리 두 명이」는 둘이다)
-        if let who = Rx.groups(sentence, p.theirPair)?.first, PeopleReader.personWord(who, text.words.people) != nil { return .unclear }
+        // 「친구 두 명이 · 저 두 명이서 반씩 냈다」 — 나를 넣어 세었는지 갈린다(「우리 두 명이」는 둘이다)
+        if let who = Rx.groups(sentence, p.theirPair)?.first, Rx.has(who, p.thosePair) || PeopleReader.personWord(who, text.words.people) != nil { return .unclear }
         // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
         let reader = PeopleReader(sentence, words: text.words), names = reader.read().names, others = names.count
         // 「엔빵해서 태오한테 보냄」 — 받는 이 하나만 댔으면 몇이 나눴는지 말하지 않았다 · 「커피랑 케이크」의 랑은 나눈 사람을 댄 말이 아니다

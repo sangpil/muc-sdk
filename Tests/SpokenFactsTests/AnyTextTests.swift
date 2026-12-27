@@ -55,7 +55,7 @@ import Testing
     }
 
     /// 금액마다 문장 전체를 다시 훑지 않는다 — 마침표 없이 금액을 거듭 말한 글은 금액 하나에 드는 시간이 커서 짧은 두 길이를 견준다(길이가 여덟 배면 제곱은 예순네 배다).
-    @Test(arguments: ["총 3만 원, ", "총 6만 원 들었는데 ", "시급 만 원인데 ", "형이 커피 한 잔을 5천 원에 샀고 "])
+    @Test(arguments: ["총 3만 원, ", "커피값 5천 원 냈어, ", "걔네끼리 갔는데 5만 원 냈고 ", "총 6만 원 들었는데 ", "시급 만 원인데 ", "형이 커피 한 잔을 5천 원에 샀고 "])
     func amountsGrowWithLength(_ unit: String) {
         _ = Self.seconds(10, unit, "")
         let short = Self.seconds(50, unit, ""), long = Self.seconds(400, unit, "")

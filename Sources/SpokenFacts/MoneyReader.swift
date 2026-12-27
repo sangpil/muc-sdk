@@ -34,12 +34,19 @@ struct MoneyReader {
     private let doers: DoerReader
     private let ways: DirectionReader
     private let asked = Asked()
+    /// 금액마다 그 앞에서 문장이 마지막으로 끝난 금액의 차례 — 끝난 적이 없으면 nil.
+    private let stops: [Int?]
     private var p: FactWords.Patterns { text.p }
 
     init(_ sentence: String, words: FactWords = .shared) {
         text = MoneyText(sentence, words: words)
         let deeds = Deeds(text)
         said = Told.read(text, AmountScanner(text, deeds: deeds).amounts())
+        var last: Int?
+        stops = said.indices.map { [said] k in
+            if k > 0, !said[k - 1].goesOn { last = k - 1 }
+            return last
+        }
         roles = RoleReader(text: text, said: said)
         doers = DoerReader(text: text, deeds: deeds)
         ways = DirectionReader(text: text, said: said, roles: roles, doers: doers)
@@ -84,9 +91,7 @@ struct MoneyReader {
                 d.parts.append(k)
                 continue
             }
-            // 「점심값 3만 원 냈고 저녁에 내가 낸 건 5만 원이야」 — 「…고」로 끝맺은 내 일 뒤의 말도 딴 일이다
-            let isApart = isClosed(d, before: k) || d.at.map { !d.isOpen && isMine($0) && doers.isPassed(in: said[$0].about) } ?? false
-            if roles.isMyPaid(k), !isApart { take(k, .share, &d) } else { step(k, &d) }
+            if roles.isMyPaid(k), !isClosed(d, before: k), !isNextDeal(k, after: d) { take(k, .share, &d) } else { step(k, &d) }
             // 「택시비 10만 원 나왔다. 친구가 저녁값 3만 원 내고 나머지는 내가 냈다」 — 새 문장에서 제 이름을 단 값의 나머지다
             if roles.isRemainder(k), k == 0 || said[k - 1].goesOn || !roles.isCost(k), isNotMine(k) || verdict(k) == .mine(.unknown) {
                 (d.value, d.isRemainder) = (left(k), true)
@@ -108,7 +113,16 @@ struct MoneyReader {
     /// 앞 문장에서 내가 치르거나 받은 값이 이미 섰나(「커피값 5천 원 냈어. 저녁에 내가 낸 건 3만 원이야」) — 새 문장의 금액은 딴 일이다.
     private func isClosed(_ d: Deal, before k: Int) -> Bool {
         guard let at = d.at, !d.isOpen, isMine(at) else { return false }
-        return (at..<k).contains { !said[$0].goesOn }
+        return stops[k].map { $0 >= at } ?? false
+    }
+
+    /// 이미 치른 내 일 뒤에 딴 일로 말한 내 돈인가(「점심값 3만 원 냈고 저녁에 내가 낸 건 5만 원이야」) — 딴 때나 곳을 댔거나, 「…고」로 끝맺은 앞의 값보다 크다. 그렇지 않으면 앞에서 말한 값의 제 몫이다(「회식비 10만 원 냈고 그중에 내가 낸 건 4만 원이야」).
+    private func isNextDeal(_ k: Int, after d: Deal) -> Bool {
+        guard let at = d.at, !d.isOpen, isMine(at) else { return false }
+        // 「회식비 10만 원 결제했고 회식에서 내가 낸 건」 — 앞에서 댄 때나 곳을 되짚었으면 같은 일이다
+        if let place = Rx.groups(roles.lead(k), p.mineElsewhere)?.first(where: { !$0.isEmpty }) { return !roles.lead(at).contains(place) }
+        guard let all = d.value, let own = said[k].amount.value else { return false }
+        return own > all && doers.isPassed(in: said[at].about)
     }
 
     private func step(_ k: Int, _ d: inout Deal) {

@@ -96,12 +96,13 @@ struct MoneyText {
         return i - (Rx.first(near, p.moneyLead).map { near[$0.range].count } ?? 0)
     }
 
-    /// 꼴이 맞은 자리 모두 — 앞자리에서 이어 센다(처음부터 다시 세면 긴 글에서 느려진다).
-    func places(_ pattern: String) -> [Range<Int>] {
-        var at = s.startIndex, n = 0
-        return Rx.all(s, pattern).map { r in
-            let from = n + s.distance(from: at, to: r.lowerBound)
-            (at, n) = (r.upperBound, from + s.distance(from: r.lowerBound, to: r.upperBound))
+    /// 꼴이 맞은 자리 모두(`whole` 안에서만 보기도 한다) — 앞자리에서 이어 센다(처음부터 다시 세면 긴 글에서 느려진다).
+    func places(_ pattern: String, in whole: Range<Int>? = nil) -> [Range<Int>] {
+        let part = whole.map { self[$0] } ?? s
+        var at = part.startIndex, n = whole?.lowerBound ?? 0
+        return Rx.all(part, pattern).map { r in
+            let from = n + part.distance(from: at, to: r.lowerBound)
+            (at, n) = (r.upperBound, from + part.distance(from: r.lowerBound, to: r.upperBound))
             return from..<n
         }
     }

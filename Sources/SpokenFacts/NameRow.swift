@@ -21,8 +21,8 @@ extension DoerReader {
     func gather(_ rows: inout NameRows, at k: Int, of before: [SpokenWord], until i: Int) {
         // 이미 읽은 줄 안의 낱말은 다시 읽지 않는다
         guard k >= rows.end, let holder = tail(before[k].text) else { return }
-        // 「민재, 여울이, 지훈이 셋한테」의 지훈이는 수 앞에 그대로 선다
-        let row = before.row(from: k + 1, step: 1, most: before.count, joins: holder.count != nil, takes: isMember)
+        // 「민재, 여울이, 지훈이 셋한테」의 지훈이는 수 앞에 그대로 서고, 「민재랑 지훈이 둘한테」의 민재는 랑으로 이어진다
+        let row = before.row(from: k + 1, step: 1, most: before.count, joins: holder.count != nil, links: { holder.count != nil && isJoined($0) }, takes: isMember)
         rows.end = k + 1 + row.count
         // 「김민준이 셋한테」 — 부른 이름과 수가 다르면 그 이름은 셋 가운데 하나가 아니다
         if let n = holder.count, n != row.count { return }
@@ -53,6 +53,12 @@ extension DoerReader {
         if PeopleReader.isKin(base, people) { return .kin }
         let n = PeopleReader.called(base, people)
         return people.namesToo.contains(n) || PeopleReader.isGivenName(n, people) ? .name : nil
+    }
+
+    /// 「랑 · 하고 · 와 · 과」로 뒤의 이름과 이어지나.
+    private func isJoined(_ word: String) -> Bool {
+        let people = text.words.people
+        return PeopleReader.split(word, people).with.map { with in with.hasSuffix(people.beside) || people.joining.contains(where: with.hasSuffix) } ?? false
     }
 
     /// 벌여 부른 줄에 설 수 있는 낱말 — 사람 낱말이나 이름의 꼴이다. 임자 · 부림 토씨가 붙은 말(「엄마가, 아빠한테」)은 벌인 것이 아니다.

@@ -64,12 +64,13 @@ extension PeopleReader {
     static func isNamedToo(_ word: String, _ w: FactWords.People) -> Bool { w.subjectMarks.contains { word.hasSuffix($0) && w.namesToo.contains(String(word.dropLast($0.count))) } }
 
     /// 낱말과 꼴이 같은 이름에 「가 · 이」가 붙었나(「지수가 · 정지선이 · 배수지가」). 끝 글자가 풀이말과 같은 이름(「이준하는」)은 성까지 부르고 「은 · 는」이 붙어도 그렇다.
-    static func isNamedPayer(_ word: String, _ w: FactWords.People) -> Bool {
+    /// `isDues` 면 사람이 내는 돈(「회비」)을 말한 자리라, 「은 · 는」이 붙은 말이 낱말과 꼴이 같아도 물건이 아니다(「이재민은 회비 3만 원 냈어」).
+    static func isNamedPayer(_ word: String, _ w: FactWords.People, isDues: Bool = false) -> Bool {
         guard let end = word.last.map(String.init), let last = word.dropLast().last else { return false }
         let base = String(word.dropLast()), isClosed = Hangul.hasFinal(last)
         if end == (isClosed ? w.calling : w.caseOpen.first) { return w.namesToo.contains(base) || isFullName(base, w) }
         // 「현미경은 · 유정란은」 — 물건은 산 것으로도 이렇게 선다
-        if w.notName.contains(base) { return false }
+        if w.notName.contains(base), !isDues { return false }
         // 「신청하는」의 「신청」처럼 낱말 뒤에 「하」가 붙은 꼴은 이름이 아니다
         let stem = String(base.dropLast())
         return end == (isClosed ? w.after.first : w.caseOpen.dropFirst().first) && isFullName(base, w) && !w.namesToo.contains(base) && !w.actions.contains(stem) && !w.notName.contains(stem)
