@@ -11,11 +11,18 @@ extension RoleReader {
 
     /// 잰 것의 값(「kg당 9천 원 · 리터에 1,650원 · 시급 만 원」)에 곱할 수 — 잰 값이 아니면 nil, 같은 것을 잰 수가 하나가 아니거나 사람 · 날 · 번을 따로 셌으면 `.unclear`.
     func measured(_ k: Int) -> PieceReader.Pieces.Measured? {
+        if let known = kept.measured[k] { return known }
+        let out = readMeasured(k)
+        kept.measured[k] = .some(out)
+        return out
+    }
+
+    private func readMeasured(_ k: Int) -> PieceReader.Pieces.Measured? {
         let lead = lead(k)
         guard let rate = Rx.first(lead, p.rateLead), let unit = rate.g.dropFirst().first(where: { !$0.isEmpty }), let per = measure(unit) else { return nil }
         let each = Double(rate.g[0]) ?? 1
         // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
-        let from = text.sentence(said[k].about.lowerBound), at = said[k].amount.range.lowerBound
+        let from = around(k), at = said[k].amount.range.lowerBound
         let others = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)] + " " + text[at..<max(at, from.upperBound)]
         let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String)? in
             guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Double(g[0]) ?? Self.count(g[0]).map(Double.init) else { return nil }
@@ -25,19 +32,32 @@ extension RoleReader {
         return .times(found[0].amount / (each * per.size))
     }
 
+    /// 금액을 말한 문장 — 긴 문장에서도 금액마다 드는 품이 같도록 금액에서 `reach` 의 두세 배 안만 본다.
+    private func around(_ k: Int) -> Range<Int> {
+        let at = said[k].amount.range, sentence = text.sentence(said[k].about.lowerBound)
+        return max(sentence.lowerBound, at.lowerBound - 2 * MoneyText.reach)..<max(at.upperBound, min(sentence.upperBound, at.upperBound + 3 * MoneyText.reach))
+    }
+
     private func measure(_ name: String) -> FactWords.Measure? { text.words.measures.first { $0.names.contains(name) } }
 
     /// 한 사람 값을 내가 몇 사람 몫까지 다 냈다고 말한 수(「인당 8천 원, 넷이 들어가면서 내가 다 냈어」) — 아니면 nil.
     func paidForAll(_ k: Int) -> Int? {
         guard said.count == 1, Rx.has(lead(k), p.perHead) else { return nil }
-        let sentence = text[text.sentence(said[k].about.lowerBound)]
+        let sentence = text[around(k)]
         guard Rx.has(sentence, p.allMine), let n = Rx.groups(sentence, p.crowd)?.first(where: { !$0.isEmpty }).flatMap(Self.count), n > 1 else { return nil }
         return n
     }
 
     /// 남이 산 것과 나란히 말한 내 것(「누리가 두 장 사고 내가 한 장 샀어 · 나는 안 샀어」) — 남을 함께 말하지 않았으면 nil.
     func mine(_ k: Int) -> PieceReader.Pieces.Mine? {
-        let sentence = text[text.sentence(said[k].about.lowerBound)]
+        if let known = kept.mine[k] { return known }
+        let out = readMine(k)
+        kept.mine[k] = .some(out)
+        return out
+    }
+
+    private func readMine(_ k: Int) -> PieceReader.Pieces.Mine? {
+        let sentence = text[around(k)]
         // 「지수가 나 대신 6천 원 내 줬어」 — 내가 갚았다고 잇지 않았으면 내 돈이 아니다
         if Rx.has(sentence, p.paidForMe), !Rx.has(sentence, p.paidBack) { return .notBought }
         if Rx.has(sentence, p.meNot), Rx.has(sentence, p.theirPurchase) { return .notBought }
@@ -49,8 +69,8 @@ extension RoleReader {
     /// 나눈 말이 금액 앞에 서면(「더치페이로 2만 원 냈다」) 그 금액이 낸 몫이다.
     func split(_ k: Int) -> PieceReader.Pieces.Share? {
         guard said.count == 1, !isEach(k), !Rx.has(lead(k), p.perHead) else { return nil }
-        let whole = text.sentence(said[k].about.lowerBound), sentence = text[whole]
-        let rest = text[said[k].amount.range.upperBound..<max(said[k].amount.range.upperBound, whole.upperBound)]
+        let whole = around(k), sentence = text[whole]
+        let rest = text[said[k].amount.range.upperBound..<whole.upperBound]
         let isHalf = Rx.has(rest, p.halved)
         guard isHalf || Rx.has(rest, p.evenly), !Rx.has(sentence, p.allMine) else { return nil }
         let told = Rx.groups(sentence, p.crowd).flatMap { $0.first { !$0.isEmpty } }.flatMap(Self.count)
