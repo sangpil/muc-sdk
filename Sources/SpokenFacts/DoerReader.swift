@@ -204,7 +204,7 @@ struct DoerReader {
 
     /// 일을 한 사람 — 말하지 않았거나 다른 풀이말의 임자이면 nil.
     private func doer(of d: Deed) -> Who? {
-        if isHonored(d) || Rx.has(text[d.range], p.arrives) { return .other }
+        if isHonored(d) || Rx.has(text[d.range], p.arrives) || isHandedToMe(d) || isBroughtByOther(d) { return .other }
         let isSeen = Rx.has(text.word(d.at).text, p.witnessed)
         let who = doer(d.act, before: d.at, from: d.range.lowerBound, isHumble: Rx.has(text.word(d.at).text, p.humble))
         // 「친구가 급하다고 50만 원 빌려 갔다」 — 가져간 사람은 남이다

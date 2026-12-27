@@ -11,7 +11,7 @@ extension RoleReader {
         // 「3만 원 쓴 것 같은데 5만 원일 수도」
         if Rx.has(after(k), p.maybe) { return true }
         // 「5만 원에서 7만 원 예상된다」
-        if isFrom(k - 1), Rx.has(after(k), p.spanned) { return true }
+        if isFrom(k - 1), [p.spanned, p.heard, p.estimate].contains(where: { Rx.has(after(k), $0) }) { return true }
         return Rx.has(after(k - 1), p.doubt) && Rx.has(after(k), p.doubt)
     }
 

@@ -59,8 +59,8 @@ struct DirectionReader {
 
     /// 금액이 없는 글(`deal` 이 nil)은 글 전체에서 본다.
     func read(_ deal: Deal?) -> (direction: SpokenMoney.Direction, isMine: Bool) {
-        guard let deal, let k = deal.at ?? deal.parts.first else { return answer(doers.verdict(in: 0..<text.c.count)) }
-        return answer(verdict(k, deal))
+        guard let deal, let k = deal.at ?? deal.parts.first else { return isDisowned(nil) ? answer(.notMine) : answer(doers.verdict(in: 0..<text.c.count)) }
+        return answer(isDisowned(said[k].amount.range) ? .notMine : verdict(k, deal))
     }
 
     private func answer(_ v: Verdict?) -> (direction: SpokenMoney.Direction, isMine: Bool) {
@@ -168,6 +168,7 @@ struct DirectionReader {
 
     /// 남의 돈이거나 움직이지 않은 돈이라고 그 금액의 자리에서 말했나 — 벌여 말한 금액은 함께 받는 풀이말까지 본다(「형은 3만 원, 나는 2만 원 냈다」).
     func isNotMine(_ k: Int) -> Bool {
+        if isDisowned(said[k].amount.range) { return true }
         if let part = roles.mine(k) { return part == .notBought }
         return (introduced(k) ?? doers.verdict(in: roles.ground(k)) ?? shared(k)) == .notMine
     }
