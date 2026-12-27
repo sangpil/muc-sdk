@@ -12,7 +12,7 @@ extension RoleReader {
     private func isHalfSum(_ k: Int) -> Bool { said.count == 1 && Rx.has(after(k), p.partialSum) }
 
     /// 내가 냈다고 따로 말한 금액인가(「내가 낸 건 10만 원」) — 셈하지 않고 그 값이다.
-    func isMyPaid(_ k: Int) -> Bool { Rx.has(lead(k), p.myPaid) }
+    func isMyPaid(_ k: Int) -> Bool { Rx.has(lead(k), p.myPaid) && !isEach(k) && !Rx.has(after(k), p.unitSuffix) }
 
     /// 「55만 원에 관리비 7만 원 합쳐서」 — 두 값을 더하라고 말했다.
     func isSummed(_ k: Int) -> Bool { Rx.has(after(k), p.summed) && Rx.has(text[said[k - 1].amount.range.upperBound..<said[k].amount.range.lowerBound], p.summedGap) }
@@ -30,7 +30,10 @@ extension RoleReader {
 
     /// 몇 시간 · 몇 개에 얼마라는 꾸러미 값 뒤에 같은 단위를 다른 수만큼 샀거나 썼다고 말했나(「두 시간에 3만 원인데 네 시간 놀았어」) — 그만큼의 값은 말하지 않았다.
     private func isOtherPack(_ k: Int) -> Bool {
-        guard Rx.has(lead(k), p.packLead), let pack = Rx.groups(lead(k), p.packUnit), pack.count > 1, let size = Self.count(pack[0]) else { return false }
+        // 「5kg에 만 원 주고 샀는데」 — 치렀다고 말한 값은 뒤에 쓴 양과 상관없다
+        guard Rx.has(lead(k), p.packLead), !Rx.has(after(k), p.paidRight), let pack = Rx.groups(lead(k), p.packUnit), pack.count > 1 else { return false }
+        // 「2.5kg에」처럼 온수가 아닌 꾸러미는 어느 수와도 같지 않다
+        let size = Self.count(pack[0])
         return counts(String(text[said[k].rest]), unit: pack[1], used: true).contains { $0 != size }
     }
 
@@ -57,31 +60,53 @@ extension DirectionReader {
     func isDisowned(_ amount: Range<Int>?) -> Bool {
         let whole = amount.map { text.sentence($0.lowerBound) } ?? 0..<text.c.count
         let part = text[whole]
-        if Rx.has(part, text.p.amongThem) || Rx.has(part, text.p.watched) && !Rx.has(part, text.p.firstPerson) { return true }
+        if Rx.has(part, text.p.amongThem) || Rx.has(part, text.p.watched), !Rx.has(part, text.p.firstPerson) { return true }
         guard let found = Rx.first(part, text.p.notMyMoney) else { return false }
         guard let amount else { return true }
         let from = whole.lowerBound + part.distance(from: part.startIndex, to: found.range.lowerBound)
         // 「법카는 내 돈은 아닌데 이건 내가 만 원 냈어」 — 앞의 말은 딴 돈의 것이다
         if from < amount.lowerBound { return !Rx.has(text[from..<amount.lowerBound], text.p.meAgain) }
+        // 「이건 내가 만 원 냈는데 법카는 내 돈이 아니야」 — 내가 냈다고 한 돈 뒤의 말도 딴 돈의 것이다
+        if Rx.has(text[whole.lowerBound..<amount.lowerBound], text.p.myself) { return false }
         return !said.contains { $0.amount.range.lowerBound >= amount.upperBound && $0.amount.range.upperBound <= from }
     }
 }
 
 extension DoerReader {
-    /// 남이 임자이고 돈을 건네는 말로 끝나나(「누나가 … 타고 가라고 2만 원 쥐여줬어 · 지수가 만 원 입금해 줬어」).
+    /// 남이 임자이고 돈을 건네는 말로 끝나나(「누나가 … 타고 가라고 2만 원 쥐여줬어 · 지수가 만 원 입금해 줬어」) — 나를 임자로 댔으면 내가 건넸다.
     func isHandedToMe(_ d: Deed) -> Bool {
         guard d.act == .give || d.act == .repay else { return false }
         let sentence = text.sentence(d.at), end = min(sentence.upperBound, max(d.range.upperBound, text.wordRange(d.at).upperBound) + 4)
-        let part = text[sentence.lowerBound..<end]
+        guard !Rx.has(text[sentence.lowerBound..<end], text.p.myself) else { return false }
         return [text.p.quotedGift, text.p.handOver].contains { pattern in
-            Rx.first(part, pattern).map { sentence.lowerBound + part.distance(from: part.startIndex, to: $0.range.upperBound) > d.at } ?? false
+            // 「편지랑 같이 · 용돈 많이」의 「이」는 임자가 아니다
+            guard let found = span(of: pattern, in: sentence.lowerBound..<end), found.upperBound > d.at,
+                  let who = Rx.groups(text[found], pattern)?.first else { return false }
+            return isSomeone(who)
         }
     }
 
     /// 남이 사 온 일인가(「나래가 케이크 사 왔더라」) — 낱말이기도 한 이름도 사 온 임자면 사람이다.
     func isBroughtByOther(_ d: Deed) -> Bool {
-        guard d.act == .buy, let who = Rx.groups(text[text.sentence(d.at)], text.p.broughtBack)?.first else { return false }
-        let people = text.words.people
-        return PeopleReader.isKin(who, people) || people.namesToo.contains(who) || PeopleReader.isGivenName(PeopleReader.called(who, people), people)
+        // 「친구가 케이크 사 왔길래 내가 와인 샀어」 — 사 온 말이 이 일일 때만이다
+        guard d.act == .buy, let found = span(of: text.p.broughtBack, in: text.sentence(d.at)), found.contains(d.at),
+              let who = Rx.groups(text[found], text.p.broughtBack)?.first else { return false }
+        return isSomeone(who)
+    }
+
+    /// 토씨를 뗀 임자가 사람인가 — 호칭 · 부름말 · 이름(낱말이기도 한 것까지)이다.
+    private func isSomeone(_ word: String) -> Bool {
+        let people = text.words.people, name = PeopleReader.called(word, people)
+        return PeopleReader.isKin(word, people) || PeopleReader.isFolk(word, people) || people.namesToo.contains(word)
+            || PeopleReader.isGivenName(name, people) || PeopleReader.isFullName(name, people)
+    }
+
+    /// `area` 에서 꼴이 처음 선 자리.
+    private func span(of pattern: String, in area: Range<Int>) -> Range<Int>? {
+        let part = text[area]
+        return Rx.first(part, pattern).map { found in
+            let from = area.lowerBound + part.distance(from: part.startIndex, to: found.range.lowerBound)
+            return from..<from + part.distance(from: found.range.lowerBound, to: found.range.upperBound)
+        }
     }
 }

@@ -68,4 +68,24 @@ import SpokenFacts
     ]) func handedByMe(_ s: String) {
         #expect(SpokenMoney.amount(s) == 20_000 && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
     }
+
+    /// 규칙의 조건에 닿는 말이 있어도 내가 치른 돈은 나간 돈 그대로다.
+    @Test(arguments: [
+        ("친구가 케이크 사 왔길래 내가 3만 원짜리 와인 샀어", 30_000), ("애들은 지들끼리 놀고 내가 커피 5천 원 냈어", 5_000),
+        ("친구들끼리 밥 먹고 3만 원 냈는데 맛있더라", 30_000), ("동생한테 편지랑 같이 5만 원 보내줬어", 50_000), ("용돈 많이 보내줬어 5만 원", 50_000),
+        ("내가 동생이 부탁한 5만 원 보내줬어", 50_000), ("조카가 놀러 와서 과자 사 먹으라고 만 원 줬어", 10_000), ("이건 내가 만 원 냈는데 법카는 내 돈이 아니야", 10_000),
+        ("아내 돈이 아니라 내 돈으로 3만 원 냈어", 30_000), ("감자 5kg에 만 원 주고 샀는데 벌써 2kg 먹었어", 10_000), ("내가 밥값 3만 원 냈고, 법카는 내 돈은 아닌데", 30_000),
+        ("내가 2만 원에 책을 샀어, 나래가 케이크를 사 왔더라", 20_000), ("누나가 볼 때 저는 2만 원 부쳐줬어", 20_000), ("내가 낸 건 만 원짜리 세 장", 30_000),
+        ("내가 낸 건 만 원씩 세 번", 30_000), ("10만 원에서 8만 원 달래서 샀어", 80_000), ("숙소비 6만 원 반반 해서 태오한테 보냄", 30_000),
+    ] as [(String, Int)]) func stillMine(_ s: String, _ amount: Int) {
+        #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
+    }
+
+    /// 남의 몫이 섞였거나 합치지 않았다고 하면 더하지 않는다.
+    @Test(arguments: [("내가 3만 원에 친구가 2만 원 합쳐서 선물 샀어", 30_000), ("월세 55만 원에 관리비 7만 원 합쳐 내지 않고 월세만 이체했어", 550_000)])
+    func notSummed(_ s: String, _ amount: Int) { #expect(SpokenMoney.amount(s) == amount, "\(s)") }
+
+    /// 몇이 나눴는지 말하지 않았거나 꾸러미와 산 양이 다르면 비운다.
+    @Test(arguments: ["지훈이랑 저녁 6만 원 엔빵해서 태오한테 보냄", "감자 2.5kg에 만 원인데 5kg 샀어"])
+    func unknownShare(_ s: String) { #expect(SpokenMoney.amount(s) == nil, "\(s)") }
 }

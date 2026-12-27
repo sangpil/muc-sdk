@@ -52,15 +52,11 @@ extension RoleReader {
         let half = Rx.first(rest, p.halved)
         guard let found = half ?? Rx.first(rest, p.evenly), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
         // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
-        let others = companions(sentence)
-        let isPair = !Rx.has(sentence, p.moreThanTwo) && others <= 1 && (half != nil || others == 1 || heads(sentence) == 2)
+        let reader = PeopleReader(sentence, words: text.words), others = reader.read().names.count
+        // 「엔빵해서 태오한테 보냄」 — 받는 이 하나만 댔으면 몇이 나눴는지 말하지 않았다
+        let isNamedSharer = others == 1 && !reader.said.contains { Rx.has($0.text, p.toWhom) }
+        let isPair = !Rx.has(sentence, p.moreThanTwo) && others <= 1 && (half != nil || isNamedSharer || heads(sentence) == 2)
         return isPair ? .half : .unclear
-    }
-
-    /// 함께 나눈 이의 수 — 받는 이(「태오한테 보냄」)는 나눈 사람으로 세지 않는다.
-    private func companions(_ sentence: String) -> Int {
-        let reader = PeopleReader(sentence, words: text.words), found = reader.people()
-        return Set(found.filter { !Rx.has(reader.said[$0.key].text, p.toWhom) }.values).count
     }
 
     /// 말한 사람의 수 — 「두 명과」는 나를 뺀 수다. 말하지 않았거나 셀 수 없이 크면 nil.

@@ -125,7 +125,8 @@ struct MoneyText {
             }
             guard at > 0 else { return out }
             var found = word(at - 1)
-            found.comma = c[at..<next].contains(where: words.people.list.contains)
+            let gap = c[at..<next], people = words.people
+            found.comma = gap.contains(where: people.list.contains) && gap.allSatisfy { $0.isWhitespace || people.list.contains($0) || people.quotes.contains($0) }
             out.append(found)
             at = found.range.lowerBound
         }
