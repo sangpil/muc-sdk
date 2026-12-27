@@ -107,8 +107,18 @@ struct DoerReader {
         return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || Rx.has(text.after(d.at), p.mustDo) || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
     }
 
-    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다」) — 움직였는지 갈린다.
-    private func isAsked(_ d: Deed) -> Bool { d.act.moves && Rx.has(text.after(d.at), p.questioned) }
+    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다」) — 움직였는지 갈린다. 까닭 · 자리를 모르는 말(「왜 샀는지」)은 아니다.
+    private func isAsked(_ d: Deed) -> Bool {
+        guard d.act.moves else { return false }
+        let after = text.after(d.at)
+        return Rx.has(after, p.questioned) || Rx.has(after, p.wondering) && !Rx.has(before(d), p.askedWhy)
+    }
+
+    /// 그 일 앞의 같은 문장.
+    private func before(_ d: Deed) -> String {
+        let from = text.sentence(d.range.lowerBound).lowerBound
+        return text[max(from, d.range.lowerBound - MoneyText.reach)..<d.range.lowerBound]
+    }
 
     /// 그 자리에서 뜻을 정하는 일 — 하지 않은 일(「사려다」)은 건너뛰고, 때를 말한 일(「월급 들어오자마자 돌려줌」)과 마음만 먹은 일(「고민하다가 샀다 · 안 사려다 샀다」)은 다른 일이 없을 때만 본다.
     func deed(in area: Range<Int>) -> Deed? {
@@ -126,7 +136,7 @@ struct DoerReader {
                 continue
             }
             // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
-            if isModifying(d), near[(k + 1)...].contains(where: { isReturn($0) && !isUnreal($0) && !isModifying($0) }) {
+            if isModifying(d), near[(k + 1)...].contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) {
                 aside = aside ?? d
                 continue
             }
@@ -146,8 +156,12 @@ struct DoerReader {
         return aside ?? asked ?? wavered
     }
 
-    /// 돌려받은 일이나 돌려받지 못하고 있다는 말(「환불 신청했어」)인가.
-    private func isReturn(_ d: Deed) -> Bool { d.act == .regain || d.act == .idle && Rx.has(text[d.range], p.returns) }
+    /// `d` 를 돌려받은 일이나 돌려받지 못하고 있다는 말(「환불 신청했어」)인가. 값을 치렀다고 뚜렷이 말한 것(「5만 원 주고 산」)은 돌려받기 전까지 치른 값이다.
+    private func isReturn(_ next: Deed, of d: Deed) -> Bool {
+        if next.act == .regain { return true }
+        let bought = text[max(0, d.range.upperBound - MoneyText.reach)..<d.range.upperBound]
+        return next.act == .idle && Rx.has(text[next.range], p.returnAsked) && !Rx.has(bought, p.boughtAt)
+    }
 
     /// 이름씨를 꾸미는 꼴의 풀이말인가(「산 운동화 · 결제된 돈 · 환불받은 돈」).
     private func isModifying(_ d: Deed) -> Bool { Rx.has(text.word(d.at).text, p.modifying) }
@@ -171,8 +185,9 @@ struct DoerReader {
             // 「가게가 나한테 3만 원 환불해 줬다」 · 「손님한테 3만 원 환불해 줬다」 — 돌려준 사람과 돌려받은 사람을 말했다
             if whom == .me || who == .other && whom == nil { return isHeard ? .notMine : .mine(.incoming) }
             if who == .me || whom == .other && who != .other { return .mine(.outgoing) }
-            // 「3만 원 환불해 줬어」 — 돌려준 쪽(「가게가 · 카드사에서」)을 대지 않았으면 내가 돌려준 것이다
-            if who == nil, !isHeard, !text.wordsBefore(d.at).contains(where: { Rx.has($0.text, p.sourced) }) { return .mine(.outgoing) }
+            // 「3만 원 환불해 줬어」 — 돌려준 쪽(「가게가 · 카드사에서」)도 앞선 사정(「따졌더니」)도 없이 잘라 말하면 내가 돌려준 것이다
+            if who == nil, !isHeard, Rx.has(text.after(d.range.upperBound), p.refundedFlat), !Rx.has(before(d), p.refundTold),
+               !text.wordsBefore(d.at).contains(where: { Rx.has($0.text, p.sourced) }) { return .mine(.outgoing) }
         }
         // 「동생이 취직해서 나한테 10만 원 줬다」 — 나한테 온 일은 남이 한 일이다
         if whom == .me, who != .me, let way = d.act.theirs(toMe: true) { return .mine(Rx.has(text[d.range], p.enters) ? .incoming : way) }

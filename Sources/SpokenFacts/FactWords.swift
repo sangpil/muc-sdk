@@ -36,14 +36,18 @@ final class FactWords: Decodable, Sendable {
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let gave, allOf, upTo: String
         let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
-        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, myCount, meNot, forMe, theirPurchase, paidForMe, paidBack, halved, evenly, allMine, crowd, rateLead, quantity, manyHands, leadCount, otherPack, partOfHeads, refunds, modifying, sourced, mustDo, forgotTo, questioned, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
+        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, forMe, rateLead, packLead, perLead, quantity, quantityRange, workedAfter, workedBefore, manyHands, leadCount, otherPack, partOfHeads, refunds, refundedFlat, refundTold, returnAsked, modifying, boughtAt, sourced, mustDo, forgotTo, questioned, wondering, askedWhy, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
+        /// 남과 나란히 말한 내 것 · 여럿이 나눈 돈.
+        let myCount, meNot, myPayment, handedOver, theirPurchase, paidForMe, paidBack, allMine, paidByMeForAll, halved, evenly, tenders, paidBefore, crowd, crowdWith: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, talkOf, loneLead, kinTail, role: String
         let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, paysNext, adorns, whenWord, together, numberLast, objectTail: String
     }
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct Acting: Decodable, Sendable { let act: Act; let pattern: String }
-    /// 잰 것의 단위 — `size` 는 가장 작은 단위로 센 크기다.
-    struct Measure: Decodable, Sendable { let family: String; let size: Double; let names: [String] }
+    /// 잰 것의 단위 — `size` 는 가장 작은 단위로 센 크기다. `wage` 는 값을 매길 때만 그 단위를 이르는 말이다.
+    struct Measure: Decodable, Sendable {
+        let family: String, size: Double, names: [String], wage: [String]?
+    }
     final class People: Decodable, Sendable {
         /// 사람 낱말 — 말을 읽는 모듈이 함께 쓰는 표(`PeopleWords`)에 이 모듈만의 것(자원의 `people.kin` — 배우자 · 아이를 이르는 말 · 다른 낱말의 끝에 서는 말)을 더한 것.
         let kin: Set<String>
@@ -146,7 +150,12 @@ final class FactWords: Decodable, Sendable {
             people["kin"] = PeopleWords.shared.kin + own
             object["people"] = people
         }
-        let given = NumberWords.shared.slots
+        var given = NumberWords.shared.slots
+        // `{measure}` 는 잰 단위 모두, `{stock}` 은 시간이 아닌 것이다 — 긴 말이 먼저다
+        let measures = object["measures"] as? [[String: Any]] ?? []
+        for (slot, rows) in [("measure", measures), ("stock", measures.filter { $0["family"] as? String != "time" })] {
+            given[slot] = rows.flatMap { $0["names"] as? [String] ?? [] }.sorted { $0.count > $1.count }.joined(separator: "|")
+        }
         let expanded = try WordPatterns.expand(raw, with: given)
         object["patterns"] = expanded
         for list in ["acts", "cadence"] {

@@ -8,7 +8,7 @@ import SpokenFacts
         ("지난주에 산 운동화 환불받았어 6만 9천 원", 69_000, .incoming), ("산 운동화 환불받았어 6만 9천 원", 69_000, .incoming), ("잘못 보낸 3만 다시 받았어", 30_000, .incoming), ("나래한테 잘못 보낸 3만 다시 받았어", 30_000, .incoming),
         ("두 번 결제된 8,900원 하나 취소돼서 도로 들어옴", 8_900, .incoming), ("카드 승인 취소돼서 빠졌던 3만 5천 원이 되돌아왔어", 35_000, .incoming), ("결제 취소해서 3만 원 돌아왔어", 30_000, .incoming), ("3만 원이 돌아왔어", 30_000, .incoming),
         ("가게에서 3만 원 환불해 줬어", 30_000, .incoming), ("환불 신청했는데 3만 원 들어왔어", 30_000, .incoming), ("환불 신청해서 3만 원 받았어", 30_000, .incoming),
-        ("3만 원 환불해 줬어", 30_000, .outgoing), ("산 신발 5만 원 환불해 줬어", 50_000, .outgoing), ("환불받은 3만 원으로 저녁 샀다", 30_000, .outgoing), ("받은 용돈 3만 원 다시 돌려줬어", 30_000, .outgoing),
+        ("3만 원 환불해 줬어", 30_000, .outgoing), ("환불받은 3만 원으로 저녁 샀다", 30_000, .outgoing), ("받은 용돈 3만 원 다시 돌려줬어", 30_000, .outgoing),
         ("회사에 다시 들어와서 3만 원 결제했어", 30_000, .outgoing), ("환불이 안 돼서 5만 원 더 냈어", 50_000, .outgoing),
     ] as [(String, Int, SpokenMoney.Direction)]) func returned(_ s: String, _ amount: Int, _ way: SpokenMoney.Direction) {
         #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == way && SpokenMoney.isMine(s), "\(s)")
@@ -69,6 +69,33 @@ import SpokenFacts
     @Test(arguments: [
         "커피 한 잔에 5천 원인데 누리가 두 잔 샀고 나는 안 샀어", "지수가 나 대신 6천 원 내 줬어", "동생이 나 대신 택시비 만 원 냈어", "형이 6천 원 내 줬어", "나는 구경만 하고 형이 3만 원짜리 샀다",
     ]) func theirs(_ s: String) { #expect(!SpokenMoney.isMine(s) && SpokenMoney.direction(s) == .unknown, "\(s)") }
+
+    /// 곱하거나 나누거나 남의 것으로 볼 말이 섞여도 뚜렷하지 않으면 말한 값 그대로다.
+    @Test(arguments: [
+        ("감자 5kg에 만 원 주고 샀는데 1kg은 썩었어", 10_000), ("삼겹살 600g에 2만 원 주고 상추 3천 원 샀어", 20_000), ("삼겹살 600g에 2만 원 주고 샀어", 20_000),
+        ("주차비 한 시간에 3천 원 냈어", 3_000), ("두 시간에 3만 원 주고 연습실 빌렸어", 30_000), ("개당 3천 원짜리 사과 두 개 샀어. 과일 2만 원어치 샀어", 6_000),
+        ("인당 2만 원씩 넷이 다 냈어", 20_000), ("인당 2만 원씩 셋이서 내기로 했어", 20_000), ("점심은 형이 만 원 냈고 나는 책 한 권 사고 2만 원 냈어", 20_000),
+        ("택시비 3만 원 냈고 주차비는 반씩 냈어", 30_000), ("케이크값 6만 원 냈고 친구랑 케이크를 반씩 잘라 먹었어", 60_000), ("귤 3만 원어치 사서 언니랑 반씩 나눴어", 30_000),
+        ("등록금 200만 원을 반씩 두 번에 나눠 냈어", 2_000_000), ("밥값 4만 원 카드랑 현금으로 반반 결제했어", 40_000), ("5천 원에 더치커피 샀어", 5_000),
+    ] as [(String, Int)]) func asSaid(_ s: String, _ amount: Int) { #expect(SpokenMoney.amount(s) == amount, "\(s)") }
+
+    /// 범위로 말한 양 · 분이 붙은 시간 · 셋이 나눈 돈은 곱하거나 나눌 수가 갈린다.
+    @Test(arguments: ["kg당 9천 원인 고기를 2~3kg 샀어", "시급 만 원에 2시간 30분간 일했어", "친구 두 명과 6만 원 더치페이 했어"])
+    func stillUnread(_ s: String) { #expect(SpokenMoney.amount(s) == nil, "\(s)") }
+
+    /// 남의 일이나 하지 않은 일이 함께 있어도 내가 치르거나 받은 돈의 방향은 그대로다.
+    @Test(arguments: [
+        ("밥값을 내가 못 냈는데 형이 냈고 오늘 내가 3만 원 갚았어", .outgoing), ("영화표는 두 장 샀고 2만 원 냈는데 팝콘은 나는 안 샀어", .outgoing),
+        ("친구가 나 대신 당직 서 줘서 내가 밥값 3만 원 냈어", .outgoing), ("택시비 만 원은 내가 냈고 밥값은 안 냈어", .outgoing), ("언니가 나 대신 6천 원 내 줘서 돌려줬어", .outgoing),
+        ("내가 회비 3만 원 냈고 동생이 빵 두 개 샀지만 나는 안 샀어", .outgoing), ("5만 원 주고 산 옷 환불이 안 된대", .outgoing), ("20만 원에 로고 시안 맡겼어", .outgoing),
+        ("불량이라고 따졌더니 3만 원 환불해 줬어", .incoming), ("3만 원 환불해주더라", .incoming), ("친구한테 3만 원 받은 거 아직 안 돌려줬어", .incoming), ("형이 두 개 샀고 내가 하나 샀는데 형이 만 원 줬어", .incoming),
+    ] as [(String, SpokenMoney.Direction)]) func keptWay(_ s: String, _ way: SpokenMoney.Direction) {
+        #expect(SpokenMoney.direction(s) == way && SpokenMoney.isMine(s), "\(s)")
+    }
+
+    /// 돈을 돌려받은 것이 아닌 「다시 받았 · 돌아왔」이다.
+    @Test(arguments: ["5만 원에 마사지 다시 받았어", "3만 원짜리 책을 내가 다시 받았어", "검사 다시 받았어 3만 원", "5만 원짜리 공연이 취소돼서 집으로 돌아왔어"])
+    func notMoneyBack(_ s: String) { #expect(SpokenMoney.direction(s) != .incoming, "\(s)") }
 
     /// 부르는 말이 붙은 이름은 이름으로 읽고, 부르는 말만 있으면 그 말이 사람이다.
     @Test(arguments: [

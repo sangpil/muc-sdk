@@ -1,0 +1,64 @@
+import Foundation
+import SpokenBase
+
+/// 한 금액 가운데 내 몫 — 여럿의 값을 다 냈거나, 남과 나란히 샀거나, 똑같이 나눈 말에서 읽는다.
+/// 금액이 하나이고 말의 꼴이 뚜렷할 때만 답하고, 아니면 다른 손의 답을 그대로 둔다.
+extension RoleReader {
+    /// 한 사람 값을 내가 몇 사람 몫까지 다 냈다고 말한 수(「인당 8천 원, 넷이 들어가면서 내가 다 냈어」) — 아니면 nil.
+    func paidForAll(_ k: Int) -> Int? {
+        guard said.count == 1, Rx.has(lead(k), p.perHead) else { return nil }
+        let sentence = text[around(k)]
+        guard Rx.has(sentence, p.paidByMeForAll), let n = heads(sentence), n > 1 else { return nil }
+        return n
+    }
+
+    /// 남이 산 것과 나란히 말한 내 것(「누리가 두 장 사고 내가 한 장 샀어 · 나는 안 샀어」) — 그렇게 말하지 않았으면 nil.
+    func mine(_ k: Int) -> PieceReader.Pieces.Mine? {
+        if let known = kept.mine[k] { return known }
+        let out = readMine(k)
+        kept.mine[k] = .some(out)
+        return out
+    }
+
+    private func readMine(_ k: Int) -> PieceReader.Pieces.Mine? {
+        guard said.count == 1 else { return nil }
+        let sentence = text[around(k)]
+        // 「지수가 나 대신 6천 원 내 줬어」 — 내가 갚았다고 잇지 않았으면 내 돈이 아니다
+        if Rx.has(sentence, p.paidForMe), !Rx.has(sentence, p.paidBack) { return .notBought }
+        // 「누리가 두 잔 샀고 나는 안 샀어」 — 내가 치른 말이 하나라도 있으면 이 금액이 그것일 수 있다
+        if Rx.has(sentence, p.meNot), !Rx.has(sentence, p.myPayment), isOthersPurchase(sentence) { return .notBought }
+        guard let found = Rx.first(sentence, p.myCount), let n = found.g.first(where: { !$0.isEmpty }).flatMap(Self.count),
+              !Rx.has(String(sentence[found.range.upperBound...]), p.handedOver), isOthersPurchase(String(sentence[..<found.range.lowerBound])) else { return nil }
+        return .bought(n)
+    }
+
+    /// 사람을 임자로 세우고 산 것을 말했나(「누리가 두 장 · 형은 하나」) — 물건 이름(「영화표는 두 장」)은 아니다.
+    private func isOthersPurchase(_ part: String) -> Bool {
+        let people = text.words.people, named = Set(PeopleReader(part, words: text.words).read().names)
+        return Rx.all(part, p.theirPurchase).contains { r in
+            guard let who = Rx.groups(String(part[r]), p.theirPurchase)?.first else { return false }
+            return people.kin.contains(who) || people.namesToo.contains(who) || named.contains(who)
+        }
+    }
+
+    /// 금액 뒤에서 똑같이 나눠 치렀다고 말한 값의 몫 — 나눈 사람이 둘이면 절반, 셋 이상이거나 갈리면 `.unclear`, 나눈 말이 없으면 nil.
+    /// 나눈 말이 금액 앞에 서거나(「더치페이로 2만 원 냈다」), 사이에 딴 것을 치른 말이 서거나, 결제 수단을 나눈 말이면 나누지 않는다.
+    func split(_ k: Int) -> PieceReader.Pieces.Share? {
+        guard said.count == 1, !isEach(k), !Rx.has(lead(k), p.perHead) else { return nil }
+        let whole = around(k), sentence = text[whole]
+        let rest = text[said[k].amount.range.upperBound..<whole.upperBound]
+        let half = Rx.first(rest, p.halved)
+        guard let found = half ?? Rx.first(rest, p.evenly), !Rx.has(String(rest[..<found.range.lowerBound]), p.paidBefore),
+              !Rx.has(sentence, p.allMine), !Rx.has(sentence, p.tenders) else { return nil }
+        // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
+        let others = PeopleReader(sentence, words: text.words).read().names.count
+        let count = heads(sentence) ?? (others > 0 ? others + 1 : half != nil ? 2 : 0)
+        return count == 2 ? .half : .unclear
+    }
+
+    /// 말한 사람의 수 — 「두 명과」는 나를 뺀 수다. 말하지 않았으면 nil.
+    private func heads(_ sentence: String) -> Int? {
+        guard let n = Rx.groups(sentence, p.crowd)?.first(where: { !$0.isEmpty }).flatMap(Self.count) else { return nil }
+        return Rx.has(sentence, p.crowdWith) ? n + 1 : n
+    }
+}

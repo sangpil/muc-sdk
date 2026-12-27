@@ -107,7 +107,7 @@ struct MoneyReader {
         guard !d.isOver else { return }
         guard let at = d.at else { return role == .cut ? d.parts.append(k) : take(k, role, &d) }
         // 「리터당 1,700원에 5만 원어치 넣었어」 — 낱값이 아니라 그만큼의 값을 치렀다
-        if at == k - 1, roles.isRate(at), Rx.has(roles.after(k), p.worth) { return take(k, role, &d) }
+        if at == k - 1, roles.isRate(at), Rx.has(roles.after(k), p.worth), text.sentence(said[at].about.lowerBound) == text.sentence(said[k].about.lowerBound) { return take(k, role, &d) }
         // 「리터당 1,700원 주유 3만 원」 — 낱값에 곱할 수가 없으면 뒤에 말한 값이 치른 값이다
         if at == k - 1, said[at].goesOn, role != .cut, roles.measured(at) == .unclear { return take(k, role, &d) }
         if roles.isCorrected(k) { return take(k, role, &d) }
