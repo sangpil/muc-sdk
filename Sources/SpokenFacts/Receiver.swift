@@ -6,10 +6,14 @@ import SpokenBase
 extension DoerReader {
     /// 받은 사람 — 말하지 않았으면 nil.
     func receiver(of d: Deed, until end: Int) -> Who? {
-        if let who = receiver(before: d.at) { return who }
-        // 「줬어 조카한테」 — 이은 말 뒤의 받는 이는 다음 일의 것이다(「줬고 조카한테 …」)
         let from = text.word(d.at).range.upperBound
-        guard from < end, !Rx.has(text.after(d.range.upperBound), p.linked) else { return nil }
+        // 이은 말 뒤의 받는 이는 다음 일의 것이다(「줬고 조카한테 …」 · 「갚았고 저녁엔 내가 지훈이한테 …」)
+        let isTied = Rx.has(text.after(d.range.upperBound), p.linked) || Rx.has(text.word(d.at).text, p.tiedWord)
+        // 「나한테 줬고 엄마가 5만 원을 보냈어, 동생에게」 — 문장 끝으로 뺀 받는 이는 마지막에 말한 일의 것이다
+        if [.give, .repay, .lend].contains(d.act), from < end, !isTied, let last = Rx.groups(text[from..<end], p.lastWhom)?.first { return Rx.has(last, p.me) ? .me : .other }
+        if let who = receiver(before: d.at) { return who }
+        // 「줬어 조카한테」
+        guard from < end, !isTied else { return nil }
         let to = text[from..<end].split { !Hangul.isWord($0) }.lazy.map(String.init).first { Rx.has($0, p.toWhom) }
         return to.map { Rx.has($0, p.me) ? .me : .other }
     }

@@ -46,6 +46,8 @@ extension RoleReader {
         if hasOther(said) { return !isTaken && !isOthers && Rx.has(lead, p.receivable) ? .mine(.incoming) : .notMine }
         // 「형이 받을 돈 5만 원 있었는데 오늘 줬다」 — 누가 주고받았는지 갈린다
         if isOthers, !words(said).contains(where: { Rx.has($0, p.meDoer) || Rx.has($0, p.alone) }) { return .mine(.unknown) }
+        // 「형이 갚을 돈 … 혼자 갚았다」 · 「형이 받을 돈 … 혼자 받았다」 — 갚을 사람이 갚고 받을 사람이 받았다
+        if isOthers, isTaken == Rx.has(lead, p.receivable), !Rx.has(said, p.meNamed) { return .notMine }
         return .mine(isTaken ? .incoming : .outgoing)
     }
 

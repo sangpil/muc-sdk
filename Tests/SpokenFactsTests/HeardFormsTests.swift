@@ -12,4 +12,21 @@ import Testing
         #expect(SpokenMoney.amount(s) == v, "\(s)")
         #expect(SpokenMoney.direction(s) == .outgoing, "\(s)")
     }
+
+    /// 남의 돈 — 끝 글자가 풀이말과 같은 이름 · 문장 끝으로 뺀 받는 이 · 「갚을 돈 … 혼자 갚았다」.
+    @Test(arguments: [
+        "이준하는 3만 원 냈다", "정지선이 정말 3만 원 냈다", "나한테 줬고 엄마가 5만 원을 보냈어, 동생에게", "형이 갚을 돈 5만 원 있었는데 혼자 갚았다", "형이 받을 돈 5만 원 있었는데 혼자 받았다",
+    ]) func others(_ s: String) {
+        #expect(SpokenMoney.isMine(s) == false, "\(s)")
+        #expect(SpokenMoney.direction(s) == .unknown, "\(s)")
+    }
+
+    /// 내 돈이 남는 곁의 꼴 — 누가 갚고 받았는지와 받는 이가 어느 일의 것인지.
+    @Test(arguments: [
+        ("낮에 민수가 커피값 4천 원 갚았고 저녁엔 내가 민수한테 밥값 만 원 줬다", 4000, SpokenMoney.Direction.incoming), ("형이 받을 돈 5만 원 있었는데 혼자 갚았다", 50_000, .outgoing), ("3만 원 줬어, 나한테", 30_000, .incoming),
+    ]) func mine(_ s: String, _ v: Int, _ way: SpokenMoney.Direction) {
+        #expect(SpokenMoney.amount(s) == v, "\(s)")
+        #expect(SpokenMoney.direction(s) == way, "\(s)")
+        #expect(SpokenMoney.isMine(s), "\(s)")
+    }
 }
