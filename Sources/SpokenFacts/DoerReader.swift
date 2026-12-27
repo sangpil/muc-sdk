@@ -225,9 +225,8 @@ struct DoerReader {
         // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다
         for (k, w) in before.enumerated() where !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
             defer { next = w.text }
-            // 「우리 가족이 냈다」
+            // 「우리 가족이 냈다」는 나이고, 「나 대신 · 내 줬어」의 나는 내는 일을 한 사람이 아니다
             let isUs = Rx.has(w.text, p.usAs) && k + 1 < before.count && Rx.has(before[k + 1].text, p.us)
-            // 「나 대신 · 내 줬어」의 나와 내는 일을 한 사람이 아니다
             let isMe = isUs || Rx.has(w.text, p.meDoer) && !Rx.has(text.after(w.range.lowerBound), p.forMe), isModified = Rx.has(next, p.relative)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다
             if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : .me }

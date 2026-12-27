@@ -77,8 +77,7 @@ struct DirectionReader {
         if let part = roles.mine(k) { return part == .notBought ? .notMine : .mine(.outgoing) }
         // 「내가 2만 원 보태고 나머지는 형이 냈다」
         if deal.isShare, roles.isMe(k), roles.isRestOthers(k) { return .mine(.outgoing) }
-        if let v = introduced(k) { return v }
-        if let v = roles.paidOff(k) { return v }
+        if let v = introduced(k) ?? roles.paidOff(k) { return v }
         // 「통장에 5만 원 있어서 치킨 시켰다」 — 남은 돈은 움직인 돈이 아니다
         if roles.isBalance(k) { return .notMine }
         // 「형이 2만 원 내고 동생이 3만 원 내서 합계 5만 원」 — 남의 돈만 더했다
