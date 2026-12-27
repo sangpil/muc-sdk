@@ -20,7 +20,7 @@ extension DoerReader {
         var isJoined = false, isCut = false
         /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …데 · …지만」 · 「끝나고 · 졸업하고」 · 「서」 없이 이은 말. 「고마워서 · 미안해서」는 치지 않는다.
         var isSince = false, isSighted = false, isLoose = false
-        /// 돈을 받을 만한 그 사람의 일이나(「생일인데 · 결혼하는데 · 아프니까」) 그들끼리 할 일을(「지들끼리 먹으라고」) 지났다 — 그 일의 임자는 받는 쪽이다.
+        /// 돈을 받을 만한 그 사람의 일이나(「생일인데 · 결혼하는데 · 아프니까」) 그들끼리 하라는 말을(「지들끼리 먹으라고」) 지났다 — 그 일의 임자는 받는 쪽이다.
         var isNews = false
         var isClaused: Bool { isSince || isSighted || isLoose }
         /// 바로 지난 낱말 · 풀이말까지 사이에 선, 임자를 앞에 둔 꾸미는 말(「부탁한 · 사 온」).

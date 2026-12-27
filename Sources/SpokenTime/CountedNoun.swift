@@ -61,7 +61,7 @@ extension SpanReader {
         guard let kind, kind != .going || k == from else { return nil }
         return !since && Rx.has(said[max(from, k - SpanReader.most)..<k].joined(separator: " "), p.ownWhen) ? nil : kind
     }
-    /// 「안 · 못」 뒤의 낱말이 꾸밈꼴이면 그 꼴 — 토씨 없는 이름씨 뒤의 「안」은 안쪽일 수도 있어(「방 안 사진 정리를 했다」 ⟂ 「엄마 안 가본 길을 갔다」) 꾸밈말로 아는 낱말만 본다. 때 바로 뒤의 「안 사실을」은 알게 된 것이다.
+    /// 「안 · 못」 뒤의 낱말이 꾸밈꼴이면 그 꼴 — 토씨 없는 이름씨 뒤의 「안」은 안쪽일 수도 있어(「방 안 사진 정리를 했다」 ⟂ 「이모 안 가본 길을 갔다」) 꾸밈말로 아는 낱말만 본다. 때 바로 뒤의 「안 사실을」은 알게 된 것이다.
     private func negated(_ said: [String], _ k: Int, from: Int) -> Adnominal? {
         if let kind = adnominal(said, k + 1, timed: true) { return kind }
         guard k == from || Rx.has(said[k - 1], p.withParticle) && !Rx.has(said[k + 1], p.objectEnd) else { return nil }

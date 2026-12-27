@@ -16,7 +16,7 @@ extension RewordedTests {
         Said("10년쯤 전에 이사했다", "2030-01-01..2030-12-31 circa relative soft"),
         Said("10년 경기를 봤다", "ask:noExpression"),
         Said("98년쯤 후배를 만났다", "1998-01-01..1998-12-31 circa absolute soft"),
-        Said("우리 아버지 98년 오늘 돌아가셨어", "1998-10-10..1998-10-10 exact relative none"),
+        Said("우리 할아버지 98년 오늘 돌아가셨어", "1998-10-10..1998-10-10 exact relative none"),
         Said("떠난 지 30년 오늘 잔치했다", "2040-10-10..2040-10-10 exact relative none"),
         Said("30년쯤 뒤면 은퇴해", "2070-01-01..2070-12-31 circa relative soft", direction: .future),
         Said("20년쯤 후면 은퇴한다", "2060-01-01..2060-12-31 circa relative soft", direction: .future),
