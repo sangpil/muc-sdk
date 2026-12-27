@@ -67,6 +67,8 @@ struct RoleReader {
 
     private func read(_ k: Int, _ after: String, _ lead: String) -> Role {
         if Rx.has(lead, p.versus), Rx.has(after, p.differs) { return .unmoved }
+        // 「배송비 3천 원 별도로 2만 원 냈다」 — 뒤에 댄 값이 치른 값이다
+        if Rx.has(after, p.apartFee) { return .aside }
         if isCut(k, after, lead) { return isMissed(k, after) ? .unmoved : .cut }
         if Rx.has(after, p.uncut) || isShift(k, after) { return .unmoved }
         // 「1인당 5천 원 추가」 — 몫을 말했으면 얹은 값도 제 몫이다
@@ -163,8 +165,11 @@ struct RoleReader {
         guard let first = Rx.first(rest, p.half)?.range ?? cuts.first else { return 0 }
         // 「20% 할인받고 추가 10% 할인 못 받고」 — 어느 것을 받지 못했는지 갈린다(「20% 할인 못 받고 10% 할인도 못 받고」는 둘 다 못 받았다)
         let isAllMissed = zip(cuts, cuts.dropFirst().map(\.lowerBound) + [rest.endIndex]).allSatisfy { Rx.has(String(rest[$0.lowerBound..<$1]), p.missed) }
-        if Rx.has(String(rest[first.lowerBound...]), p.missed) { return cuts.count > 1 && !isAllMissed ? nil : 0 }
-        guard Rx.has(String(rest[first]), p.percent) else { return 0.5 }
+        // 「반값에 샀는데 20% 할인은 못 받고 …」 — 반값을 못 받은 것이 아니다
+        let isHalf = !Rx.has(String(rest[first]), p.percent)
+        let told = first.lowerBound..<(isHalf ? cuts.first { $0.lowerBound >= first.upperBound }?.lowerBound ?? rest.endIndex : rest.endIndex)
+        if Rx.has(String(rest[told]), p.missed) { return cuts.count > 1 && !isAllMissed ? nil : 0 }
+        guard !isHalf else { return 0.5 }
         var kept = 1.0
         for cut in cuts {
             if Rx.has(String(rest[..<cut.lowerBound]), p.percentRange) { return nil }

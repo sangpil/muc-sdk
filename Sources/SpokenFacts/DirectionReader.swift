@@ -159,7 +159,8 @@ struct DirectionReader {
     private func afterQuote(_ quote: Deed, before end: Int) -> Verdict? {
         guard quote.act == .take, Rx.has(text.after(quote.range.upperBound), p.andThen), let d = doers.deed(in: quote.range.upperBound..<end) else { return nil }
         let object = text.lead(to: d.range.lowerBound, from: quote.range.upperBound)
-        let isAnother = Rx.has(object, p.ownObject) && !(Rx.has(text[d.range], p.settles) && Rx.has(object, p.soleObject))
+        // 「견적 … 받고 다른 데서 샀다」 — 견적 값을 치른 것이 아니다
+        let isAnother = Rx.has(object, p.ownObject) && !(Rx.has(text[d.range], p.settles) && Rx.has(object, p.soleObject)) || Rx.has(object, p.otherShop)
         return [.pay, .give, .repay, .buy, .idle].contains(d.act) && !isAnother && ![p.otherCost, p.partPaid].contains { Rx.has(object, $0) } ? doers.verdict(in: quote.range.upperBound..<end) : nil
     }
 

@@ -240,6 +240,8 @@ struct MoneyReader {
         guard let v = said[k].amount.value else { return nil }
         // 「세 망 만 원 두 망 더 샀다」 — 모두 얼마를 치렀는지는 말하지 않았다
         if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) { return nil }
+        // 「견적 200만 원 받고 절반만 결제했다」 — 치른 값은 견적보다 적고 말하지 않았다
+        if roles.isQuote(k), Rx.has(text[said[k].rest], p.paidPart) { return nil }
         // 「일당 10만 원인데 사흘 못 벌었다」 — 하루의 값일 뿐이다
         if Rx.has(roles.lead(k), p.dayRate), Rx.has(text[said[k].rest], p.missedDays) { return nil }
         if let n = roles.days(k) { return v * Double(n) }

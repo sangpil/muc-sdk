@@ -28,6 +28,13 @@ struct PieceReader {
         self.words = words
     }
 
+    /// `i` 번째 낱말의 행사를 쓰지 않았다고 말했나 — 붙여 쓴 말(「1+1안줘서」)까지 본다.
+    private func isUnused(_ i: Int) -> Bool {
+        guard let r = Rx.first(said[i], words.patterns.bundle) else { return false }
+        let tail = String(said[i][r.range.upperBound...])
+        return ([tail] + said[(i + 1)...].prefix(Self.few)).contains { Rx.has($0, words.patterns.bundleOff) }
+    }
+
     /// 첫 쉼표 앞까지 — 세 자리마다 찍은 쉼표(「1,000개」)는 마디를 끊지 않는다.
     private static func clause(_ c: [Character]) -> ArraySlice<Character> {
         func isDigit(_ i: Int) -> Bool { c.indices.contains(i) && NumeralLetters.isArabic(c[i]) }
@@ -38,7 +45,7 @@ struct PieceReader {
         guard let found = count(from: 0) else { return .none }
         // 「3개 2+1로 샀다」 — 몇 개 값을 냈는지 갈린다. 「커피 두 잔이랑 1+1 과자」의 덤은 딴 물건의 것이고, 「한 봉지 9천 원 1+1」은 하나의 값이다
         // 「1+1 쿠폰 없이 샀다」 — 쓰지 않은 행사다
-        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }), !said[bundle...].dropFirst().prefix(Self.few).contains(where: { Rx.has($0, words.patterns.bundleOff) }) else { return found.pieces }
+        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }), !isUnused(bundle) else { return found.pieces }
         // 「한 봉지 8,900원 1+1 행사라 두 봉지」 — 하나를 사면 하나를 더 준다
         guard bundle < found.at || bundle == found.at + 1 && !Rx.has(said[found.at], words.patterns.besides) else { return found.pieces }
         return said[bundle].hasPrefix(Self.oneFree) && found.pieces == .count(2) ? .count(1) : .unclear
