@@ -14,7 +14,8 @@ extension DoerReader {
     func isAsked(_ d: Deed) -> Bool {
         guard d.act.moves else { return false }
         let after = text.after(d.at)
-        return Rx.has(after, p.questioned) || Rx.has(after, p.wondering) && !Rx.has(before(d), p.askedWhy)
+        // 「사야 해? · 내야 할까」 — 할지 묻는 말은 한 일이 아니다
+        return Rx.has(after, p.questioned) || Rx.has(after, p.mustAsk) || Rx.has(after, p.wondering) && !Rx.has(before(d), p.askedWhy)
     }
 
     /// 그 일 앞의 같은 문장.

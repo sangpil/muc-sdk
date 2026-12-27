@@ -234,15 +234,16 @@ struct PeopleReader {
         return isName(n) || base.hasSuffix(w.mister) && isCalled(n, by: i) ? n : nil
     }
 
-    /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들(둘부터 — 하나는 이름인지 알 수 없다: 「맑음, 지훈이랑」).
+    /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들. 하나뿐이면 「이」를 붙여 부른 이름만이다(「여울이, 지훈이한테」 — 「맑음, 지훈이랑」의 맑음은 아니다).
     private func listed(before i: Int) -> [(Int, String)] {
-        var out: [(Int, String)] = [], n = 0, j = i - 1
+        var out: [(Int, String)] = [], n = 0, j = i - 1, isCalled = false
         while j >= 0, n < Self.list, said[j].comma, !said[j].stop {
             let word = Self.called(said[j].text, w)
-            if isLikelyName(word) { out.append((j, word)) } else if !isKin(said[j].text) { break }
+            if isTitledName(word) { out.append((j, word)) } else if !isKin(said[j].text) { break }
+            isCalled = isCalled || Self.isCalledName(said[j].text, w)
             (n, j) = (n + 1, j - 1)
         }
-        return n >= 2 ? out : []
+        return n >= 2 || isCalled ? out : []
     }
 
     /// 「이」를 붙여 부른 이름에 토씨가 붙은 것(「지훈이가 · 수진이는」) — 받침으로 끝난 이름씨에는 이 꼴이 서지 않는다.

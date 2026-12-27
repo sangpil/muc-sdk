@@ -61,7 +61,7 @@ struct DoerReader {
             let isNamed = said.indices.contains { i in
                 name.map(said[i].hasPrefix) == true || i > 0 && said[i].hasPrefix(unit) && (NumberWords.shared.native(said[i - 1]) ?? Int(said[i - 1])) != nil
             }
-            if [.pay, .buy].contains(d.act), isNamed, !isUnreal(d), !isAsked(d), doer(of: d) == .me { return .mine(d.act.mine) }
+            if [.pay, .buy].contains(d.act), isNamed, !isUnreal(d), !isAsked(d), !Rx.has(text.after(d.range.upperBound), p.considering), doer(of: d) == .me { return .mine(d.act.mine) }
         }
         return nil
     }
@@ -221,9 +221,9 @@ struct DoerReader {
     private func doer(_ act: Act, before i: Int, from start: Int? = nil, isHumble: Bool = false) -> Who? {
         let isHonored = Rx.has(text.word(i).text, p.honored), told = text[min(start ?? i, i)..<i + 1], whom = receiver(before: i)
         var passed = Passed(), next = ""
-        let before = text.wordsBefore(i)
-        // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다
-        for (k, w) in before.enumerated() where !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
+        let before = text.wordsBefore(i), row = sharedNames(before)
+        // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다 · 「민재, 여울이, 지훈이한테」의 여울이는 받는 이다
+        for (k, w) in before.enumerated() where !row.at.contains(k) && !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
             defer { next = w.text }
             // 「우리 가족이 냈다」는 나이고, 「나 대신 · 내 줬어」의 나는 내는 일을 한 사람이 아니다
             let isUs = Rx.has(w.text, p.usAs) && k + 1 < before.count && Rx.has(before[k + 1].text, p.us)
@@ -256,7 +256,7 @@ struct DoerReader {
             if !isEarned, !pass(w, act, isHonored: isHonored, isNext: k == 0, from: start, &passed) { break }
         }
         // 「빌려준 5만 원을 갚았다 · 작년에 빌려 간 6만 원 드디어 돌려줬다」 — 내가 빌려준 돈은 남이 갚는다
-        return (passed.via == .lend || passed.isLent) && act == .repay || [.repay, .give].contains(act) && Rx.has(text.lead(to: i, from: 0), p.lentOut) ? .other : nil
+        return row.isEither ? .unclear : (passed.via == .lend || passed.isLent) && act == .repay || [.repay, .give].contains(act) && Rx.has(text.lead(to: i, from: 0), p.lentOut) ? .other : nil
     }
 
     /// 꾸미는 말의 임자를 지난다 — 빌려 간 돈은 그 사람이 돌려주므로(「지훈이가 빌려간 2만 원 돌려줌」) 지나지 않고 false.
