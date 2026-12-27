@@ -22,7 +22,7 @@ extension SpanReader {
         /// 풀이말의 때로 또렷한 정도 — 3 토씨가 붙었거나 바로 뒤가 풀이말 · 2 이름씨 앞에 선 날 낱말 · 1 토씨 없이 이름씨 앞 · 0 때가 적힌 것이나 「그」 앞(「작년 사진 · 3년 전 그 가게」).
         var clear = 3
         var tense = Tense.open
-        /// 걸린 말이 뒤의 일과 함께 일어난 일인가(「청소하다가 · 걸으면서」).
+        /// 걸린 말이 뒤의 일과 함께 일어난 일인가(「청소하다가 · 걸으면서 · 밥 먹을 때」).
         var beside = false
         /// 들은 지난 일인가(「지었대요」).
         var heard = false
@@ -103,7 +103,7 @@ extension SpanReader {
             }
             if x.isDeed || x.isNoun { x.tense = tense(x, in: c) }
             let word = c.word(x.verb)
-            x.beside = x.isDeed && Rx.has(word, p.besideLink) && !c.after(m).hasPrefix(words.from)
+            x.beside = x.isDeed && (Rx.has(word, p.besideLink) || Rx.has(c.word(x.verb + 1), p.whenNext)) && !c.after(m).hasPrefix(words.from)
             x.heard = x.isDeed && Rx.has(word, p.heardPast) && SpanReader.pastPredicate(word)
             x.isTopic = x.isDone && x.verb >= 0 && Rx.has(nounEnd(c.said, x.verb), p.topicEnd)
             out.insert(x, at: 0)
@@ -133,9 +133,11 @@ extension SpanReader {
     }
     /// 해 없이 말한 때 `b` 가 `m` 안의 때인가 — 생년을 모르는 나이의 때도 그 안이다.
     func encloses(_ m: Mention, _ b: S) -> Bool { b.bare && (m.s.map { !$0.bare && !$0.bound && !placements(b, in: $0).isEmpty } ?? m.needsBirth) }
-    /// 해 없이 말한 때 `b` 를 `a` 안에 놓은 것들(해마다 하나) — 한 해 안의 큰 때가 흐려도(「두 달 뒤에, 정확히 5월 1일에」) 해는 또렷하다.
-    func placements(_ b: S, in a: S) -> [S] {
-        (a.from.y...a.to.y).compactMap { y in
+    /// 해 없이 말한 때 `b` 를 `a` 안에 놓은 것들(해마다 하나) — 한 해 안의 큰 때가 흐려도(「두 달 뒤에, 정확히 5월 1일에」) 해는 또렷하다. 해와 달을 함께 센 거리(「1년 반 전, 5월에」)는 그것이 닿는 해 안이다.
+    func placements(_ b: S, in big: S) -> [S] {
+        var a = big
+        if Rx.has(a.phrase, p.yearAndMonths) { (a.from, a.to) = (D(a.from.y, 1, 1), D(a.to.y, 12, 31)) }
+        return (a.from.y...a.to.y).compactMap { y in
             var x = b
             (x.from, x.to) = (b.from.adding(.year, y - b.from.y), b.to.adding(.year, y - b.from.y))
             (x.rule, x.soft, x.bare, x.phrase, x.parts) = (String(a.rule.prefix { $0 != "+" }), b.soft || a.soft && a.to >= a.from.adding(.month, 6), false, a.phrase + b.phrase, a.parts + b.parts)
@@ -258,7 +260,7 @@ extension SpanReader {
         if closes(word) || Rx.has(word, p.nounIs) || Rx.has(word, p.openLink) { return true }
         // 「-ㄹ」 뒤는 「때 · 무렵」뿐이다(「일을 다음 주에」의 다음은 마디를 맺지 않는다)
         if Rx.has(next, p.clauseNext), let kind = ending(word), kind != .coming || Rx.has(next, p.whenNext) { return true }
-        return Rx.has(word, p.openVerb) && !closes(next) && k + 2 < said.count
+        return Rx.has(word, p.openVerb) && !Rx.has(word + " " + next, p.sunWord) && !closes(next) && k + 2 < said.count
     }
 
     /// 걸린 풀이말이 말하는 때 — 이음꼴에 지난 꼴이 없으면(「심어서 · 심고」) 뒤의 풀이말을 따른다.

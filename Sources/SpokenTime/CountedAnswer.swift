@@ -50,8 +50,8 @@ extension SpanReader {
         func opened(_ unit: DistanceUnit) -> Base {
             let opening = said.flatMap { unit == .year && $0.from.y < $0.to.y && $0.to < $0.from.adding(.month, 6) ? $0.from.m : nil }
             let wide = said.map { x in
+                guard Base.fits(x, unit) else { return x }
                 let (from, to) = DateMath.whole(x.from, unit)
-                guard x.to <= to || unit == .year && x.to < x.from.adding(.month, 6) else { return x }
                 var y = x
                 (y.from, y.to) = (from, to)
                 return y
@@ -59,6 +59,8 @@ extension SpanReader {
             let days = days.map { a in DateMath.whole(opening.map { a.m < $0 } ?? false ? a.adding(.year, -1) : a, unit).0 }
             return Base(key: key, days: days, said: wide, stated: stated, again: again)
         }
+        /// 때 `x` 가 단위 하나에 드는가 — 해를 넘긴 계절은 시작한 해의 것이다.
+        static func fits(_ x: S, _ unit: DistanceUnit) -> Bool { x.to <= DateMath.whole(x.from, unit).1 || unit == .year && x.to < x.from.adding(.month, 6) }
     }
 
     /// 맥락의 날이 말한 때 안인가 — 해를 기준 해로 채운 때(「5월에」)는 해를 따지지 않는다.

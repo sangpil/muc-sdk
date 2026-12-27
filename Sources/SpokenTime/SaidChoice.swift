@@ -3,7 +3,7 @@ import SpokenBase
 
 // 때가 둘 이상일 때 하나를 고른다 — 문장마다 맡은 일(`SaidRoles.swift`)을 정한 뒤다.
 //   1. 풀이말의 때가 먼저다. 이름씨에 딸린 때 · 견준 때 · 옮긴 말의 때 · 말에 오른 날은 물러난다.
-//   2. 토씨 없이 이름씨 앞에 선 때(「작년 사진을」)는 같은 풀이말에 다른 때가 걸렸으면 이름씨의 때다. 날 낱말(「어제」)은 앞에 다른 날이 섰을 때만 물러난다.
+//   2. 토씨 없이 이름씨 앞에 선 때(「작년 사진을」)는 같은 풀이말에 다른 때가 걸렸거나 함께 일어난 일(「어제 밥 먹을 때」)의 때가 앞에 섰으면 이름씨의 때다. 날 낱말(「어제」)은 앞에 다른 날이 섰을 때만 물러난다.
 //   3. 이어진 일이 여럿이면 뒤의 일이다. 해 없이 말한 달 · 계절은 앞의 일 뒤로 처음 오는 것이다(「2085년 3월에 심어서 8월에」 = 2085년 8월 · 「2085년 봄에 계약했고 다음 봄에」 = 2086년 봄).
 //   4. 한 풀이말에 겹치지 않는 두 때가 걸리면 고르지 않고 둘을 후보로 묻는다.
 //   5. 지난 일을 읽으면 앞날의 때와 일어나지 않은 일(「가고 싶다 · 모인다」)의 때가, 앞일을 읽으면 지난 때와 지난 일의 때가 뒤로 물러난다.
@@ -53,8 +53,8 @@ extension SpanReader {
     /// 견줄 때들 — 다툴 만하지 않은 때(「두 살 어린 사촌 · 20대는」)는 다른 때가 없거나 그것과 겹칠 때만 본다.
     private func rivals(_ times: [Mention], _ raw: String) -> [Mention] {
         let solid = times.filter { self.solid($0, raw) }
-        // 지난 일을 읽을 때 해 없는 계절만으로는 때가 아니다
-        guard direction == .future || solid.contains(where: { !isSeason($0.s) }) else { return [] }
+        // 앞의 때 뒤에서만 때가 되는 말(지난 일을 읽을 때의 「가을에」 · 「9일에」)만으로는 때가 아니다
+        guard solid.contains(where: { $0.turn == nil }) else { return [] }
         return times.filter { m in solid.contains { $0.lo == m.lo || marked(m, raw) && !(apart($0, m) ?? true) } }
     }
 
@@ -82,9 +82,11 @@ extension SpanReader {
         // 날을 모르는 센 토막은 이름씨의 때만 이긴다
         let known = stands.filter { $0.time.source != .lost }, weighed = enclosed(weighed(known.contains { !$0.isNoun && !off($0) } ? known : stands, today: today), today: today)
         // 앞의 일 뒤에 놓을 수 있는 달은 채운 해를 쓰지 않는다
-        let sure = weighed.filter { x in !isLoose(x, today: today) || x.isDeed && x.time.s?.bare ?? false && placed(x, after: weighed, today: today) != nil }, all = sure.isEmpty ? weighed : sure
-        // 채운 해가 틀린 달이나 계절이 그 일의 때면(앞일을 읽을 때 「작년 사진을 3월에 찾았다」 · 「작년 봄에 산 옷을 가을에 버렸다」) 이름씨의 때를 대신 내지 않는다
-        if all.allSatisfy({ $0.isNoun && $0.time.s != nil }), let deed = weighed.first(where: { $0.isDeed && $0.clear == 3 && (direction == .future || isSeason($0.time.s)) }) { return .ask(all.map(\.time) + [deed.time]) }
+        let sure = weighed.filter { x in !isLoose(x, today: today) || x.isDeed && isOpen(x) && placed(x, after: weighed, today: today) != nil }, all = sure.isEmpty ? weighed : sure
+        // 채운 해가 틀린 달이나 앞의 일에서 놓지 못한 작은 때가 그 일의 때면(앞일을 읽을 때 「작년 사진을 3월에 찾았다」 · 「작년 봄에 산 옷을 가을에 버렸다」) 이름씨의 때를 대신 내지 않는다
+        if all.allSatisfy({ $0.isNoun && $0.time.s != nil }), let deed = weighed.first(where: { $0.isDeed && $0.clear == 3 && (direction == .future || $0.time.turn != nil) }) { return .ask(all.map(\.time) + [deed.time]) }
+        // 뒤의 일의 작은 때를 놓을 자리를 모르면(「3년 전에 이사했고 가을에 취직했다」) 앞의 일의 때도 대신 내지 않는다
+        if let deed = weighed.last(where: { $0.isDeed && $0.clear == 3 }), deed.time.turn != nil, !all.contains(where: { $0.time.lo == deed.time.lo }), let known = all.last(where: { !$0.isNoun && isBefore($0, deed) }) { return .ask([known.time, deed.time]) }
         let happened = { (x: Stand) in switch x.tense { case .past, .open: true; default: false } }
         let said = { (x: Stand) in !x.isDeed && !x.isNoun }
         let tiers: [(Stand) -> Bool] = direction == .past
@@ -107,7 +109,7 @@ extension SpanReader {
     /// 값이 그 일의 때가 아닌가 — 지난 일의 상한(「일주일 안에 돌아왔다」)은 지금에서 세지 않고, 해 없는 달은 방향에 어긋난 일에 걸리면(앞일을 읽을 때 「3월에 찍은 필름」 · 지난 일을 읽을 때 「12월 여행을 예약했다」) 채운 해가 틀린다. 지난 일에 걸린 앞날의 연대(앞일을 읽을 때 「30년대에 찍은 사진」)도 채운 세기가 틀린다. 지난 일을 읽을 때 해 없는 계절은 채울 해가 없다.
     private func isLoose(_ x: Stand, today: D) -> Bool {
         guard let s = x.time.s else { return false }
-        if s.bound, x.tense == .past { return true }
+        if s.bound && x.tense == .past || x.time.turn != nil { return true }
         guard direction == .future else { return s.bare && x.isComing || isSeason(s) }
         return (s.bare || s.decade && s.from > today) && (x.isDone || x.isDeed && x.tense == .past)
     }
@@ -150,14 +152,16 @@ extension SpanReader {
         // 이름씨 앞에 선 때가 더 또렷한 때의 일을 지나 걸렸으면(「작년 친구를 3년 전에 헤어진 뒤 만났다」) 그 이름씨의 때일 수 있다
         let nearer = { (x: Stand) in x.verb < last.verb && x.time.lo > last.time.lo && x.clear > last.clear && self.disputes(x.time, last.time) }
         if first, last.clear < 2, let x = found.last(where: nearer) { return .ask([last.time, x.time]) }
-        if s.bare, let x = placed(last, after: before, today: today) { return x }
-        guard first, direction == .past, !s.bare else { return .keep(same) }
-        let earlier = found.filter { isBefore($0, last) }
-        // 뒤의 일이 앞의 일보다 옛날이면 어느 것이 이 글의 일인지 모른다 — 함께 일어난 일로 이었으면(「어제 청소하다가 작년 사진을 찾았다」) 앞의 때다
-        let newer = { (x: Stand) in x.time.s.map { !$0.bare && !$0.decade && $0.from > s.to } ?? false }
-        if last.time.source != .counted(carried: true), let x = earlier.last(where: newer) {
-            return x.beside && last.clear < 2 ? pickDeed(x, earlier.filter { $0.verb <= x.verb }, all, after: before, today: today, first: first) : .ask([x.time, last.time])
+        let earlier = found.filter { isBefore($0, last) }, later = { (x: Stand) in x.time.s.map { !$0.decade && $0.from > s.to } ?? false }
+        let newer = { (x: Stand) in later(x) && !(x.time.s?.bare ?? false) }, isShort = { (x: Stand) in x.time.s.map { $0.to < $0.from.adding(.day, 7) } ?? false }
+        // 토씨 없이 이름씨 앞에 선 때(「작년 사진을」)는 함께 일어난 일의 때가 앞에 섰으면(「어제 청소하다가 · 어제 밥 먹을 때」) 이름씨의 때다 — 때가 적힌 것이면 한 주일 안에 이은 앞의 일(「어제 퇴근하고」)에도 진다
+        if first, direction == .past, last.clear < 2, let x = earlier.last(where: { ($0.beside || last.clear == 0 && isShort($0)) && (s.bare ? last.time.turn == nil || $0.beside : newer($0)) }) {
+            return pickDeed(x, earlier.filter { $0.verb <= x.verb }, all, after: before, today: today, first: first)
         }
+        if isOpen(last), let x = placed(last, after: before, today: today) { return x }
+        guard first, direction == .past, !s.bare else { return .keep(same) }
+        // 뒤의 일이 앞의 일보다 옛날이면 어느 것이 이 글의 일인지 모른다 — 때가 적힌 것 앞이면 해를 채운 달(「5월에 이사하고 작년 달력을 버렸다」)과도 다툰다
+        if last.time.source != .counted(carried: true), let x = earlier.last(where: { newer($0) || last.clear == 0 && later($0) }) { return .ask([x.time, last.time]) }
         // 그 일보다 뒤의 때가 꾸민 이름씨(「작년에 [그저께 산] 옷을 입었다」)는 그 일에 있을 수 없다 — 그 이름씨가 글의 화제거나(「어제 본 영화는 작년에 개봉했다」) 들은 일이면 꾸미는 때의 일이 이 글의 일일 수 있다.
         // 토씨 없이 이름씨 앞에 선 때는 그 앞의 꾸미는 때와 함께 이름씨의 때일 수 있다
         let owned = { (x: Stand) in
@@ -173,13 +177,18 @@ extension SpanReader {
         guard let x = a.s, let y = b.s, a.lo != b.lo, (a.lo < b.lo ? b : a).source != .counted(carried: true) else { return false }
         return x.bare == y.bare && !x.decade && !y.decade && !x.bound && !y.bound && !SpanReader.meet(x, y)
     }
+    /// 해 없이 말해 앞의 일 뒤에서 자리를 찾는 때인가.
+    private func isOpen(_ x: Stand) -> Bool { x.time.turn != nil || x.time.s?.bare ?? false }
     /// 해 없이 말한 계절인가.
     private func isSeason(_ s: S?) -> Bool { s.map { $0.bare && $0.rule.hasSuffix("season") } ?? false }
     /// `x` 가 `last` 보다 앞에 말한 앞의 일인가.
     private func isBefore(_ x: Stand, _ last: Stand) -> Bool { x.verb < last.verb && x.time.lo < last.time.lo && x.clear > 0 }
     /// 해 없이 말한 때를 앞의 일의 때 뒤로 처음 오는 자리에 놓은 것 — 놓을 수 없으면 nil. 지난 일인데 그 자리가 아직 오지 않았으면 두 때를 묻는다.
     private func placed(_ x: Stand, after all: [Stand], today: D) -> Choice? {
-        guard let s = x.time.s, let last = all.last(where: { !$0.isNoun && isBefore($0, x) && ($0.time.s.map { !$0.bound } ?? $0.time.needsBirth) }) else { return nil }
+        guard let s = x.time.s else { return nil }
+        // 앞일을 읽는데 앞에 말한 때가 모두 지났으면(「어제 산 빵을 30일에 먹을 거다」) 오늘 뒤로 처음 오는 그때다
+        if direction == .future, x.time.merged, x.time.turn != nil, all.allSatisfy({ y in y.time.lo >= x.time.lo || y.time.s.map { $0.to < today } ?? false }) { return .set(s) }
+        guard let last = all.last(where: { !$0.isNoun && isBefore($0, x) && ($0.time.s.map { !$0.bound } ?? $0.time.needsBirth) }) else { return nil }
         var known = last.time
         // 앞의 때도 해 없이 말했으면(「2085년 봄에 심고, 여름에 가꾸고, 가을에 거뒀다」) 그것부터 놓는다
         if known.s?.bare ?? false, let first = placed(last, after: all, today: today) {
@@ -187,25 +196,27 @@ extension SpanReader {
             known.s = s
         }
         guard let a = known.s else { return .keep([last]) }
-        // 해를 채운 때 뒤에는 앞일이거나(「3월에 심고 12월에 거둔다」) 계절일 때만 놓는다 — 지난 달은 저마다 기준 해의 것이다
-        guard !a.bare || direction == .future || isSeason(s) && a.from <= today else { return nil }
+        // 「9일에」는 앞에 말한 날의 달에서 찾는다 — 날까지 말하지 않았으면(「지난달에 냈는데 9일에 돌려받았다」) 어느 달인지 모른다
+        if case .month? = x.time.turn { return a.from == a.to ? next(x.time, after: known).map { .set($0) } : nil }
+        // 해를 채운 때 뒤에는 앞일이거나(「3월에 심고 12월에 거둔다」) 계절 · 연말일 때만 놓는다 — 지난 달은 저마다 기준 해의 것이다
+        guard !a.bare || direction == .future || x.time.turn != nil && a.from <= today else { return nil }
         // 여러 해에 걸친 때(「서른 살에 결혼하고 5월에 이사했다」) 뒤면 어느 해의 그달인지 모른다
         if a.to >= a.from.adding(.month, 13) { return .ask(Rx.has(s.phrase, p.nextNamed) ? [known] : [known, x.time]) }
-        guard let next = next(s, after: known) else { return nil }
+        guard let next = next(x.time, after: known) else { return nil }
         // 앞으로 할 일(「작년엔 못 갔으니까 5월엔 갈래」)은 지난 일 뒤에 놓지 않는다
         if direction == .future, x.tense != .past, next.to < today { return nil }
         return direction == .past && a.from <= today && next.from > today ? .ask([known, x.time]) : .set(next)
     }
-    /// 해 없이 말한 때 `s` 를 `known` 뒤로 처음 오는 자리에 놓은 것 — 해를 세기만 한 때(「4년 전에 팠고 5월에 또 팠다」) 뒤는 기준 해의 그달이라 nil.
-    private func next(_ s: S, after known: Mention) -> S? {
-        guard var a = known.s else { return nil }
+    /// 해 없이 말한 때 `x` 를 `known` 뒤로 처음 오는 자리에 놓은 것 — 해를 세기만 한 때(「4년 전에 팠고 5월에 또 팠다」) 뒤는 기준 해의 그달이라 nil.
+    private func next(_ x: Mention, after known: Mention) -> S? {
+        guard var a = known.s, let s = x.s else { return nil }
         // 해만 밝힌 때(「2033년에 심었고 5월에 거뒀다」)와 학년 · 사건은 그 처음에서 찾는다
         let wide = a.to >= a.from.adding(.month, 6), named = Rx.has(s.phrase, p.nextNamed)
         if wide, !known.life, !isTold(known) { return nil }
         if known.isEvent || wide && !named { a.to = a.from }
         // 「다음 봄」은 앞의 일이 든 때가 끝난 뒤의 봄이다
         if named { a.from = a.to.adding(.day, 1) }
-        var out = SpanReader.next(s, .year(s.from, s.to), after: a)
+        var out = SpanReader.next(s, x.turn ?? .year(s.from, s.to), after: a)
         out?.rule = String(a.rule.prefix { $0 != "+" } + s.rule.drop { $0 != "+" })
         return out
     }
@@ -232,18 +243,18 @@ extension SpanReader {
         var out = stands
         // 지난 일로 이어 말한 「다음 봄」(「2085년 봄에 계약했고 다음 봄에 이사했다」)은 지금이 아니라 앞의 일에서 센다
         for i in out.indices where out[i].isDeed && out[i].tense == .past {
-            guard let s = out[i].time.s, Rx.has(s.phrase, p.nextNamed), let known = stands.last(where: { !$0.isNoun && isBefore($0, out[i]) }), next(s, after: known.time) != nil else { continue }
+            guard let s = out[i].time.s, Rx.has(s.phrase, p.nextNamed), let known = stands.last(where: { !$0.isNoun && isBefore($0, out[i]) }), next(out[i].time, after: known.time) != nil else { continue }
             out[i].time.s?.bare = true
         }
-        for small in stands where small.isDeed {
-            guard let b = small.time.s, b.bare else { continue }
+        for small in stands where small.isDeed && isOpen(small) {
+            guard let b = small.time.s else { continue }
             let ahead = { (x: Stand) in x.isDeed && x.verb == small.verb && x.time.lo < small.time.lo }
             if !small.paired, let big = out.firstIndex(where: { ahead($0) && $0.inner == nil && encloses($0.time, b) }) {
                 out[big].inner = small.time
                 out.removeAll { $0.time.lo == small.time.lo }
-            } else if small.paired, let known = out.last(where: { ahead($0) && isTold($0.time) }), let i = out.firstIndex(where: { $0.time.lo == small.time.lo }),
-                      let s = next(b, after: known.time), direction == .future || s.from <= today {
-                (out[i].time.s, out[i].time.merged) = (s, true)
+            } else if small.paired, let known = out.last(where: { ahead($0) && (isTold($0.time) || small.time.merged) }), let i = out.firstIndex(where: { $0.time.lo == small.time.lo }),
+                      let s = next(small.time, after: known.time), direction == .future || s.from <= today {
+                (out[i].time.s, out[i].time.merged, out[i].time.turn) = (s, true, nil)
             }
         }
         return out

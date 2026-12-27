@@ -50,6 +50,23 @@ extension SpanReader {
     /// 거리 뒤의 마디에 지난 풀이말이 있는가.
     func saysPast(after rest: Substring) -> Bool { happened(tail(rest).text[...]) }
 
+    /// 때 뒤의 첫 풀이말이 지난 꼴인가.
+    func saysPast(_ after: String) -> Bool {
+        SpanReader.afterParticle(after).first { closes($0) }.map { SpanReader.pastPredicate($0.trimmingCharacters(in: .punctuationCharacters)) } ?? false
+    }
+    /// 거리 뒤가 지난 일인가 — 이름씨로 맺은 일(「두 달 뒤 출국」)도 든다.
+    func done(_ rest: Substring) -> Bool { saysPast(after: rest) || linkedTail(rest) == .past && !endsPresent(rest) && Rx.strip(tail(rest).text).count > 1 }
+    /// 거리 뒤의 마디가 다시 만난 일인가 — 처음 만난 일(「지금 아내를 만났다」) · 치르고 얻은 일(「시험을 봤다」)은 아니다.
+    func reunites(_ rest: Substring) -> Bool {
+        let s = tail(rest).text
+        return Rx.has(s, p.reunion) && !Rx.has(s, p.firstMeeting)
+    }
+    /// 거리 바로 뒤에 고름 말로 이은 거리가 서는가.
+    func leadsChoice(_ rest: Substring) -> Bool {
+        let near = String(rest.prefix(32))
+        return Rx.next(near, p.stepAfter, from: near.startIndex).map { isChoice(String(near[..<$0.range.lowerBound])) } ?? false
+    }
+
     /// 지난 풀이말이 없이 지금 꼴의 풀이말로 끝나는가(「먹는다 · 걷고 싶습니다」) — 이름씨(「첫 휴가 · 제대」) · 「…함」으로 끝난 글은 아니다.
     func endsPresent(_ rest: Substring) -> Bool {
         let s = tail(rest).text
@@ -70,7 +87,7 @@ extension SpanReader {
         if Rx.has(word, p.twinWord), Rx.has(next, p.verbTail) || k > 0 && Rx.has(said[k - 1], p.numberOnly) { return nil }
         // 목적어가 잇달아 서면 앞의 것은 꾸밈말이다(「닿을 섬을」)
         if Rx.has(word, p.comingWord) || Rx.has(pair, p.comingObject) { return .coming }
-        if Rx.has(word, p.doneWord) || timed && (Rx.has(word, p.timedWord) || Rx.has(pair, p.timedPair)) { return .done }
+        if Rx.has(word, p.doneWord) || timed && (Rx.has(word, p.timedWord) || Rx.has(pair, p.timedPair) || k > 0 && Rx.has(said[k - 1] + " " + word, p.decidedWord)) { return .done }
         return Rx.has(word, p.goingWord) ? .going : nil
     }
 

@@ -45,7 +45,9 @@ extension SpanReader {
             if later?.s?.bare == true, former.s?.bare != true { continue }   // 「작년, 아니 4월에」 — 어느 해의 4월인지 지어내지 않는다
             let words = SpanReader.slice(raw, head..<to).split(separator: " ").prefix(2).map(String.init)
             let heads = words.count == 2 && Rx.has(words[0], p.vagueHead) ? words.joined(separator: " ") : words.first ?? ""
-            guard later?.lo == head || (later == nil && (vague(heads) != nil || recent(Rx.strip(heads), now: now) != nil)) else { continue }
+            // 「아니 한 6년 전에」의 「한 · 약」은 거리를 연다
+            let rest = SpanReader.slice(raw, head..<to), led = Rx.first(rest, "^" + p.distanceLead + " ").map { head + SpanReader.offsets(rest, $0.range).upperBound }
+            guard later?.lo == head || later != nil && later?.lo == led || (later == nil && (vague(heads) != nil || recent(Rx.strip(heads), now: now) != nil)) else { continue }
             return SpanReader.gapped(raw, [former.lo..<at.upperBound])
         }
         return nil

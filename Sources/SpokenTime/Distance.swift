@@ -47,10 +47,12 @@ extension Words {
     /// 날 · 주를 세는 낱말이 든 글인가 — 없으면 날 단위의 거리를 찾지 않는다.
     func countsDays(_ text: String) -> Bool { ([dayUnit, dayNoun] + weekUnits + nativeDays.map(\.word)).contains { Rx.holds(text, $0) } }
 
-    /// 거리의 글(「1년 6개월」 · 「한 달 반」 · 「두세 주」 · 「사흘」) → 거리.
-    func distance(_ said: String) -> Distance? {
+    /// 거리의 글(「1년 6개월」 · 「한 달 반」 · 「두세 주」 · 「사흘」) → 거리. `nth` = 차례로 센 날(「사흘째 되는 날」) — 첫날을 넣어 세니 하루 적다.
+    func distance(_ said: String, nth: Bool = false) -> Distance? {
         let terms = terms(said)
-        return terms.isEmpty ? nil : sum(terms[start(terms, in: said, head: "")...])
+        guard !terms.isEmpty, var n = sum(terms[start(terms, in: said, head: "")...]) else { return nil }
+        if nth, n.unit == .day, !n.approximate { n.add(-1, -1, .day) }
+        return n
     }
 
     /// 거리를 품은 꼴(`pattern` — 묶음 1 = 거리 · 2 = 흐림 낱말 · 3 = 방향 · 4 = 달)이 맞은 자리를 앞에서부터 `take` 에 건넨다 — 거짓을 내면 멈춘다. `name` = 그 꼴의 문 낱말 이름.

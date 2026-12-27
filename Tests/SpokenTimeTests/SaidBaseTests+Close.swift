@@ -61,13 +61,15 @@ extension SaidBaseTests {
         #expect(reading("2085년 3월에 이사했고 " + String(repeating: "아주 ", count: 100) + "깊이 잠들었고 5월에 결혼하고 두 달 뒤에 취직했다") == "2085-07-01..2085-07-31 circa relative soft")
     }
 
-    /// 거리가 여섯을 넘게 이어져도 지금에서 세지 않는다 — 여섯째 걸음의 때다. 사건에 맞닿아 한 번에 더한 토막들은 한 걸음이다.
+    /// 거리가 길게 이어져도 걸음마다 잇는다 — 스물넷을 넘으면 스물넷째 걸음의 때고, 지금에서 세지 않는다. 사건에 맞닿아 한 번에 더한 토막들은 한 걸음이다.
     @Test func manyDistancesInARow() {
         let wedding = anchors([("wedding", "2085-03-05")])
-        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 9)) == "2085-03-11..2085-03-11 exact relative soft")
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 9)) == "2085-03-14..2085-03-14 exact relative soft")
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 30)) == "2085-03-29..2085-03-29 exact relative soft")
+        #expect(reading("2085년 3월 5일에 이사했다. " + String(repeating: "하루 뒤에 앓았다. ", count: 6) + "다음 달 15일에 검진을 받았다") == "2085-04-15..2085-04-15 exact relative soft")
         #expect(told("결혼하고 " + String(repeating: "하루 뒤에 ", count: 9) + "이사했다", context: wedding) == "2085-03-06..2085-03-06 exact lifeEvent none")
         #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 6) + "하루 뒤에 이사했다", context: wedding) == "2085-03-12..2085-03-12 exact lifeEvent none")
-        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 14) + "하루 뒤에 이사했다", context: wedding) == "2085-03-17..2085-03-17 exact lifeEvent soft")
+        #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 14) + "하루 뒤에 이사했다", context: wedding) == "2085-03-20..2085-03-20 exact lifeEvent soft")
     }
 
     /// 앞일의 글에서 빼고 말한 때(「3월 말고」)는 셀 자리도 답도 아니다 — 지금에서 센다.

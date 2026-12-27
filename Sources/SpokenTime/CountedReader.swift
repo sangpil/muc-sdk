@@ -54,6 +54,8 @@ extension SpanReader {
         var yearly = false
         /// 「…한 지 N 만에 · 입사 N 만에」인가 — 그 앞에 말한 때는 이 사건의 때이거나 뒤의 일의 때다.
         var since = false
+        /// 차례로 센 날(「사흘째 되는 날」)인가.
+        var nth = false
     }
 
     /// 센 토막 꼴 하나의 다음 자리 — 글을 바꾸지 않고 앞으로만 가므로, 지나지 않은 자리는 다시 찾지 않는다(긴 글에서 남은 글을 거듭 훑지 않는다).
@@ -81,7 +83,7 @@ extension SpanReader {
             best = Found(whole: m.range, lead: m.range.lowerBound..<lead.upperBound, count: s[count] + (yearly ? words.yearSuffix : ""),
                          soft: m.g[2] != nil || (m.g.count > 4 && m.g[4] != nil),
                          way: said == words.before ? .before : Rx.has(said, p.withinTail) ? .within : .after, yearly: yearly,
-                         since: Rx.has(said, p.againWay) && Rx.has(String(s[m.range.lowerBound..<lead.upperBound]), p.sinceLead))
+                         since: Rx.has(said, p.againWay) && Rx.has(String(s[m.range.lowerBound..<lead.upperBound]), p.sinceLead), nth: Rx.has(said, p.stepNth))
         }
         return best
     }
@@ -98,7 +100,7 @@ extension SpanReader {
             guard !(within && Rx.has(String(s[count]), p.countedThisWeek)), !Rx.has(between, p.stepInstead), !Rx.has(between, p.stepAfter), !Rx.has(between, p.stepNamed) else { break }
             out.append(Found(whole: m.range, lead: at..<lead.upperBound, count: String(s[count]),
                              soft: m.g[2] != nil || (m.g.count > 4 && m.g[4] != nil),
-                             way: within ? .within : .after))
+                             way: within ? .within : .after, nth: Rx.has(String(s[way]), p.stepNth)))
             at = m.range.upperBound
         }
         return out
@@ -154,7 +156,7 @@ extension SpanReader {
                 continue
             }
             let links = chained(s, from: past)
-            guard !([found] + links).contains(where: { Rx.has($0.count, p.countedFew) }), let first = words.distance(found.count) else {
+            guard !([found] + links).contains(where: { Rx.has($0.count, p.countedFew) }), let first = words.distance(found.count, nth: found.nth) else {
                 // 「몇」으로 센 것은 세지 않는다 — 이어 센 토막이 있으면 그 때도 모르니 함께 가린다(기준 시각에서 세지 않는다) · 말한 때가 있으면 `countFromSaid` 가 가른다
                 if let last = links.last, !front.told { swap(front.start..<last.whole.upperBound, SpanReader.unknownMark) } else { start = past }
                 continue
@@ -262,7 +264,7 @@ extension SpanReader {
             floor = floor.map { min($0, reached.from) }
         }
         for link in links {
-            guard let n = words.distance(link.count) else { break }
+            guard let n = words.distance(link.count, nth: link.nth) else { break }
             let between = String(s[at..<link.lead.upperBound]), own = countedEvent(between)
             let bare = Rx.replacing(between, p.countedGap, with: "")
             let ownAt = own.map { wordStart(between, $0.at) } ?? eventWord(bare, bare.count)
@@ -298,7 +300,7 @@ extension SpanReader {
 
     /// 말한 때에서 센 날이 오늘 뒤인가.
     private func reaches(_ found: Found, from said: S, now: Date) -> Bool {
-        guard let n = words.distance(found.count) else { return false }
+        guard let n = words.distance(found.count, nth: found.nth) else { return false }
         var t = Total()
         t.add(n, found.way, soft: false)
         return t.early(from: said.from) > d(now)

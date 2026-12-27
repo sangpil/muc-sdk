@@ -50,6 +50,7 @@ extension DayReader {
             let e = make(noon(s.year, s.month, v[0]), .exact)
             return before(e) ? make(noon(s.year, s.month + 1, v[0]), .exact) : e
         }
+        if s.precision == .exact, let e = weekdayEnd(b, from: SpanReader.D(s.year, s.month, s.day)) { return make(noon(e), .exact) }
         if let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
             let e = make(noon(s.year, v[0], v[1]), .exact)
             return before(e) ? make(noon(s.year + 1, v[0], v[1]), .exact) : e
@@ -59,6 +60,13 @@ extension DayReader {
         let last = SpanReader.monthPart(s.year, v[0], in: said, p).1
         let y = (last.y, last.m, last.d) < (s.year, s.month, s.day) ? s.year + 1 : s.year
         return make(noon(y, r.month, r.day), r.precision)
+    }
+
+    /// 끝의 홀로 선 요일(「다음 주 월요일부터 수요일까지」) — 날까지 선 시작 뒤로 처음 오는 그 요일이다.
+    func weekdayEnd(_ b: String, from a: SpanReader.D) -> SpanReader.D? {
+        guard let k = Rx.groups(b, p.endWeekday)?.first.flatMap({ words.weekday[$0] }) else { return nil }
+        let here = a.weekStart.adding(.day, (k + 5) % 7)
+        return a < here ? here : here.adding(.day, 7)
     }
 
     /// 그 밖의 끝 — 끝 쪽 제 꼴(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날). 시작보다 앞서 끝나는 때는 끝이 아니다(구간을 읽는 손과 같은 판정).
@@ -90,10 +98,11 @@ extension DayReader {
 }
 
 extension SpanReader {
-    /// 끝 「M월 D일」 · 「D일」 · 「M월」(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다.
-    func inheritEnd(_ bRaw: String, from a: D) -> S? {
+    /// 끝 「M월 D일」 · 「D일」 · 「M월」 · 요일(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다. `exact` = 시작이 날까지 섰다.
+    func inheritEnd(_ bRaw: String, from a: D, exact: Bool = false) -> S? {
         let said = bareEnd(bRaw), b = SpanReader.ungapped(Rx.strip(said))
         let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
+        if exact, let e = day.weekdayEnd(b, from: a) { return S(from: e, to: e, rule: "relative", soft: false, phrase: matched(p.endWeekday)) }
         if let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
             // 그 달에 없는 날은 굴린 뒤의 날로 시작과 견준다 — `end` 와 같은 판정
             var e = D(a.y, v[0], v[1]).adding(.day, 0); if e < a { e = D(a.y + 1, v[0], v[1]).adding(.day, 0) }

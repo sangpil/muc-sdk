@@ -43,6 +43,22 @@ import Testing
     ])
     func laterDeedIsRead(_ x: Said) { x.check() }
 
+    /// 때가 적힌 것 앞의 때(「작년 그림을」)는 함께 일어난 일과 한 주일 안에 이은 앞의 일의 때에 진다 — 그보다 긴 때와는 어느 것인지 묻는다.
+    @Test(arguments: [
+        Said("어제 저녁 먹을 때 작년 그림을 봤다", "2040-10-09..2040-10-09 exact relative soft"),
+        Said("오늘 해 질 때 작년 그림을 봤다", "2040-10-10..2040-10-10 exact relative soft"),
+        Said("어제 형이 왔을 때 작년 그림을 봤다", "2040-10-09..2040-10-09 exact relative soft"),
+        Said("어제 해 질 무렵 작년 그림을 봤다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("지난달에 청소하다가 작년 그림을 찾았다", "2040-09-01..2040-09-30 month relative none"),
+        Said("어제 돌아와서 작년 일기를 읽었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 돌아와서 5월 일기를 읽었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("지난주에 돌아와서 작년 일기를 읽었다", "2040-10-01..2040-10-07 month relative none"),
+        Said("지난달에 돌아와서 작년 일기를 읽었다", "ask:conflict", ["2040-09-01..2040-09-30", "2039-01-01..2039-12-31"]),
+        Said("지난달에 돌아와서 5월 일기를 읽었다", "ask:conflict", ["2040-09-01..2040-09-30", "2040-05-01..2040-05-31"]),
+        Said("5월에 이사하고 작년 일기를 태웠다", "ask:conflict", ["2040-05-01..2040-05-31", "2039-01-01..2039-12-31"]),
+    ])
+    func timesTogether(_ x: Said) { x.check() }
+
     /// 지난 일을 읽으면 앞날의 때가, 앞일을 읽으면 지난 때가 물러난다.
     @Test(arguments: [
         Said("오늘 신청했고 모레부터 쉬게 됐다", "2040-10-10..2040-10-10 exact relative none"),
@@ -146,7 +162,7 @@ import Testing
         Said("작년 가을에 심고 봄에 거뒀다", "2040-03-01..2040-05-31 circa relative+season soft"),
         Said("2033년 봄에 심고, 여름에 가꾸고, 가을에 거뒀다", "2033-09-01..2033-11-30 circa absolute+season soft"),
         Said("3월에 심고 가을에 거뒀다", "2040-09-01..2040-11-30 circa absolute+season soft"),
-        Said("2033년 3월에 심었고 그해 가을에 거뒀다", "2033-09-01..2033-11-30 circa absolute+season soft"),
+        Said("2033년 3월에 심었고 그해 가을에 거뒀다", "2033-09-01..2033-11-30 circa absolute soft"),
         Said("고3 때 떠났고 가을에 돌아왔다", "2068-09-01..2068-11-30 circa grade+season soft", in: "born", now: later),
         Said("2033년 봄에 계약했고 다음 봄에 이사했다", "2034-03-01..2034-05-31 circa absolute+season soft"),
         Said("작년에 심고 올봄에 거뒀다", "2040-03-01..2040-05-31 circa relative+season soft"),

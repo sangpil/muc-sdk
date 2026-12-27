@@ -188,7 +188,6 @@ struct DayReader: Sendable, ZoneAnchored {
             let shifted = Rx.all(t, p.ownYearMonth).filter { $0.lowerBound > end && !($0.lowerBound <= close && linked(t[end..<$0.lowerBound], t[$0], year: ny + o.value, now: (ny, nm))) }
             let linkedMonths = words.reaches(text, "agoMonth", p.agoMonth).filter(\.distance.yearly).map { t.index(t.startIndex, offsetBy: $0.spot.lowerBound)..<t.index(t.startIndex, offsetBy: $0.spot.upperBound) }
             let open = DayReader.covered(t, linkedMonths + shifted)
-            if let f = words.fixedDays.first(where: { word($0.word) }) { return done(noon(ny + o.value, f.month, f.day), .exact) }
             if let v = dated(p.monthDay, open, { $0.count == 2 && DayReader.isMonthDay($0[0], $0[1]) }) { return done(noon(ny + o.value, v[0], v[1]), .exact) }
             if let v = dated(p.month, open, { $0.count == 1 && DayReader.isMonthDay($0[0]) }) { return done(noon(ny + o.value, v[0], part(t, fuzzy)), fuzzy ? .circa : .month) }
             guard let own = shifted.first else {
@@ -344,7 +343,10 @@ struct DayReader: Sendable, ZoneAnchored {
         for k in stride(from: min(DayReader.headWords, said.count), through: 1, by: -1) {
             let near = said.suffix(k).joined(separator: " "), count = Rx.strip(near).count
             guard var h = hit(near, now: now), !h.bare, SpanReader.joined(h.parts) == [0..<count] else { continue }
-            if let r = words.reach(near, "fromNow", p.fromNow), k < said.count, r.way != words.before || Rx.has(String(said[said.count - k - 1]), "^" + p.planNoun + "$") { return nil }
+            if let r = words.reach(near, "fromNow", p.fromNow), k < said.count {
+                let lead = said.dropLast(k)
+                guard r.way == words.before ? !Rx.has(String(lead.last!), "^" + p.planNoun + "$") : Rx.has(lead.joined(separator: " ") + " ", p.freeLead) else { return nil }
+            }
             h.parts = [(end - count)..<at.upperBound]
             h.same = true
             guard h.day.precision == .year || h.day.precision == .month, !h.fuzzy else { return h.day.precision == .exact ? nil : h }

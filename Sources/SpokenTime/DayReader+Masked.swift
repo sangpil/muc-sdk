@@ -7,10 +7,9 @@ extension DayReader {
     ///   「식을 올리」 앞에 다른 낱말이 맞닿은 「식」(「소식 · 휴식」 — 혼인 낱말 밖) · 풀이말 「매달다」의 「매달」(「매달아 · 매달고」 — 되풀이가 아니다) ·
     ///   뒤에 낱말이 이은 「전」 앞의 햇수(「20년 전통」) · 붙여 쓴 「어제오늘」 · 해 없는 「N월생」 · 나이 차(「두 살 어린 · 두 살 터울 · 두 살짜리」)는 가름 글자로 ·
     ///   이웃한 낱말에 걸치거나 다른 낱말 속에 든 때 낱말(「이번 주문 · 국내일주 · 4년 후원」)은 그 자리에서 가른다(`edged`) ·
-    ///   앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 `counting` 이 세고 남은 것은 가름 글자로 · 두 주가 아닌 「이 주 · 일주」(「이 주 전체」 · 「매일 주전자」 · 앞말이 맞닿은 「섬 일주 후」)는 가름 글자로 · 「이 달 · 이 주 · 이 해 안에」는 「이번 달 · 이번 주 · 올해」로 바꾼다. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
+    ///   앞 사건에서 센 때(「결혼하고 세 달 뒤」 · 「이사하기 사흘 전」)는 `counting` 이 세고 남은 것은 가름 글자로 · 두 주가 아닌 「이 주 · 일주」(「이 주 전체」 · 「매일 주전자」 · 앞말이 맞닿은 「섬 일주 후」)는 가름 글자로. 문장 전체가 따옴표로 싸였으면 벗기고 읽는다.
     static func masked(_ text: String, words: Words, counting: (String) -> String = { $0 }) -> String {
-        var s = hidden(text, words: words, counting: counting)
-        if words.may("thisWithin", s) { s = thisNamed(s, words) }
+        let s = hidden(text, words: words, counting: counting)
         return words.may("longNumberBlock", s) ? Rx.replacing(s, words.patterns.longNumberBlock, with: " ") : s
     }
 
@@ -54,28 +53,6 @@ extension DayReader {
             out.replaceSubrange(r, with: " " + SpanReader.gap + " ")
         }
         return out
-    }
-
-    /// 「이 달 · 이 주 · 이 해 안에」의 때 낱말을 「이번 달 · 이번 주 · 올해」로 바꾼 글 — 「이」는 수 2 가 아니다.
-    static func thisNamed(_ s: String, _ words: Words) -> String {
-        var out = "", end = s.startIndex
-        for r in Rx.all(s, words.patterns.thisWithin) {
-            out += s[end..<r.lowerBound]
-            out += words.thisWords[String(s[r].suffix(1))] ?? String(s[r])
-            end = r.upperBound
-        }
-        return out + s[end...]
-    }
-
-    /// 바꾼 낱말과 말한 낱말(빈칸 없이) — `phrase` 에 말한 글자를 되돌린다. 가르지 않은 글이 바꾼 낱말도 따로 말했으면 두지 않는다.
-    static func renamed(_ text: String, words: Words) -> [(read: String, said: String)] {
-        guard words.may("thisWithin", text) else { return [] }
-        let s = hidden(text, words: words), whole = Rx.strip(s)
-        return Rx.all(s, words.patterns.thisWithin).compactMap { r in
-            let said = Rx.strip(String(s[r]))
-            guard let read = words.thisWords[String(said.suffix(1))].map(Rx.strip), !whole.contains(read) else { return nil }
-            return (read, said)
-        }
     }
 
     /// 「N살짜리」를 가린 글 — 뒤의 같은 문장에 때 말(때 · 적 · 시절 · 무렵 · 즈음)이 서거나 바로 뒤가 나이면 그 나이의 때라 두고(「세 살짜리 아이였을 때」),

@@ -125,7 +125,7 @@ extension SaidTimesTests {
         Said("내 일부터 매일 한다", "recurring", direction: .future),
         Said("오늘부터 내 일 마칠 때까지 쉰다", "2040-10-10..2040-10-10 exact relative soft"),
         Said("내일까지 마친다", "2040-10-11..2040-10-11 exact relative none"),
-        Said("내일모레 간다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일모레 간다", "2040-10-12..2040-10-12 exact relative none"),
         Said("올 해 심었다", "2040-01-01..2040-12-31 year relative none"),
         Said("지난 주에 심었다", "2040-10-01..2040-10-07 month relative none"),
     ])

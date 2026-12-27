@@ -143,7 +143,7 @@ extension SaidTimesTests {
         Said("올해 말에 오는 12월에 심는다", "2040-12-01..2040-12-31 month relative none"),
         Said("올해 말 오는 12월에 심는다", "2040-12-01..2040-12-31 circa relative soft"),
         Said("작년 이맘때 지난 10월에 심었다", "2039-10-01..2039-10-31 circa relative soft"),
-        Said("작년에 심어 돌아올 5월에 거둔다", "2039-05-01..2039-05-31 month relative none"),
+        Said("작년에 심어 돌아올 5월에 거둔다", "2039-01-01..2039-12-31 year relative none"),
         Said("작년에 쓴 글이 나올 5월을 기다린다", "2039-01-01..2039-12-31 year relative none"),
         Said("작년에 만난 동무가 올 5월에 왔다", "2040-05-01..2040-05-31 month absolute none"),
         Said("지난 5월에 산 배를 작년에 고쳤다", "2039-01-01..2039-12-31 year relative none"),

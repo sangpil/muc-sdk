@@ -100,7 +100,7 @@ extension SpanReader {
     /// 되돌아오는 차례 — 해마다 오는 구간 · 달마다 오는 날 · 주마다 오는 요일(월요일이 0)과 그 날 수.
     enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
 
-    /// 읽개가 읽고 남은 글 `body` 의 작은 때 — 계절 · 날 · 요일 · 주말 · 연말 · 정한 날(크리스마스).
+    /// 읽개가 읽고 남은 글 `body` 의 작은 때 — 계절 · 날 · 요일 · 주말 · 연말.
     private func smallTimes(_ body: String, now: Date) -> [Said] {
         let n = d(now)
         var out: [Said] = [], at = body.startIndex
@@ -118,8 +118,6 @@ extension SpanReader {
                 turn = .week((k + 5) % 7, days: 1)
             } else if word(3) != nil {
                 turn = .week(5, days: 2)
-            } else if let x = words.fixedDays.first(where: { $0.word == said }) {
-                turn = .year(D(n.y, x.month, x.day), D(n.y, x.month, x.day))
             } else {
                 turn = .year(D(n.y, 10, 1), D(n.y, 12, 31))
             }
@@ -127,6 +125,21 @@ extension SpanReader {
             out.append(Said(time: time, turn: turn, small: true))
         }
         return out
+    }
+
+    /// 읽개가 읽고 남은 글의 「9일에 · 연말에」 — 되풀이에 붙은 것은 아니다.
+    func smallDates(_ body: String, now: Date) -> [(time: S, turn: Turn, at: Int)] {
+        guard Rx.has(body, p.smallTime) else { return [] }
+        return smallTimes(SpanReader.blanked(body, p.habitTime), now: now).compactMap { x in
+            guard let turn = x.turn, let at = x.time.parts.first?.lowerBound else { return nil }
+            var time = x.time
+            switch turn {
+            case .month: break
+            case .year(let from, let to) where from.m == 10 && to.m == 12: time.soft = true
+            case .year, .week: return nil
+            }
+            return (time, turn, at)
+        }
     }
 
     /// 해 없이 말한 때 `x` 가 `known` 뒤로 처음 오는 자리 — 날은 앞의 때가 한 달 안일 때, 요일은 한 주 안일 때만 안다.
