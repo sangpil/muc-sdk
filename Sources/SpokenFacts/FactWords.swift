@@ -34,7 +34,8 @@ final class FactWords: Decodable, Sendable {
         /// 일을 한 사람 · 받은 사람.
         let me, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
-        let asks, carries, causes, linking, linkingEnd, notLinking, summing, closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
+        let gave, allOf, upTo: String
+        let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
         let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, refunds, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, talkOf, loneLead, kinTail, role: String
         let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, paysNext, adorns, whenWord, together, numberLast, objectTail: String
