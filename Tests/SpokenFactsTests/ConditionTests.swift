@@ -82,14 +82,50 @@ import SpokenFacts
         "누나가 타고 가라고 2만 원 쥐여줬길래 내가 와인을 샀어",
         "누나가 타고 가라고 2만 원 입금해 줬길래 내가 와인을 샀어",
         // 꾸미는 말 너머의 임자
-        "누나가 필요한 돈 2만 원 입금해 줬어",
+        "누나가 필요한 돈이라고 2만 원 쥐여줬어",
         "누나가 바쁜데 2만 원 입금해 줬어",
         "삼촌이 깨끗한 봉투에 2만 원 넣어줬어",
         // 숫자 안의 쉼표는 마디를 끊지 않는다
         "누나가 20,000원 입금해 줬어",
+        // 고마워서 · 미안해서가 까닭이면 그 사람이 줬다
+        "누나가 미안해서 맛있는 거 사 먹으라고 2만 원 줬어",
+        "아들이 미안해서 책 사라고 2만 원 줬어",
     ]) func handedToMe(_ s: String) {
         #expect(SpokenMoney.amount(s) == 20_000 && SpokenMoney.direction(s) == .incoming && SpokenMoney.isMine(s), "\(s)")
     }
+
+    /// 남이 건넨 돈 — 까닭 마디의 임자가 나이거나 까닭이 없다.
+    @Test(arguments: [
+        ("엄마가 반찬 사 먹으라고 5만 원 줬어", 50_000), ("할머니가 내가 시험을 잘 봐서 맛있는 거 사 먹으라고 5만 원 줬어", 50_000),
+        ("할머니가 내가 아파서 죽 사 먹으라고 5만 원 줬어", 50_000),
+    ] as [(String, Int)]) func givenToMe(_ s: String, _ amount: Int) {
+        #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .incoming && SpokenMoney.isMine(s), "\(s)")
+    }
+
+    /// 손아래 사람이 겪은 일이 까닭이면 내가 준 돈이다.
+    @Test(arguments: [
+        ("조카가 시험을 잘 봐서 맛있는 거 사 먹으라고 2만 원 줬어", 20_000), ("아들이 시험을 잘 봐서 맛있는 거 사 먹으라고 2만 원 줬어", 20_000),
+        ("딸이 시험 잘 봐서 치킨 사 먹으라고 3만 원 줬어", 30_000), ("조카가 생일이라서 책 사라고 3만 원 줬어", 30_000),
+        ("동생이 취직해서 밥 사 먹으라고 5만 원 줬어", 50_000), ("아들이 아파서 택시 타고 오라고 만 원 줬어", 10_000),
+        ("조카가 울어서 과자 사 먹으라고 만 원 쥐여줬어", 10_000), ("아들이 배고파서 뭐 사 먹으라고 만 원 보내줬어", 10_000),
+        ("아들이 수학여행 가서 간식 사 먹으라고 5만 원 줬어", 50_000), ("아들이 시험을 잘 봤길래 2만 원 쥐여줬어", 20_000),
+        ("아들이 늦었으니까 택시 타라고 2만 원 쥐여줬어", 20_000), ("아들이 시험 봤는데 맛있는 거 사 먹으라고 2만 원 줬어", 20_000),
+        ("누나가 늦었길래 2만 원 쥐여줬어", 20_000),
+    ] as [(String, Int)]) func givenForTheirNews(_ s: String, _ amount: Int) {
+        #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
+    }
+
+    /// 꾸미는 말의 임자는 건넨 사람이 아니고, 드린 돈은 내가 받은 것이 아니다.
+    @Test(arguments: [
+        ("누나가 부탁한 2만 원 입금해 줬어", 20_000), ("누나가 달라던 2만 원 입금해 줬어", 20_000), ("누나가 사 온 케이크값 2만 원 보내줬어", 20_000),
+        ("누나가 부탁한 2만 원짜리 케이크 사 왔어", 20_000), ("누나가 생일이라고 2만 원 드렸어", 20_000),
+    ] as [(String, Int)]) func notTheGiver(_ s: String, _ amount: Int) {
+        #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
+    }
+
+    /// 준 것인지 받은 것인지 갈리면 방향을 비운다.
+    @Test(arguments: ["누나가 시험을 잘 봐서 맛있는 거 사 먹으라고 2만 원 줬어", "누나가 필요한 돈 2만 원 입금해 줬어"])
+    func eitherWay(_ s: String) { #expect(SpokenMoney.amount(s) == 20_000 && SpokenMoney.direction(s) == .unknown, "\(s)") }
 
     /// 내가 건넸거나 남이 달라고 해서 준 돈은 나간 돈이다.
     @Test(arguments: [
@@ -117,6 +153,8 @@ import SpokenFacts
         ("내가 밥값 3만 원 냈고 법카로 긁은 건 내 돈이 아니야", 30_000), ("저희들끼리 밥값 5만 원 반씩 냈어", 25_000),
         ("저희끼리 3만 원씩 냈더라고요", 30_000), ("저희끼리 밥 먹고 3만 원 냈는데 맛있더라", 30_000),
         ("저희끼리 3만 원씩 냈던 거 아직도 기억나요", 30_000),
+        // 큰 값에서 작은 값은 어림이 아니라 깎은 값이고, 값 앞이 아닌 「회사에서」는 산 자리다
+        ("10만 원에서 8만 원 한다고 해서 샀어", 80_000), ("점심 3만 원에 회사에서 커피 5천 원 합쳐서 냈어", 35_000),
     ] as [(String, Int)]) func stillMine(_ s: String, _ amount: Int) {
         #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
     }
@@ -125,7 +163,7 @@ import SpokenFacts
     @Test(arguments: [
         ("내가 3만 원에 친구가 2만 원 합쳐서 선물 샀어", 30_000), ("월세 55만 원에 관리비 7만 원 합쳐 내지 않고 월세만 이체했어", 550_000),
         ("월세 55만 원에 관리비 7만 원 합쳐서 내지 않고 월세만 이체했어", 550_000), ("내가 3만 원에 지수가 2만 원 합쳐서 선물 샀어", 30_000),
-        ("내가 3만 원에 회사가 2만 원 합쳐서 선물 샀어", 30_000),
+        ("내가 3만 원에 회사가 2만 원 합쳐서 선물 샀어", 30_000), ("내가 3만 원에 회사에서 2만 원 합쳐서 선물 샀어", 30_000),
     ])
     func notSummed(_ s: String, _ amount: Int) { #expect(SpokenMoney.amount(s) == amount, "\(s)") }
 

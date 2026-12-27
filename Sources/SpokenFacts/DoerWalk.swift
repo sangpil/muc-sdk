@@ -18,6 +18,11 @@ extension DoerReader {
         var isPlain = true, isSent = false
         /// 마디를 잇는 말을 지났다 · 쉼표나 남의 말을 듣고 한 까닭(「배고프다고 해서 · 춥다니까」)을 지났다 — 그 너머의 임자는 건넨 사람이 아니다.
         var isJoined = false, isCut = false
+        /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …는데 · …지만」. 「고마워서 · 미안해서」는 치지 않는다.
+        var isSince = false, isSighted = false, isLoose = false
+        var isClaused: Bool { isSince || isSighted || isLoose }
+        /// 바로 지난 낱말과 그보다 먼저 지난 낱말.
+        var next = "", noun = ""
     }
     /// 남이 임자이면 그가 내게 건네거나 사 온 것으로 읽는 풀이말 — 「쥐여줬어」 · 「줬어」 · 「사 왔더라」.
     struct Handing {
@@ -59,8 +64,8 @@ extension DoerReader {
             gather(&rows, at: k, of: before, until: i)
             let isMe = isMyself(k, of: before), isModified = Rx.has(next, p.relative)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다
-            if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : .me }
-            if isGiver(w, handing, passed, whom), handing.isBrought || !isMineBehind(before.dropFirst(k + 1), of: w, handing) { return .other }
+            if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : Rx.has(w.text, p.meDoer) ? giverBeyond(before.dropFirst(k), handing, passed, whom) ?? .me : .me }
+            if let who = giver(w, handing, passed, whom), handing.isBrought || !isMineBehind(before.dropFirst(k + 1), of: w, handing) { return who }
             if Rx.has(next, p.thanks), Rx.has(w.text, p.reasoned) {
                 passed.isThanked = true
                 continue
@@ -81,7 +86,7 @@ extension DoerReader {
             }
             if !pass(w, after: before.dropFirst(k + 1).first, act, isHonored: isHonored, isNext: k == 0, from: start, &passed) {
                 // 「누나가 택시 타고 가라고 2만 원 쥐여줬어 · 나래가 유명한 케이크 사 왔더라」 — 마디를 끊는 말 너머의 임자를 본다
-                if isGiverBeyond(before.dropFirst(k), handing, passed, whom) { return .other }
+                if let who = giverBeyond(before.dropFirst(k), handing, passed, whom) { return who }
                 break
             }
         }
@@ -233,7 +238,8 @@ extension DoerReader {
 
     /// 풀이말 둘레에서 건네거나 사 온 꼴을 본다.
     private func handing(_ d: Deed) -> Handing {
-        guard [.give, .repay, .buy].contains(d.act) else { return Handing() }
+        // 「누나가 생일이라고 2만 원 드렸어」 — 드린 돈은 누나가 윗사람에게 낸 것이라 내게 건넨 것이 아니다
+        guard [.give, .repay, .buy].contains(d.act), d.act != .give || !Rx.has(text.word(d.at).text, p.humble) else { return Handing() }
         let word = text.wordRange(d.at), sentence = text.sentence(d.at)
         var from = max(sentence.lowerBound, word.lowerBound - Self.verbLead)
         while from > sentence.lowerBound, Hangul.isWord(text.c[from - 1]) { from -= 1 }
@@ -256,6 +262,12 @@ extension DoerReader {
         // 「누나가 늦었지만 케이크 사 왔더라」 — 사 온 일은 「…지만」 너머의 임자도 그 사람이다
         passed.isJoined = passed.isJoined || Rx.has(w.text, p.joins) || Rx.has(w.text, p.clauseEnd) && !(handing.isBrought && Rx.has(w.text, p.butEnd))
         passed.isCut = passed.isCut || isBarred(w)
+        // 「웃으면서」는 임자가 하던 일이고 「고마워서」는 건넨 까닭이라 마디를 가르지 않는다
+        (passed.noun, passed.next) = (passed.next, w.text)
+        guard !Rx.has(w.text, p.quoting), !Rx.has(w.text, p.whiling), !Rx.has(w.text, p.feltFor) else { return }
+        passed.isSince = passed.isSince || Rx.has(w.text, p.sinceEnd)
+        passed.isSighted = passed.isSighted || Rx.has(w.text, p.sawEnd)
+        passed.isLoose = passed.isLoose || Rx.has(w.text, p.looseEnd)
     }
 
     /// 낱말 뒤에 쉼표가 섰거나(숫자 안의 것은 아니다) 남의 말을 듣고 한 까닭이 그 낱말에서 끝났나.
@@ -263,14 +275,22 @@ extension DoerReader {
         w.comma && w.text.last?.isNumber != true || Rx.has(text.lead(to: w.range.upperBound, from: 0), p.toldReason)
     }
 
-    /// 건네거나 사 온 일의 임자로 선 낱말인가(「누나가 · 집주인이 · 나래가」) — 건넨 일은 건네며 한 말 앞이거나, 마디를 잇지 않았고 남에게 건넨 것이 아닐 때다.
-    private func isGiver(_ w: SpokenWord, _ handing: Handing, _ passed: Passed, _ whom: Who?) -> Bool {
-        guard !passed.isCut, !isBarred(w) else { return false }
-        if handing.isBrought { return !passed.isJoined && Rx.groups(w.text, p.broughtTail).map { isName($0[0]) } ?? false }
+    /// 건네거나 사 온 일의 임자로 선 낱말(「누나가 · 집주인이 · 나래가」)이 내는 답, 아니면 nil — 건넨 일은 건네며 한 말 앞이거나, 마디를 잇지 않았고 남에게 건넨 것이 아닐 때다.
+    private func giver(_ w: SpokenWord, _ handing: Handing, _ passed: Passed, _ whom: Who?) -> Who? {
+        guard !passed.isCut, !isBarred(w) else { return nil }
+        // 「누나가 부탁한 케이크 사 왔어」의 누나는 시킨 사람이다
+        if handing.isBrought { return !passed.isJoined && !Rx.has(passed.next, p.requested) && Rx.groups(w.text, p.broughtTail).map { isName($0[0]) } ?? false ? .other : nil }
         let isHanded = passed.isSent || handing.isHandOver && !passed.isJoined && whom != .other
         // 「편지랑 같이 · 용돈 많이」의 「이」는 임자 토씨가 아니다
-        guard isHanded, !passed.hasCome, let base = Rx.groups(w.text, p.subjectTail)?.first else { return false }
-        return named(w.text, .give) != nil || isName(base)
+        guard isHanded, !passed.hasCome, let base = Rx.groups(w.text, p.subjectTail)?.first, named(w.text, .give) != nil || isName(base) else { return nil }
+        // 「누나가 부탁한 2만 원 · 누나가 사 온 케이크값」의 누나는 꾸미는 말의 임자다(「깨끗한 봉투에」 · 「필요한 돈이라고」처럼 자리를 꾸미거나 건네며 한 말이면 건넨 사람이다)
+        let isRelative = Rx.has(passed.next, p.relative) && !Rx.has(passed.noun, p.placed) && !Rx.has(passed.noun, p.quoting)
+        // 「누나가 필요한 돈」은 누나에게 필요한 돈인지 누나가 준 필요한 돈인지 갈린다
+        if isRelative || Rx.has(passed.next, p.askedMod) || Rx.has(passed.noun, p.cameMod) { return Rx.has(passed.next, p.neededMod) && !isYounger(w.text) ? .unclear : nil }
+        // 「아들이 아파서 택시 타고 오라고 · 누나가 늦었길래」 — 손아래 사람이 겪었거나 내가 본 일이 까닭이면 내가 줬다
+        if passed.isSighted || passed.isClaused && isYounger(w.text) { return nil }
+        // 「누나가 취직해서 밥 사 먹으라고」 — 준 까닭인지 받은 까닭인지 갈린다
+        return passed.isSince ? .unclear : .other
     }
 
     /// 임자 낱말 앞의 같은 마디에 나를 댔나(「내가 동생이 부탁한 돈 보내줬어」) — 그러면 그 이름은 그 일의 임자가 아니다. 사 온 일에서 꾸미는 말 안의 나(「내가 좋아하는 누나가 … 사 왔더라」)는 치지 않는다.
@@ -284,16 +304,23 @@ extension DoerReader {
         return false
     }
 
-    /// 마디를 끊는 말 너머에 돈을 건네거나 물건을 사 온 사람이 섰나 — 나를 댔거나 온 사람의 말이 먼저 서면 아니다.
-    private func isGiverBeyond(_ front: ArraySlice<SpokenWord>, _ handing: Handing, _ passed: Passed, _ whom: Who?) -> Bool {
-        guard handing.isHandOver || handing.isGiven || handing.isBrought else { return false }
+    /// 마디를 끊는 말 너머에 돈을 건네거나 물건을 사 온 사람이 섰으면 그 답 — 온 사람의 말이나 임자로 선 나를 먼저 만나면 nil.
+    private func giverBeyond(_ front: ArraySlice<SpokenWord>, _ handing: Handing, _ passed: Passed, _ whom: Who?) -> Who? {
+        guard handing.isHandOver || handing.isGiven || handing.isBrought else { return nil }
         var passed = passed
         for (k, w) in front.enumerated() {
-            if Rx.has(w.text, p.meDoer) || Rx.has(w.text, p.came) { return false }
-            if isGiver(w, handing, passed, whom) { return !isMineBehind(front.dropFirst(k + 1), of: w, handing) }
+            if Rx.has(w.text, p.came) { return nil }
+            let isMine = Rx.has(w.text, p.meDoer)
+            // 「할머니가 내가 시험을 잘 봐서 … 줬어」 — 까닭 마디의 임자를 지나면 그 앞의 임자가 건넨 사람이다
+            if isMine || passed.isClaused && isYounger(w.text) {
+                if isMine, !(passed.isSent && passed.isClaused) { return nil }
+                (passed.isSince, passed.isSighted, passed.isLoose) = (false, false, false)
+            } else if let who = giver(w, handing, passed, whom) {
+                return isMineBehind(front.dropFirst(k + 1), of: w, handing) ? nil : who
+            }
             note(w, isNext: false, handing, &passed)
         }
-        return false
+        return nil
     }
 
     /// 토씨를 뗀 말이 사람인가 — 호칭 · 이름(낱말이기도 한 것까지)이다.

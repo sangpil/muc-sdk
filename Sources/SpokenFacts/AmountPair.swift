@@ -10,10 +10,12 @@ extension RoleReader {
         if gap.allSatisfy(\.isWhitespace), Rx.has(after(k), p.around) { return true }
         // 「3만 원 쓴 것 같은데 5만 원일 수도」
         if Rx.has(after(k), p.maybe) { return true }
-        // 「5만 원에서 7만 원 예상된다」
-        if isFrom(k - 1), [p.spanned, p.estimate].contains(where: { Rx.has(after(k), $0) }) { return true }
+        // 「5만 원에서 7만 원 예상된다」 — 어림은 적은 값에서 큰 값으로 말한다(「10만 원에서 8만 원 한다고 해서 샀어」는 깎은 값이다)
+        if isFrom(k - 1), Rx.has(after(k), p.spanned) || Rx.has(after(k), p.estimate) && !isLower(k) { return true }
         return Rx.has(after(k - 1), p.doubt) && Rx.has(after(k), p.doubt)
     }
+
+    private func isLower(_ k: Int) -> Bool { said[k - 1].amount.value.flatMap { before in said[k].amount.value.map { $0 < before } } ?? false }
 
     /// 여럿이 모은 돈 뒤에 내 몫을 댔나(「90만 원 모았는데 나는 35만 원 냈어」) — 모은 돈은 내가 치른 값이 아니다.
     func isPooled(_ k: Int) -> Bool { k + 1 < said.count && said[k].goesOn && isMe(k + 1) && Rx.has(after(k), p.pooled) }
