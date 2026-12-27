@@ -250,7 +250,11 @@ extension SpanReader {
         let starts = startsHere(between)
         let runs = gap.happens && step.total.map { t in gap.first.map { t.early(from: $0) > gap.today } ?? false } ?? false
         if starts, !runs, at.answer == nil, Rx.has(String(s[step.spot]), p.fromNow), !leadsChoice(rest) { return .unread }
-        if linkedTail(rest) == .ahead { return coming || step.pointing && lands(step, at, gap.today) ? .count : step.pointing ? .unread : .now }
+        if linkedTail(rest) == .ahead {
+            // 「내년 달력을 다음 달에 살 거야」 — 앞의 때에 일이 없으면 「다음 달」은 지금의 다음 달이다
+            if step.loose, !gap.closed, !at.event, at.mark == nil { return .unread }
+            return coming || step.pointing && lands(step, at, gap.today) ? .count : step.pointing ? .unread : .now
+        }
         let present = endsPresent(rest)
         // 때와 거리만 나란한 말은 뒤가 지난 일일 때만 센다
         if !starts, !step.pointing, Rx.has(between, p.stepBare), present || Rx.strip(String(rest.prefix(SpanReader.tailReach))).count < 2 { return .unread }
@@ -345,7 +349,7 @@ extension SpanReader {
     }
     /// 셀 자리나 거리가 「A부터 B까지」의 구간에 드는가 — 하루 안의 구간(「아침부터 저녁까지」)은 그 날이다.
     private func inRange(_ s: String, _ at: Origin, _ between: String, _ rest: Substring) -> Bool {
-        if opensRange(between) { return !Rx.has(Rx.strip(between), p.withinDay) && (Rx.holds(between, words.until) || Rx.has(String(rest.prefix(24)), p.stepUntil)) }
+        if opensRange(between) { return !Rx.has(Rx.strip(between), p.withinDay) && (Rx.holds(between, words.until) || Rx.has(String(rest.prefix(SpanReader.tailReach)), p.stepUntil)) }
         return Rx.strip(between).hasPrefix(words.until) && Rx.holds(String(s[..<at.piece.lowerBound].suffix(SpanReader.originReach)), words.from)
     }
     /// 때 뒤의 첫 풀이말이 지난 꼴인가.

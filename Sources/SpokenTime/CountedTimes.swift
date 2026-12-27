@@ -98,7 +98,7 @@ extension SpanReader {
         }
     }
     /// 되돌아오는 차례 — 해마다 오는 구간 · 달마다 오는 날 · 주마다 오는 요일(월요일이 0)과 그 날 수.
-    private enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
+    enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
 
     /// 읽개가 읽고 남은 글 `body` 의 작은 때 — 계절 · 날 · 요일 · 주말 · 연말 · 정한 날(크리스마스).
     private func smallTimes(_ body: String, now: Date) -> [Said] {
@@ -130,7 +130,7 @@ extension SpanReader {
     }
 
     /// 해 없이 말한 때 `x` 가 `known` 뒤로 처음 오는 자리 — 날은 앞의 때가 한 달 안일 때, 요일은 한 주 안일 때만 안다.
-    private static func next(_ x: S, _ turn: Turn, after known: S) -> S? {
+    static func next(_ x: S, _ turn: Turn, after known: S) -> S? {
         var y = x
         y.bare = known.bare
         switch turn {

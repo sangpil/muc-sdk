@@ -12,6 +12,11 @@ extension DayReader {
         let p = words.patterns
         var s = text
         for (name, pattern) in [("unitEdge", p.unitEdge), ("dayEdge", p.dayEdge)] where words.may(name, s) { s = Rx.replacing(s, pattern, with: SpanReader.gap) }
+        // 「판 다음 5월에」의 다음은 「뒤」다 — 달 · 계절에 붙은 말이 아니다
+        for r in words.may("afterDeed", s) ? Rx.all(s, p.afterDeed).reversed() : [] {
+            let deed = String(s[r].prefix { $0 != " " })
+            if Rx.has(deed, p.doneWord) || Rx.has(deed, p.timedWord) { s.insert(contentsOf: SpanReader.gap, at: r.upperBound) }
+        }
         return words.may("countEdge", s) ? Rx.replacing(s, p.countEdge, with: "$1" + SpanReader.gap) : s
     }
 }

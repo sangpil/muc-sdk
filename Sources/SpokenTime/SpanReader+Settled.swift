@@ -52,7 +52,7 @@ extension SpanReader {
     }
 
     // ── 견줌
-    /// 견주는 때(「작년보다 · 어릴 때보다는」)를 가린 글 — 때에 붙은 「보다 · 보다는 · 보다도 · 보단」만 · 때 · 최근 · 끝 없는 낱말 다.
+    /// 견주는 때(「작년보다 · 작년에 비해 · 어릴 때보다는」)를 견줌 말까지 가린 글 — 때에 붙은 것만 · 때 · 최근 · 끝 없는 낱말 다.
     func compared(_ raw: String, now: Date, context: SpokenReading.Context = .empty) -> String {
         let marks = words.may("comparedWith", raw) ? Rx.all(raw, p.comparedWith) : []
         guard (1...SpanReader.most).contains(marks.count) else { return raw }   // 여섯 넘으면 가리지 않는다
@@ -68,7 +68,7 @@ extension SpanReader {
             let own = Mention(s: nil, parts: [(lo + cut)..<at.lowerBound], mask: [], life: false)
             // 바로 뒤가 작은 단위만이면 큰 단위를 잇는다(「2068년 3월보다 4월이」 = 2068년 4월 · 「3월 2일보다 3일 더」의 3일은 날수다)
             if let next = body[at.upperBound...].firstIndex(where: { $0 != " " }), !Rx.has(String(body[next...].prefix(16)), p.dayCount), let whole = inherited(own, at: next, String(body)) { body = Array(whole); continue }
-            for i in (lo + cut)..<at.lowerBound { body[i] = " " }
+            for i in (lo + cut)..<at.upperBound { body[i] = " " }
             body[lo + cut] = Character(SpanReader.gap)
         }
         return String(body)
@@ -108,8 +108,9 @@ extension SpanReader {
         // 끝의 「M월 초 · 중순 · 말」은 끝 날에 싣는다
         let parted = m.g[7] + m.g[8]
         let end = SpanReader.monthPartSaid(parted, p) != nil ? parted : m.g[7]
-        // 시작 — 물결부터 끝까지를 가른 글의 읽음이 그 시작 그대로일 때
-        let whole = String(raw[..<m.range.lowerBound]) + (bare ? " " : "") + number + unit + " " + SpanReader.gap + " " + String(raw[m.range.upperBound...])
+        // 시작 — 물결부터 끝까지를 걷은 글의 읽음이 그 시작 그대로일 때(끝에 붙은 토씨는 시작에 붙인다)
+        let rest = String(raw[m.range.upperBound...]), glued = rest.first?.isLetter == true && Rx.has(rest, p.timeEnd)
+        let whole = String(raw[..<m.range.lowerBound]) + (bare ? " " : "") + number + unit + (glued ? "" : " " + SpanReader.gap + " ") + rest
         guard case .span(let a) = readOne(whole, now: now, context: context) else { return nil }
         let f = d(a.from), e = d(a.to)
         switch unit {

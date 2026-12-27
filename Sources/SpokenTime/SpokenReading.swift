@@ -91,16 +91,19 @@ public enum SpokenReading: Sendable, Hashable {
 
     /// Whether the sentence speaks of something past or something ahead. The caller passes it from its own classification of the sentence;
     /// the reader does not guess it. A modifier the sentence states (last · next · this year …) always wins over the hint.
-    /// `future` changes four readings: a two-digit year or decade becomes the closest such year at or after the reference year
+    /// `future` changes five readings: a two-digit year or decade becomes the closest such year at or after the reference year
     /// (`past`, the default, puts it in the reference year's century and moves it back a century when that lands after the reference year);
     /// a month or a month and day with no modifier becomes the closest one from today on (today and this month included);
     /// a season with no modifier becomes the closest one that has not ended yet (the current season included);
-    /// and "within N years" (months · weeks · days) becomes the point N years ahead, vague (looking back it is a length of time, not a time).
-    /// The four are how Korean is read. In English the sentence's tense never picks a year: a date, month, season or bare weekday said without
+    /// "within N years" (months · weeks · days) becomes the point N years ahead, vague (looking back it is a length of time, not a time);
+    /// and in a sentence with two times it decides which one is read — looking ahead, a past time and the time of something already done step back;
+    /// looking back, a time ahead and the time of something not done yet do.
+    /// The five are how Korean is read. In English the sentence's tense never picks a year: a date, month, season or bare weekday said without
     /// its year is asked about with the nearest past and the nearest coming candidate (and today's when it is today), and `future` keeps the
     /// coming one (a current one, when there is one, is still asked about beside it). The default `past` is not taken as evidence.
-    /// 방향은 부르는 쪽이 문장 분류로 넘긴다 — 문장의 수식어가 늘 힌트를 이긴다. 앞일이 바꾸는 것은 넷: 두 자리 해 · 연대(기준 해 이상 가장 가까운 해) ·
-    /// 수식 없는 달 · 달과 날(오늘 · 이번 달을 넣어 오늘 이후 가장 가까운 것) · 수식 없는 계절(아직 끝나지 않은 가장 가까운 것) · 「N년 안에 · 이내에」(N년 뒤 · 흐림 — 지난 일이면 햇수라 때가 아니다). 이 넷은 한국어를 읽는 규칙이다 —
+    /// 방향은 부르는 쪽이 문장 분류로 넘긴다 — 문장의 수식어가 늘 힌트를 이긴다. 앞일이 바꾸는 것은 다섯: 두 자리 해 · 연대(기준 해 이상 가장 가까운 해) ·
+    /// 수식 없는 달 · 달과 날(오늘 · 이번 달을 넣어 오늘 이후 가장 가까운 것) · 수식 없는 계절(아직 끝나지 않은 가장 가까운 것) · 「N년 안에 · 이내에」(N년 뒤 · 흐림 — 지난 일이면 햇수라 때가 아니다) ·
+    /// 때가 둘인 문장에서 읽는 때(앞일이면 지난 때와 지난 일의 때가, 지난 일이면 앞날의 때와 아직 하지 않은 일의 때가 물러난다). 이 다섯은 한국어를 읽는 규칙이다 —
     /// 영어는 해 없는 날 · 달 · 계절 · 앞말 없는 요일의 해를 문장의 시제로 정하지 않는다: 지난 것 · (오늘이면 오늘) · 앞의 것을 후보로 묻고, `future` 를 넘기면 앞의 것(오늘을 품은 것이 있으면 그것과 함께)만 남긴다
     /// (기본 `past` 는 근거가 아니다). 닫힌 열거다(갈래를 더하면 주 판).
     public enum Direction: String, Sendable, Hashable, Codable, CaseIterable {

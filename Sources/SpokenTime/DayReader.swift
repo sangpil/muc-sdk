@@ -325,7 +325,9 @@ struct DayReader: Sendable, ZoneAnchored {
             guard let day = cal.date(byAdding: .day, value: o.value, to: now) else { return nil }
             for r in Rx.all(text, o.word) where !taken.contains(where: { $0.overlaps(r) }) {
                 let part = DayReader.at(SpanReader.stripped(text, r, in: t), in: t)
-                guard let h = sameDay(day, part, after: String(text[..<r.lowerBound]), now: now) else { return Hit(day: make(day, .exact), parts: [part]) }
+                // 「10년 전 어제 일처럼」의 어제는 견준 날이다
+                let own = Rx.has(String(text[r.upperBound...].prefix(8)), p.likeDay)
+                guard !own, let h = sameDay(day, part, after: String(text[..<r.lowerBound]), now: now) else { return Hit(day: make(day, .exact), parts: [part]) }
                 taken.append(r)
                 dated = dated ?? h
                 if taken.count == SpanReader.most { return dated }   // 길이에 비례하는 만큼만 일한다
@@ -335,14 +337,14 @@ struct DayReader: Sendable, ZoneAnchored {
     }
 
     /// 해 · 달을 말한 때에 맞닿은(사이에 빈칸 · 「의 · 바로 · 딱」만) 날 낱말 = 그 해 · 그 달의 같은 날(「3년 전 오늘 · 작년 오늘 · 지난달의 어제」) — 그 달에 없는 날이면 그 달까지 · 어림한 때(「두세 해 전」)면 그 때까지.
-    ///   수식 없는 달(「12월 오늘」)과 다른 말에 이어진 「N년 뒤」(「입사하고 3년 뒤 오늘」)에는 잇지 않는다.
+    ///   수식 없는 달(「12월 오늘」)과 다른 말에 이어진 「N년 뒤」(「입사하고 3년 뒤 오늘」) · 일의 이름에 이어진 「N달 전」(「시험 한 달 전 오늘」)에는 잇지 않는다.
     private func sameDay(_ day: Date, _ at: Range<Int>, after head: String, now: Date) -> Hit? {
         guard let gap = Rx.first(head, p.dayHead)?.range else { return nil }
         let said = head[..<gap.lowerBound].split(separator: " "), end = at.lowerBound - Rx.strip(String(head[gap])).count
         for k in stride(from: min(DayReader.headWords, said.count), through: 1, by: -1) {
             let near = said.suffix(k).joined(separator: " "), count = Rx.strip(near).count
             guard var h = hit(near, now: now), !h.bare, SpanReader.joined(h.parts) == [0..<count] else { continue }
-            if let r = words.reach(near, "fromNow", p.fromNow), r.way != words.before, k < said.count { return nil }
+            if let r = words.reach(near, "fromNow", p.fromNow), k < said.count, r.way != words.before || Rx.has(String(said[said.count - k - 1]), "^" + p.planNoun + "$") { return nil }
             h.parts = [(end - count)..<at.upperBound]
             h.same = true
             guard h.day.precision == .year || h.day.precision == .month, !h.fuzzy else { return h.day.precision == .exact ? nil : h }

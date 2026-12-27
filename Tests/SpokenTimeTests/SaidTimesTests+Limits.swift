@@ -47,7 +47,7 @@ extension SaidTimesTests {
             ("daysTogether", p.daysTogether, ["어제오늘 일"]), ("bornInMonth", p.bornInMonth, ["5월생", "12 월생이다"]), ("ageApart", p.ageApart, ["두 살 어린", "세 살 위"]),
             ("ageEach", p.ageEach, ["세 살짜리", "3살짜리"]), ("longNumberBlock", p.longNumberBlock, ["45678년", "12,345년도"]),
             ("correction", p.correction, ["4년 전 아니 6년 전", "작년 아냐 올해", "작년, 정정할게, 올해", "작년, 다시 말하면 올해", "작년, 아 아니다, 올해"]),
-            ("comparedWith", p.comparedWith, ["작년보다", "작년보단", "작년보다도"]), ("thenNext", p.thenNext, ["그 다음에", "그다음에"]), ("frequency", p.frequency, ["4년에 한 번"]),
+            ("comparedWith", p.comparedWith, ["작년보다", "작년보단", "작년보다도", "작년에 비해", "작년에 비하면", "작년과 비교하면", "작년 대비"]), ("thenNext", p.thenNext, ["그 다음에", "그다음에"]), ("afterDeed", p.afterDeed, ["배를 판 다음 5월에", "이사한 다음 봄에"]), ("frequency", p.frequency, ["4년에 한 번"]),
             ("thisWithin", p.thisWithin, ["이 달 안에", "이달 이내에", "이 주 안으로", "이 해 안엔"]),
             ("length", p.length, ["한 달 동안", "반년 동안", "3일 동안에는", "일주일 동안"]),
             ("weekNoun", p.weekNoun, ["이 주 전체", "매일 주전자"]),

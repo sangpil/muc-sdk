@@ -33,9 +33,11 @@ extension SpanReader {
     /// 첫 자리표 글자(사용자 정의 영역) — 입력에 있던 것은 걷고 읽는다.
     static let markBase: UInt32 = 0xE000
     static func mark(_ i: Int) -> String { String(UnicodeScalar(markBase + UInt32(i))!) }
-    static func isMark(_ c: Unicode.Scalar) -> Bool { (markBase..<0xF900).contains(c.value) }
-    /// 센 자리도 물을 것도 모르는 토막의 자리표 — 꾸미는 때를 가린 뒤 가름 글자로 바뀐다.
+    static func isMark(_ c: Unicode.Scalar) -> Bool { (markBase..<0xF8FF).contains(c.value) }
+    /// 센 자리도 물을 것도 모르는 토막의 자리표 — 다 센 뒤 `lost` 로 바뀐다.
     static let unknownMark = mark(0x18FE)
+    /// 날을 낼 수 없는 센 토막의 자리 — 값은 없지만 그 일의 때가 거기 서 있다.
+    static let lost = "\u{F8FF}"
     /// 가린 토막의 자리 — 둘레의 낱말이 붙지 않는다.
     static let hole = " " + gap + " "
     /// 말한 글자인가 — 글자 · 수 · 센 토막의 자리표.
@@ -106,7 +108,7 @@ extension SpanReader {
     mutating func countFromEvents(_ text: String, now: Date, context: SpokenReading.Context) -> String {
         let s = Rx.oneSpace(String(String.UnicodeScalarView(text.unicodeScalars.filter { !(SpanReader.markBase..<0xF900).contains($0.value) })))
         let counted = countFromSaid(countFromLinked(s, now: now, context: context), now: now, context: context)
-        return hidingNounTimes(counted, now: now, context: context).replacingOccurrences(of: SpanReader.unknownMark, with: SpanReader.hole)
+        return counted.replacingOccurrences(of: SpanReader.unknownMark, with: " " + SpanReader.lost + " ")
     }
 
     /// 사건에 맞닿은 거리(「결혼하고 세 달 뒤」)를 세어 바꾼 글 — 사건의 키도 말한 때도 없는 토막은 그대로 둔다.

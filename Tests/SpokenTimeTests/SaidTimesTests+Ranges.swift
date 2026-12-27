@@ -5,29 +5,29 @@ import Testing
 // 연대와 학년 · 달력 물결 · 범위 끝의 고침 · 「지난 · 오는 + 달」.
 
 extension SaidTimesTests {
-    /// 토씨 없이 이름씨를 꾸미는 연대는 학년에도 진다(둘 사이에 풀이말이 없고 학년에 때 표지가 설 때).
+    /// 이름씨에 딸린 연대(「70년대 노래를 · 70년대에 나온 노래를」)와 앞의 일의 연대는 학년에 진다(학년에 때 표지가 설 때) — 한 풀이말에 함께 걸리면 연대다.
     @Test(arguments: [
         Said("70년대 노래를 고3 때 들었다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
         Said("70년대 말 노래를 동무랑 고3 때 들었다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
         Said("2060년대 노래를 고3 때 들었다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
         Said("70년대 노래를 고3 때 들었다", "ask:needsBirth", now: later),
-        Said("70년대에 나온 노래를 고3 때 들었다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
+        Said("70년대에 나온 노래를 고3 때 들었다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
         Said("70년대 노래를 고3 때 6월에 들었다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("60년대 노래를 고3 때 6월에 들었다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("70년대 노래를 고3 때 6월 그대로 들었다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("고3 때 6월에 70년대 노래를 들었다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("70년대 노래를 고3 때 6월에 들었다", "ask:needsBirth", now: later),
-        Said("70년대에 나온 노래를 고3 때 6월에 들었다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
+        Said("70년대에 나온 노래를 고3 때 6월에 들었다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("70년대에 고3 때 6월에 들었다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
         Said("70년대에 고3 때 놀았다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
         Said("70년대 고3 때 놀았다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
-        Said("70년대 섬에 살았고 고3 때 옮겼다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
+        Said("70년대 섬에 살았고 고3 때 옮겼다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
         Said("70년대 노래를 고3 형이 불렀다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
-        Said("70년대 노래를 고등학교 때 들었다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
+        Said("70년대 노래를 고등학교 때 들었다", "2066-03-01..2069-02-28 period schoolStage soft", in: "born", now: later),
     ])
     func decadeYieldsToGrade(_ r: Said) { r.check() }
 
-    /// 달력 물결은 「부터 … 까지」다 — 양쪽이 년 · 월 · 일 꼴이고 뒤가 「전 · 후 · 뒤 · 동안 · 걸리-」가 아니고 문장의 때가 그 시작일 때만.
+    /// 달력 물결은 「부터 … 까지」다 — 양쪽이 년 · 월 · 일 꼴이고 뒤가 「전 · 후 · 뒤 · 동안 · 걸리-」가 아니고 문장의 때가 그 시작일 때만. 구간으로 읽지 못한 물결은 앞의 때다.
     @Test(arguments: [
         Said("5월 3일~8일에 섬에 갔다", "2040-05-03..2040-05-08 month absolute none"),
         Said("5월 3~8일에 섬에 갔다", "2040-05-03..2040-05-08 month absolute none"),
@@ -59,12 +59,12 @@ extension SaidTimesTests {
         Said("2031년~5월에 쉬었다", "2031-01-01..2031-12-31 year absolute none"),
         Said("그저께 5월 3일~8일 뱃길을 잡았다", "2040-10-08..2040-10-08 exact relative none"),
         Said("그저께~ 쉬었다", "2040-10-08..2040-10-08 exact relative none"),
-        Said("5월~그저께", "2040-10-08..2040-10-08 exact relative none"),
+        Said("5월~그저께", "2040-05-01..2040-05-31 month absolute none"),
         Said("2034년~2031년에 섬에 살았다", "2034-01-01..2034-12-31 year absolute none"),
     ])
     func calendarTilde(_ r: Said) { r.check() }
 
-    /// 맞닿지 않은 고름은 말한 차례 · 방향과 상관없이 묻는다 — 맞닿은 고름은 합친 구간 그대로.
+    /// 맞닿지 않은 고름은 말한 차례 · 방향과 상관없이 묻는다 — 맞닿은 고름은 합친 구간 그대로 · 고름 말이 아닌 「나」(「나올 · 나」) 둘레의 때는 맡은 일로 고른다.
     @Test(arguments: [
         Said("5월 3일이나 8일에 심었다", "ask:conflict", ["2040-05-03..2040-05-03", "2040-05-08..2040-05-08"]),
         Said("5월 3일 또는 8일에 심었다", "ask:conflict", ["2040-05-03..2040-05-03", "2040-05-08..2040-05-08"]),
@@ -78,17 +78,17 @@ extension SaidTimesTests {
         Said("4년 전 봄이었나 6년 전 봄이었나 심었다", "ask:conflict", ["2036-01-01..2036-12-31", "2034-01-01..2034-12-31"]),
         Said("작년 봄이었나 재작년 봄이었나 4년 전이었나 심었다", "ask:conflict", ["2039-03-01..2039-05-31", "2038-03-01..2038-05-31", "2036-01-01..2036-12-31"]),
         Said("작년 1월이었나 재작년 12월이었나 심었다", "2038-12-01..2039-01-31 circa relative soft"),
-        Said("작년 봄이었나 재작년 봄에 4년 전 그림을 봤다", "2038-03-01..2038-05-31 circa relative+season soft"),   // 다른 때가 더 있으면 읽는 차례 그대로
-        Said("3월이었나 작년 5월이었나 4년 전 7월이었나 심었다", "2039-03-01..2039-03-31 month relative none"),
+        Said("작년 봄이었나 재작년 봄에 4년 전 그림을 봤다", "ask:conflict", ["2039-03-01..2039-05-31", "2038-03-01..2038-05-31"]),   // 이름씨의 때(「4년 전 그림」)는 후보가 아니다
+        Said("3월이었나 작년 5월이었나 4년 전 7월이었나 심었다", "ask:conflict", ["2039-03-01..2039-03-31", "2036-07-01..2036-07-31"]),
         Said("작년이었나 재작년이었나 심었다", "2038-01-01..2039-12-31 period relative soft"),
         Said("5월 3일이나 4일에 심었다", "2040-05-03..2040-05-04 circa absolute soft"),
         Said("5월 3일이나 8일 동안 쉬었다", "2040-05-03..2040-05-03 exact absolute none"),
         Said("5월 3일이나 8일 걸렸다", "2040-05-03..2040-05-03 exact absolute none"),
         Said("5월 3일이나 8일 먼저 마쳤다", "2040-05-03..2040-05-03 exact absolute none"),
         Said("5월 3일이나 8일에 심었고 그저께 또 심었다", "2040-10-08..2040-10-08 exact relative none"),
-        Said("내년에 나올 5월 달력을 골랐다", "2041-05-01..2041-05-31 month relative none"),   // 「나올」의 나는 고름 말이 아니다
+        Said("내년에 나올 5월 달력을 골랐다", "ask:noExpression"),   // 「나올」의 나는 고름 말이 아니다
         Said("작년에 나올 5월에 심었다", "2039-05-01..2039-05-31 month relative none"),
-        Said("작년 봄 나 재작년 봄에 간 섬에 또 갔다", "2038-03-01..2038-05-31 circa relative+season soft"),   // 대이름씨 「나」
+        Said("작년 봄 나 재작년 봄에 간 섬에 또 갔다", "2039-03-01..2039-05-31 circa relative+season soft"),   // 대이름씨 「나」
         Said("언제나 작년 봄이 그립다", "2039-03-01..2039-05-31 circa relative+season soft"),
         Said("작년 봄이었나 재작년 봄이었나 그저께 떠올렸다", "2040-10-08..2040-10-08 exact relative soft"),
         Said("3월이나 2031년에 심었다", "2031-01-01..2031-12-31 year absolute none"),
@@ -120,41 +120,41 @@ extension SaidTimesTests {
     ])
     func thenIsNotAhead(_ r: Said) { r.check() }
 
-    /// 「지난 · 오는 · 이번 · 올 + 달」은 제 해를 가진다 — 앞에 떨어져 선 해 낱말과 잇지 않는다.
+    /// 「지난 · 오는 · 이번 · 올 + 달」은 제 해를 가진다 — 앞에 떨어져 선 해 낱말과 잇지 않는다. 맞닿은 두 때가 어긋나면 묻는다.
     @Test(arguments: [
         Said("작년에 타던 배를 지난 5월에 팔았다", "2040-05-01..2040-05-31 month absolute none"),
-        Said("작년에 심어서 올 5월에 거뒀다", "2040-05-01..2040-05-31 month relative none"),
-        Said("재작년에 심은 나무를 이번 4월에 옮겼다", "2040-04-01..2040-04-30 month relative none"),
+        Said("작년에 심어서 올 5월에 거뒀다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("재작년에 심은 나무를 이번 4월에 옮겼다", "2040-04-01..2040-04-30 month absolute none"),
         Said("작년에 만난 동무를 오는 12월에 만난다", "2040-12-01..2040-12-31 month absolute none"),
         Said("작년 3월에 산 배를 지난 5월 5일에 팔았다", "2040-05-05..2040-05-05 exact absolute none"),
         Said("작년 여름에 산 배를 지난 5월에 팔았다", "2040-05-01..2040-05-31 month absolute none"),
-        Said("4년 전 3월에 산 배를 작년에 고쳐서 지난 5월에 팔았다", "2040-05-01..2040-05-31 month relative none"),
-        Said("4년 전 3월에 팠고 작년에 메워서 지난 5월에 덮었다", "2040-05-01..2040-05-31 month relative none"),
-        Said("작년 이맘때 지난 3월에 만났다", "2040-03-01..2040-03-31 month relative none"),
-        Said("작년 겨울에 다쳐서 지난 3월에 나았다", "2040-03-01..2040-03-31 month relative none"),
-        Said("작년 봄에 심어서 올 3월에 거뒀다", "2040-03-01..2040-03-31 month relative none"),
-        Said("작년 말에 심어서 올 4월에 거뒀다", "2040-04-01..2040-04-30 month relative none"),
-        Said("작년 말에 심어서 올 4월 말에 거뒀다", "2040-04-21..2040-04-30 circa relative soft"),
+        Said("4년 전 3월에 산 배를 작년에 고쳐서 지난 5월에 팔았다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("4년 전 3월에 팠고 작년에 메워서 지난 5월에 덮었다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("작년 이맘때 지난 3월에 만났다", "ask:conflict", ["2039-10-01..2039-10-31", "2040-03-01..2040-03-31"]),
+        Said("작년 겨울에 다쳐서 지난 3월에 나았다", "2040-03-01..2040-03-31 month absolute none"),
+        Said("작년 봄에 심어서 올 3월에 거뒀다", "2040-03-01..2040-03-31 month absolute none"),
+        Said("작년 말에 심어서 올 4월에 거뒀다", "2040-04-01..2040-04-30 month absolute none"),
+        Said("작년 말에 심어서 올 4월 말에 거뒀다", "2040-04-21..2040-04-30 circa absolute soft"),
         Said("작년 겨울에 지난 5월 그림을 봤다", "2039-12-01..2040-02-29 circa relative+season soft"),
         Said("작년 여름 지난 7월에 심었다", "2039-07-01..2039-07-31 circa relative soft"),
-        Said("작년 말 올 4월에 심었다", "2040-04-01..2040-04-30 month relative none"),
+        Said("작년 말 올 4월에 심었다", "ask:conflict", ["2039-10-01..2039-12-31", "2040-04-01..2040-04-30"]),
         Said("작년 겨울 올 1월에 심었다", "2040-01-01..2040-01-31 month relative none"),
         Said("작년 초 지난 3월에 심었다", "2039-03-01..2039-03-31 circa relative soft"),
         Said("올해 말에 오는 12월에 심는다", "2040-12-01..2040-12-31 month relative none"),
         Said("올해 말 오는 12월에 심는다", "2040-12-01..2040-12-31 circa relative soft"),
         Said("작년 이맘때 지난 10월에 심었다", "2039-10-01..2039-10-31 circa relative soft"),
         Said("작년에 심어 돌아올 5월에 거둔다", "2039-05-01..2039-05-31 month relative none"),
-        Said("작년에 쓴 글이 나올 5월을 기다린다", "2039-05-01..2039-05-31 month relative none"),
+        Said("작년에 쓴 글이 나올 5월을 기다린다", "2039-01-01..2039-12-31 year relative none"),
         Said("작년에 만난 동무가 올 5월에 왔다", "2040-05-01..2040-05-31 month absolute none"),
-        Said("지난 5월에 산 배를 작년에 고쳤다", "2039-05-01..2039-05-31 month relative none"),
-        Said("작년 봄에 심어서 올 3월쯤 거뒀다", "2040-03-01..2040-03-31 circa relative soft"),
+        Said("지난 5월에 산 배를 작년에 고쳤다", "2039-01-01..2039-12-31 year relative none"),
+        Said("작년 봄에 심어서 올 3월쯤 거뒀다", "2040-03-01..2040-03-31 circa absolute soft"),
         Said("작년 겨울 지난 2월에 심었다", "2039-02-01..2039-02-28 circa relative soft", now: "2040-01-15"),
         Said("작년 겨울 올 1월에 심었다", "2040-01-01..2040-01-31 month relative none", now: "2040-01-15"),
         Said("작년 겨울 지난 1월에 심었다", "2040-01-01..2040-01-31 month relative none", now: "2040-02-20"),
         Said("작년 겨울 지난 2월에 심었다", "2040-02-01..2040-02-29 month relative none", now: "2040-12-05"),
         Said("올해 겨울 지난 1월에 심었다", "2040-01-01..2040-01-31 circa relative soft", now: "2040-01-15"),
         Said("올해 겨울 지난 2월에 심었다", "2040-02-01..2040-02-29 circa relative soft", now: "2040-02-20"),
-        Said("작년 겨울 오는 2월에 심는다", "2041-02-01..2041-02-28 month relative none", now: "2040-12-05"),
+        Said("작년 겨울 오는 2월에 심는다", "2041-02-01..2041-02-28 month absolute none", now: "2040-12-05"),
         Said("올해 겨울 오는 2월에 심는다", "2041-02-01..2041-02-28 month relative none", now: "2040-12-05"),
         Said("작년에 지난 5월 그림을 봤다", "2039-01-01..2039-12-31 year relative none"),
         Said("올해는 지난 5월에 심었다", "2040-05-01..2040-05-31 month relative none"),

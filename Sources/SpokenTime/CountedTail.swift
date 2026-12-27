@@ -151,14 +151,14 @@ extension SpanReader {
 
     /// 옮긴 말이 그 말을 한 때의 느낌 · 모습인가(「고맙다고 전화가 왔다 · 보고 싶다는 연락 · 옷이 작다고 · 암이라는 진단」) — 거리는 그 말을 한 때다.
     ///   움직씨의 지금 꼴(「간다고」)과 잡아 둔 일(「시험이라고 · 생일이래」)은 앞일이다.
-    private func feels(_ said: String) -> Bool {
+    func feels(_ said: String) -> Bool {
         if Rx.has(said, p.feltNow) || Rx.has(said, p.toldNoun) && !Rx.has(said, p.toldPlan) { return true }
         guard let state = Rx.first(said, p.toldState) else { return false }
         return ![4, 20].contains(SpanReader.coda(said[..<state.range.lowerBound]))
     }
 
     /// 옮긴 말(「온다고 · 가자고 · 된대 · 생일이래 · 온다는 소식」) — 옮긴 것이 지난 일이면(「이사했다고」) 그 일은 일어났다 · 「엄마라고 부르다」는 옮긴 말이 아니다.
-    private func told(_ word: String, _ next: String, past: Bool) -> Bool {
+    func told(_ word: String, _ next: String, past: Bool) -> Bool {
         if next.isEmpty, Rx.has(word, p.toldLast) { return true }
         // 「온대 · 온다는」은 앞 글자의 받침이 ㄴ 일 때만 옮긴 말이다 · 「대」로 끝나면 글의 끝에서만이다(「인대 수술」)
         let short = [p.toldShort, p.toldNow].lazy.compactMap { Rx.first(word, $0)?.range }.first { r in

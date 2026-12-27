@@ -194,6 +194,10 @@ extension SpanReader {
         guard end <= at.lowerBound, known.contains(where: { $0.map { a.from <= $0 } ?? false }) else { return false }
         return from.said != nil || aside(raw[raw.index(raw.startIndex, offsetBy: at.upperBound)...]) == nil
     }
+    /// 때를 말한 글 `said` 의 출처 — 자리표가 든 것은 센 때다.
+    func source(_ said: Substring) -> Mention.Source {
+        counted.indices.first { said.contains(SpanReader.mark($0)) }.map { .counted(carried: counted[$0].from.said != nil) } ?? .said
+    }
     /// 그 토막이 묻는 후보.
     func countedCandidates(_ said: Substring) -> [SpokenReading.Span] {
         for (i, x) in counted.enumerated() where said.contains(SpanReader.mark(i)) {

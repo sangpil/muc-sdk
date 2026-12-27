@@ -77,7 +77,7 @@ struct SpanReader: Sendable {
     }
     func finish(_ s: S) -> SpokenReading.Span {
         let said = counted.enumerated().reduce(s.phrase) { $0.replacingOccurrences(of: SpanReader.mark($1.offset), with: $1.element.phrase) }
-        let phrase = renamed.reduce(said.replacingOccurrences(of: SpanReader.gap, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
+        let phrase = renamed.reduce(said.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: SpanReader.lost, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
         return day.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: phrase)
     }
     func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, candidates: [SpokenReading.Span] = [], direction: SpokenReading.Direction? = nil) -> SpokenReading {
@@ -170,10 +170,10 @@ struct SpanReader: Sendable {
     }
 
     /// 마디 하나의 읽음 — 때가 둘이면 먼저 가르고(`SaidTimes` — 고름 · 꾸미는 때 · 겹치지 않는 둘) 남은 하나를 읽는다.
-    func readOne(_ raw: String, now: Date, context: SpokenReading.Context) -> SpokenReading {
+    func readOne(_ raw: String, now: Date, context: SpokenReading.Context, chosen: Bool = false) -> SpokenReading {
         let raw = raw.trimmingCharacters(in: .whitespaces)
         let drawn = draw(raw, now: now, context: context)
-        return twoTimes(raw, drawn, now: now, context: context) ?? pick(raw, drawn, now: now, context: context)
+        return twoTimes(raw, drawn, now: now, context: context, chosen: chosen) ?? pick(raw, drawn, now: now, context: context)
     }
 
     /// 읽는 차례가 하나를 고른다 — 첫 뽑음(`draw` — 생년 · 기준 사건으로 읽은 토막 + 바로 뒤 「때」를 지운 나머지의 절대 · 상대)에서.
@@ -192,9 +192,8 @@ struct SpanReader: Sendable {
                 case .ask(let w, let k, let b, let r): if first { return ask(w, k, b, candidates: countedCandidates(t[r])) }
                 }
             }
-            // 토씨 없이 이름씨를 꾸미는 연대는 학년에도 진다 · 해를 채운 달은 학년에 붙은 달에 진다
-            if let x = lifeHit, case let reach = lifeReach(x, raw: raw, t: t),
-               (gradeMonthOf(x, in: t) && a.bare && !describes(reach, a, raw)) || (a.decade && SpanReader.isGrade(x) && decadeYields(a, to: reach, raw)) { return settled(x, t) }
+            // 해를 채운 달은 학년에 붙은 달에 진다
+            if let x = lifeHit, gradeMonthOf(x, in: t), a.bare { return settled(x, t) }
             if case .span(let l, let r)? = lifeHit, a.from <= l.to, l.from <= a.to {
                 let f = max(a.from, l.from), e = min(a.to, l.to)
                 if (f, e) != (a.from, a.to) {

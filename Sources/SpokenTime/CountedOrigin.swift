@@ -154,7 +154,7 @@ extension SpanReader {
         let window = s.suffix(SpanReader.originReach)
         var near = Array(window)
         guard near.contains(where: SpanReader.isSaid) else { return false }
-        if own { for r in nounTimes(near, now: now, context: context).spots { for i in r where near[i] != " " { near[i] = Character(SpanReader.gap) } } }
+        if own { for r in nounTimes(String(near), now: now, context: context) { for i in r where near[i] != " " { near[i] = Character(SpanReader.gap) } } }
         let text = String(near), said = saidTimes(text, now: now).last, life = lifeTimes(text, context, events: false).last?.at.upperBound ?? 0
         let end = max(said?.parts.last?.upperBound ?? 0, life), between = String(near[end...])
         if end == 0 || own && Rx.has(between, p.sentenceEnd) && !steps(between[...]) { return false }

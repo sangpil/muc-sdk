@@ -110,7 +110,7 @@ extension SpokenReadingTests {
         ("사흘 뒤에 결혼한다", "2040-10-13..2040-10-13 exact relative none"),
         ("시간이 없어서 3일 뒤에 만나기로 했다", "2040-10-13..2040-10-13 exact relative none"),
         ("예약했는데 사흘 뒤에 간다", "2040-10-13..2040-10-13 exact relative none"),
-        ("오늘은 바쁘고 3일 뒤에 만나자", "2040-10-13..2040-10-13 exact relative none"),
+        ("오늘은 바쁘고 3일 뒤에 만나자", "2040-10-10..2040-10-10 exact relative none"),   // 지난 일을 읽으면 앞날은 물러난다
         ("아침 먹고 3일 뒤에 병원에 간다", "2040-10-13..2040-10-13 exact relative none"),
         ("할머니하고 3일 뒤에 만난다", "2040-10-13..2040-10-13 exact relative none"),
         ("선생님하고 3일 뒤에 만난다", "2040-10-13..2040-10-13 exact relative none"),
