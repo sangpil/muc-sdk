@@ -229,7 +229,7 @@ extension PeopleReader {
             guard let g = Rx.groups(said[i].text, p.together), let n = g.first(where: { !$0.isEmpty }).flatMap({ NumberWords.shared.native($0) ?? Int($0) }), n > 1, n <= min(i, Self.most) else { continue }
             let row = (i - n)..<i, names = row.map { Self.called(said[$0].text, w) }
             guard row.dropLast().allSatisfy({ said[$0].comma }), goesOn(i - 1), i == n || !said[i - n - 1].comma, names.allSatisfy(isName) else { continue }
-            guard goesOn(i) && Rx.has(said[i + 1].text, p.mingle) || names.contains(where: { Self.isGivenName($0, w) || $0.count == 2 && w.namesToo.contains($0) }) else { continue }
+            guard goesOn(i) && Rx.has(said[i + 1].text, p.mingle) || names.contains(where: { Self.isGivenName($0, w) || w.namesToo.contains($0) && ($0.count == 2 || Self.isFullName($0, w)) }) else { continue }
             for (at, name) in zip(row, names) { out[at] = name }
         }
         return out

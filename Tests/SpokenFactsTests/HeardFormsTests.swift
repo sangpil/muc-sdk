@@ -57,6 +57,11 @@ import Testing
         ("1，234원 냈다", 1234), ("3，000원 냈다", 3000), ("3，4만 원 냈다", nil),
     ] as [(String, Int?)]) func tallies(_ s: String, _ v: Int?) { #expect(SpokenMoney.amount(s) == v, "\(s)") }
 
+    /// 낱말이기도 한 성명은 쉼표로 벌이고 수를 말하면 이름이다. 「…하고」 뒤의 풀이말과 수에 말한 이가 낄 수 있는 「…랑」 벌임은 이름을 더하지 않는다.
+    @Test(arguments: [
+        ("이슬비, 알렉스 둘이서 작업했다", ["이슬비", "알렉스"]), ("이모가 퇴원하고 만났다", ["이모"]), ("민수랑 치킨 둘이서 먹었다", ["민수"]),
+    ]) func names(_ s: String, _ v: [String]) { #expect(SpokenPeople.names(s) == v, "\(s)") }
+
     /// 내 돈이 남는 곁의 꼴 — 누가 갚고 받았는지와 받는 이가 어느 일의 것인지.
     @Test(arguments: [
         ("낮에 민수가 커피값 4천 원 갚았고 저녁엔 내가 민수한테 밥값 만 원 줬다", 4000, SpokenMoney.Direction.incoming), ("형이 받을 돈 5만 원 있었는데 혼자 갚았다", 50_000, .outgoing), ("3만 원 줬어, 나한테", 30_000, .incoming),

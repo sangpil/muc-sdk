@@ -100,7 +100,7 @@ final class FactWords: Decodable, Sendable {
         let notPerson, modifiers, actions: Set<String>
         /// 이름의 끝 글자로 흔한 음절.
         let nameEnds, wordEnds: String
-        /// 낱말이기도 한 이름(「지혜 · 지수」) — 뚜렷한 사람들과 벌여 말했거나 성까지 불렀을 때만 이름이다. 성까지 부른 꼴이 낱말인 것(「이슬비」)은 돈을 치렀거나 사람과 하는 일이 바로 뒤에 설 때만이다.
+        /// 낱말이기도 한 이름(「지혜 · 지수」) — 뚜렷한 사람들과 벌여 말했거나 성까지 불렀을 때만 이름이다. 성까지 부른 꼴이 낱말인 것(「이슬비」)은 돈을 치렀거나, 사람과 하는 일이 바로 뒤에 서거나, 쉼표로 벌이고 그 수를 말했을 때만이다.
         let namesToo: Set<String>
         /// 그 가운데 물건이나 곳으로 더 흔한 것(「유리 · 진주」) — 토씨가 붙어도 사람이라는 근거가 곁에 있을 때만 이름이다.
         let thingsToo: Set<String>
