@@ -23,8 +23,16 @@ extension DoerReader {
         return text[max(from, d.range.lowerBound - MoneyText.reach)..<d.range.lowerBound]
     }
 
+    /// 그 일 앞에 같은 문장의 금액 말고는 선 말이 없나.
+    func isBare(before d: Deed) -> Bool {
+        text.sentence(d.range.lowerBound).lowerBound >= d.range.lowerBound - MoneyText.reach && Rx.has(before(d), p.bareBefore)
+    }
+
     /// `d` 를 돌려받은 일이나 돌려받지 못하고 있다는 말(「환불 신청했어」)인가. 값을 치렀다고 뚜렷이 말한 것(「5만 원 주고 산」)은 돌려받기 전까지 치른 값이다.
     func isReturn(_ next: Deed, of d: Deed) -> Bool {
+        // 「산 옷은 잘 입고 모자는 환불받았어」 — 딴 것을 새로 임자로 세웠으면 다른 거래다
+        let between = text[d.range.upperBound..<max(d.range.upperBound, min(next.range.lowerBound, d.range.upperBound + 2 * MoneyText.reach))]
+        if Rx.has(between, p.otherTopic) { return false }
         if next.act == .regain { return true }
         let bought = text[max(0, d.range.upperBound - MoneyText.reach)..<d.range.upperBound]
         return next.act == .idle && Rx.has(text[next.range], p.returnAsked) && !Rx.has(bought, p.boughtAt)

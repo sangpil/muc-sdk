@@ -155,8 +155,8 @@ struct DoerReader {
             // 「가게가 나한테 3만 원 환불해 줬다」 · 「손님한테 3만 원 환불해 줬다」 — 돌려준 사람과 돌려받은 사람을 말했다
             if whom == .me || who == .other && whom == nil { return isHeard ? .notMine : .mine(.incoming) }
             if who == .me || whom == .other && who != .other { return .mine(.outgoing) }
-            // 「3만 원 환불해 줬어」 — 돌려준 쪽(「가게가 · 카드사에서」)도 앞선 사정(「따졌더니」)도 없이 잘라 말하면 내가 돌려준 것이다
-            if who == nil, !isHeard, Rx.has(text.after(d.range.upperBound), p.refundedFlat), !Rx.has(before(d), p.refundTold),
+            // 「3만 원 환불해 줬어」 — 금액 말고는 앞선 말 없이 잘라 말하면 내가 돌려준 것이다
+            if who == nil, !isHeard, Rx.has(text.after(d.range.upperBound), p.refundedFlat), isBare(before: d),
                !text.wordsBefore(d.at).contains(where: { Rx.has($0.text, p.sourced) }) { return .mine(.outgoing) }
         }
         // 「동생이 취직해서 나한테 10만 원 줬다」 — 나한테 온 일은 남이 한 일이다

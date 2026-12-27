@@ -25,8 +25,8 @@ extension RoleReader {
         let sentence = text[around(k)]
         // 「지수가 나 대신 6천 원 내 줬어」 — 내가 갚았다고 잇지 않았으면 내 돈이 아니다
         if Rx.has(sentence, p.paidForMe), !Rx.has(sentence, p.paidBack) { return .notBought }
-        // 「누리가 두 잔 샀고 나는 안 샀어」 — 내가 치른 말이 하나라도 있으면 이 금액이 그것일 수 있다
-        if Rx.has(sentence, p.meNot), !Rx.has(sentence, p.myPayment), isOthersPurchase(sentence) { return .notBought }
+        // 「누리가 두 잔 샀고 나는 안 샀어」 — 돈이 오간 말이 하나라도 있으면 이 금액이 그것일 수 있다
+        if Rx.has(sentence, p.meNot), !Rx.has(sentence, p.anyMoved), isOthersPurchase(sentence) { return .notBought }
         guard let found = Rx.first(sentence, p.myCount), let n = found.g.first(where: { !$0.isEmpty }).flatMap(Self.count),
               !Rx.has(String(sentence[found.range.upperBound...]), p.handedOver), isOthersPurchase(String(sentence[..<found.range.lowerBound])) else { return nil }
         return .bought(n)
@@ -41,24 +41,25 @@ extension RoleReader {
         }
     }
 
-    /// 금액 뒤에서 똑같이 나눠 치렀다고 말한 값의 몫 — 나눈 사람이 둘이면 절반, 셋 이상이거나 갈리면 `.unclear`, 나눈 말이 없으면 nil.
-    /// 나눈 말이 금액 앞에 서거나(「더치페이로 2만 원 냈다」), 사이에 딴 것을 치른 말이 서거나, 결제 수단을 나눈 말이면 나누지 않는다.
+    /// 금액에 바로 이어 똑같이 나눠 치렀다고 말한 값의 몫 — 둘이 나눴으면 절반, 둘보다 많을 수 있으면 `.unclear`, 나눈 말이 없으면 nil.
+    /// 나눈 말이 금액 앞에 서거나(「더치페이로 2만 원 냈다」) 금액과의 사이에 딴 말이 끼면(「두 번에 반씩」) 나누지 않는다.
     func split(_ k: Int) -> PieceReader.Pieces.Share? {
         guard said.count == 1, !isEach(k), !Rx.has(lead(k), p.perHead) else { return nil }
         let whole = around(k), sentence = text[whole]
         let rest = text[said[k].amount.range.upperBound..<whole.upperBound]
         let half = Rx.first(rest, p.halved)
-        guard let found = half ?? Rx.first(rest, p.evenly), !Rx.has(String(rest[..<found.range.lowerBound]), p.paidBefore),
-              !Rx.has(sentence, p.allMine), !Rx.has(sentence, p.tenders) else { return nil }
+        guard let found = half ?? Rx.first(rest, p.evenly), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
         // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
         let others = PeopleReader(sentence, words: text.words).read().names.count
-        let count = heads(sentence) ?? (others > 0 ? others + 1 : half != nil ? 2 : 0)
-        return count == 2 ? .half : .unclear
+        let isPair = !Rx.has(sentence, p.moreThanTwo) && others <= 1 && (half != nil || others == 1 || heads(sentence) == 2)
+        return isPair ? .half : .unclear
     }
 
-    /// 말한 사람의 수 — 「두 명과」는 나를 뺀 수다. 말하지 않았으면 nil.
+    /// 말한 사람의 수 — 「두 명과」는 나를 뺀 수다. 말하지 않았거나 셀 수 없이 크면 nil.
     private func heads(_ sentence: String) -> Int? {
-        guard let n = Rx.groups(sentence, p.crowd)?.first(where: { !$0.isEmpty }).flatMap(Self.count) else { return nil }
+        guard let n = Rx.groups(sentence, p.crowd)?.first(where: { !$0.isEmpty }).flatMap(Self.count), n < Self.mostHeads else { return nil }
         return Rx.has(sentence, p.crowdWith) ? n + 1 : n
     }
+
+    private static var mostHeads: Int { 1000 }
 }

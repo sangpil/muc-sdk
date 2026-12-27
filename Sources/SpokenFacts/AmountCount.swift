@@ -20,20 +20,21 @@ extension RoleReader {
     private func readMeasured(_ k: Int) -> PieceReader.Pieces.Measured? {
         let lead = lead(k)
         guard let rate = Rx.first(lead, p.rateLead), let unit = rate.g.dropFirst().first(where: { !$0.isEmpty }), let per = measure(unit), !Rx.has(lead, p.packLead) else { return nil }
+        // 「1kg에 만 원 주고 샀는데」 — 「…에」의 값을 바로 치렀다고 하면 그것이 치른 값이다
+        if !Rx.has(lead, p.perLead), Rx.has(after(k), p.paidRight) { return nil }
         let each = Double(rate.g[0]) ?? 1
         // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
         let from = around(k), at = said[k].amount.range.lowerBound
         let others = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)] + " " + text[at..<max(at, from.upperBound)]
-        let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String, isWorked: Bool)? in
+        let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String, isUsed: Bool)? in
             guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Double(g[0]) ?? Self.count(g[0]).map(Double.init) else { return nil }
-            let isWorked = Rx.has(String(others[r.upperBound...]), p.workedAfter) || Rx.has(String(others[..<r.lowerBound]), p.workedBefore)
-            return (n * m.size, m.family, isWorked)
+            return (n * m.size, m.family, Rx.has(String(others[r.upperBound...]), p.usedAfter))
         }
         let isShared = Rx.has(others, p.manyHands)
         // 「주차비 한 시간에 3천 원 냈어」 — 센 것이 없으면 「…에」의 값은 말한 그대로 치른 값일 수 있다
         if found.isEmpty { return isShared || Rx.has(lead, p.perLead) ? .unclear : nil }
-        // 일한 값(「시급」)은 일했다고 말한 시간만 곱한다(「출근만 두 시간 걸려」)
-        guard found.count == 1, let one = found.first, one.family == per.family, per.wage?.contains(unit) != true || one.isWorked,
+        // 사거나 쓰거나 일했다고 이어 말한 수만 곱한다(「출근만 두 시간 걸려 · 1kg은 썩었어」)
+        guard found.count == 1, let one = found.first, one.family == per.family, one.isUsed,
               each > 0, !isShared, !Rx.has(others, p.quantityRange) else { return .unclear }
         return .times(one.amount / (each * per.size))
     }
