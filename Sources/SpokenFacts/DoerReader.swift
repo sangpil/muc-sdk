@@ -333,7 +333,7 @@ struct DoerReader {
     /// 나 아닌 임자 — 「엄마가 · 지훈이가 · 민수는 · 회사가」. 「회사에서」는 준 일의 임자일 때만이다(「은행에서 빌렸다」). 임자가 아니면 nil.
     /// 토씨 없이 부른 이름(「하준이 신발 사 줬다」)과 낱말표에 없는 임자(「손녀딸이 스카프 사 줬다」)는 흐리다.
     /// `i` 는 임자와 풀이말 사이에 금액 · 부림말 · 어찌말만 섰을 때 그 풀이말의 자리다.
-    private func named(_ word: String, _ act: Act, _ whom: Who? = nil, at i: Int? = nil) -> Who? {
+    func named(_ word: String, _ act: Act, _ whom: Who? = nil, at i: Int? = nil) -> Who? {
         let people = text.words.people
         if Rx.has(word, p.someone) || [.give, .repay, .lend, .pay].contains(act) && Rx.has(word, p.payer) || [.give, .repay, .lend].contains(act) && Rx.has(word, p.stranger) { return .other }
         if PeopleReader.subjectWord(word, people) != nil {

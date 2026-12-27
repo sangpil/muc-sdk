@@ -40,7 +40,7 @@ final class FactWords: Decodable, Sendable {
         /// 남과 나란히 말한 내 것 · 여럿이 나눈 돈.
         let myCount, meNot, anyMoved, handedOver, theirPurchase, paidForMe, paidBack, allMine, paidByMeForAll, halved, evenly, splitGap, moreThanTwo, crowd, crowdWith: String
         /// 값을 내도 되는 조건 — 셈의 재료 · 내 돈이 아닌 말 · 남이 건넨 말.
-        let partialSum, particleEnd, notMyMoney, myself, unitSuffix, meAgain, firstPerson, amongThem, watched, broughtBack, quotedGift, handOver, myPaid, estimate, unevenly, packUnit, packAgain, unknownCount, vaguePrice, summed, summedGap: String
+        let partialSum, particleEnd, notMyMoney, myself, myselfSame, otherMoney, sharedWith, unitSuffix, meAgain, firstPerson, amongThem, watched, broughtBack, quotedGift, handOver, myPaid, estimate, unevenly, packUnit, packAgain, unknownCount, vaguePrice, summed, summedGap: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, talkOf, loneLead, kinTail, role: String
         let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, paysNext, adorns, whenWord, together, numberLast, objectTail: String
     }

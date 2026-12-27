@@ -54,7 +54,7 @@ extension RoleReader {
         // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
         let reader = PeopleReader(sentence, words: text.words), others = reader.read().names.count
         // 「엔빵해서 태오한테 보냄」 — 받는 이 하나만 댔으면 몇이 나눴는지 말하지 않았다
-        let isNamedSharer = others == 1 && !reader.said.contains { Rx.has($0.text, p.toWhom) }
+        let isNamedSharer = others == 1 && (reader.said.contains { Rx.has($0.text, p.sharedWith) } || !reader.said.contains { Rx.has($0.text, p.toWhom) })
         let isPair = !Rx.has(sentence, p.moreThanTwo) && others <= 1 && (half != nil || isNamedSharer || heads(sentence) == 2)
         return isPair ? .half : .unclear
     }

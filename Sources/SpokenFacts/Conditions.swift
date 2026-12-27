@@ -15,7 +15,12 @@ extension RoleReader {
     func isMyPaid(_ k: Int) -> Bool { Rx.has(lead(k), p.myPaid) && !isEach(k) && !Rx.has(after(k), p.unitSuffix) }
 
     /// 「55만 원에 관리비 7만 원 합쳐서」 — 두 값을 더하라고 말했다.
-    func isSummed(_ k: Int) -> Bool { Rx.has(after(k), p.summed) && Rx.has(text[said[k - 1].amount.range.upperBound..<said[k].amount.range.lowerBound], p.summedGap) }
+    func isSummed(_ k: Int) -> Bool {
+        let gap = text[said[k - 1].amount.range.upperBound..<said[k].amount.range.lowerBound], people = text.words.people
+        guard Rx.has(after(k), p.summed), Rx.has(gap, p.summedGap) else { return false }
+        // 「3만 원에 친구가 2만 원 합쳐서」 — 남이 임자인 값은 내 돈에 더하지 않는다
+        return !gap.split(whereSeparator: \.isWhitespace).map(String.init).contains { PeopleReader.subjectWord($0, people) != nil || PeopleReader.isFolk($0, people) }
+    }
 
     /// 저마다의 값인데 벌여 부른 받는 이를 다 세지 못하나(「새봄이, 루카스, 민재한테 만 원씩」).
     private func isShortRow(_ k: Int) -> Bool {
@@ -66,23 +71,28 @@ extension DirectionReader {
         let from = whole.lowerBound + part.distance(from: part.startIndex, to: found.range.lowerBound)
         // 「법카는 내 돈은 아닌데 이건 내가 만 원 냈어」 — 앞의 말은 딴 돈의 것이다
         if from < amount.lowerBound { return !Rx.has(text[from..<amount.lowerBound], text.p.meAgain) }
-        // 「이건 내가 만 원 냈는데 법카는 내 돈이 아니야」 — 내가 냈다고 한 돈 뒤의 말도 딴 돈의 것이다
-        if Rx.has(text[whole.lowerBound..<amount.lowerBound], text.p.myself) { return false }
+        // 「이건 내가 만 원 냈는데 법카는 내 돈이 아니야」 — 내가 냈다고 한 돈 뒤에 딴것을 새로 들었으면 그것의 말이다
+        if Rx.has(text[whole.lowerBound..<amount.lowerBound], text.p.myself), Rx.has(text[amount.upperBound..<from], text.p.otherMoney) { return false }
         return !said.contains { $0.amount.range.lowerBound >= amount.upperBound && $0.amount.range.upperBound <= from }
     }
 }
 
 extension DoerReader {
-    /// 남이 임자이고 돈을 건네는 말로 끝나나(「누나가 … 타고 가라고 2만 원 쥐여줬어 · 지수가 만 원 입금해 줬어」) — 나를 임자로 댔으면 내가 건넸다.
+    /// 남이 임자이고 돈을 건네는 말로 끝나나(「누나가 … 타고 가라고 2만 원 쥐여줬어 · 지수가 만 원 입금해 줬어」) — 그 마디에서 나를 임자로 댔으면 내가 건넸다.
     func isHandedToMe(_ d: Deed) -> Bool {
         guard d.act == .give || d.act == .repay else { return false }
-        let sentence = text.sentence(d.at), end = min(sentence.upperBound, max(d.range.upperBound, text.wordRange(d.at).upperBound) + 4)
-        guard !Rx.has(text[sentence.lowerBound..<end], text.p.myself) else { return false }
+        let sentence = text.sentence(d.at), area = sentence.lowerBound..<min(sentence.upperBound, max(d.range.upperBound, text.wordRange(d.at).upperBound) + 4)
+        guard !Rx.has(text[area], text.p.myselfSame) else { return false }
         return [text.p.quotedGift, text.p.handOver].contains { pattern in
-            // 「편지랑 같이 · 용돈 많이」의 「이」는 임자가 아니다
-            guard let found = span(of: pattern, in: sentence.lowerBound..<end), found.upperBound > d.at,
-                  let who = Rx.groups(text[found], pattern)?.first else { return false }
-            return isSomeone(who)
+            var from = area.lowerBound
+            // 「밤이 늦었다고 누나가 … · 같이 먹던 누나가」 — 사람이 아닌 「이」는 지나고 다음 것을 본다
+            // 꼴의 묶음 둘 — 토씨를 단 임자 · 토씨를 뗀 말
+            while let found = span(of: pattern, in: from..<area.upperBound), let who = Rx.groups(text[found], pattern), who.count > 1 {
+                if found.upperBound > d.at, named(who[0], .give) != nil || isName(who[1]) { return true }
+                from = found.lowerBound
+                while from < area.upperBound, Hangul.isWord(text.c[from]) { from += 1 }
+            }
+            return false
         }
     }
 
@@ -91,13 +101,13 @@ extension DoerReader {
         // 「친구가 케이크 사 왔길래 내가 와인 샀어」 — 사 온 말이 이 일일 때만이다
         guard d.act == .buy, let found = span(of: text.p.broughtBack, in: text.sentence(d.at)), found.contains(d.at),
               let who = Rx.groups(text[found], text.p.broughtBack)?.first else { return false }
-        return isSomeone(who)
+        return isName(who)
     }
 
-    /// 토씨를 뗀 임자가 사람인가 — 호칭 · 부름말 · 이름(낱말이기도 한 것까지)이다.
-    private func isSomeone(_ word: String) -> Bool {
+    /// 토씨를 뗀 말이 사람인가 — 호칭 · 이름(낱말이기도 한 것까지)이다.
+    private func isName(_ word: String) -> Bool {
         let people = text.words.people, name = PeopleReader.called(word, people)
-        return PeopleReader.isKin(word, people) || PeopleReader.isFolk(word, people) || people.namesToo.contains(word)
+        return PeopleReader.isKin(word, people) || people.namesToo.contains(word) || people.namesToo.contains(name)
             || PeopleReader.isGivenName(name, people) || PeopleReader.isFullName(name, people)
     }
 
