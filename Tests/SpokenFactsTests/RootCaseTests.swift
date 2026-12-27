@@ -55,4 +55,18 @@ import SpokenFacts
 
     /// 셋이 넘게 나눴거나 몇이 나눴는지 갈리면 비운다.
     @Test(arguments: ["셋이 9만 원 똑같이 나눠 냈어", "회식비 12만 원 인원수대로 나눠 냄", "12만 원 넷이서 엔빵", "커피 만 원 더치 했어 셋이서"]) func unsplit(_ s: String) { #expect(SpokenMoney.amount(s) == nil, "\(s)") }
+
+    /// 남이 산 것과 나란히 말한 내 것은 내 돈이다 — 낱값이면 내가 산 수를 곱한다.
+    @Test(arguments: [
+        ("만 원짜리 모자를 민재가 샀고 나도 하나 샀어", 10_000), ("한 장에 3천 원인데 누리가 두 장 사고 내가 한 장 샀어", 3_000),
+        ("한 그릇에 8천 원인데 지수는 두 그릇, 나는 한 그릇 먹고 따로 계산했어", 8_000), ("한 잔에 5천 원인데 형은 두 잔 샀고 나는 하나 샀다", 5_000), ("치킨은 나는 못 먹었는데 3만 원 냈어", 30_000),
+        ("내가 민수 대신 6천 원 내 줬어", 6_000), ("지수가 나 대신 6천 원 내 줘서 갚았다", 6_000),
+    ] as [(String, Int)]) func mine(_ s: String, _ amount: Int) {
+        #expect(SpokenMoney.amount(s) == amount && SpokenMoney.direction(s) == .outgoing && SpokenMoney.isMine(s), "\(s)")
+    }
+
+    /// 남이 샀거나 남이 대신 낸 돈은 내 돈이 아니다.
+    @Test(arguments: [
+        "커피 한 잔에 5천 원인데 누리가 두 잔 샀고 나는 안 샀어", "지수가 나 대신 6천 원 내 줬어", "동생이 나 대신 택시비 만 원 냈어", "형이 6천 원 내 줬어", "나는 구경만 하고 형이 3만 원짜리 샀다",
+    ]) func theirs(_ s: String) { #expect(!SpokenMoney.isMine(s) && SpokenMoney.direction(s) == .unknown, "\(s)") }
 }

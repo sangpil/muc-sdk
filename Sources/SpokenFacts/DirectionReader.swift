@@ -74,6 +74,7 @@ struct DirectionReader {
     /// 그 금액을 말하는 자리의 말이 먼저이고, 없으면 같은 거래의 다른 금액 → 그 문장의 나머지 → 벌여 말한 다음 금액의 풀이말 → 다음 문장 → 앞 문장이다.
     private func verdict(_ k: Int, _ deal: Deal) -> Verdict? {
         if deal.isRemainder { return .mine(.outgoing) }
+        if let part = roles.mine(k) { return part == .notBought ? .notMine : .mine(.outgoing) }
         // 「내가 2만 원 보태고 나머지는 형이 냈다」
         if deal.isShare, roles.isMe(k), roles.isRestOthers(k) { return .mine(.outgoing) }
         if let v = introduced(k) { return v }
@@ -167,7 +168,10 @@ struct DirectionReader {
     }
 
     /// 남의 돈이거나 움직이지 않은 돈이라고 그 금액의 자리에서 말했나 — 벌여 말한 금액은 함께 받는 풀이말까지 본다(「형은 3만 원, 나는 2만 원 냈다」).
-    func isNotMine(_ k: Int) -> Bool { (introduced(k) ?? doers.verdict(in: roles.ground(k)) ?? shared(k)) == .notMine }
+    func isNotMine(_ k: Int) -> Bool {
+        if let part = roles.mine(k) { return part == .notBought }
+        return (introduced(k) ?? doers.verdict(in: roles.ground(k)) ?? shared(k)) == .notMine
+    }
 
     /// 벌여 말한 금액이 함께 받는 풀이말의 뜻 — 쉼표로 벌인 것 가운데 치르는 돈 이름은 들어온 말을 받지 않는다(「택시비 3만 원, 용돈 5만 원 받았다」).
     private func shared(_ k: Int) -> Verdict? {

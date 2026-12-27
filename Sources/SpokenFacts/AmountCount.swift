@@ -27,6 +27,16 @@ extension RoleReader {
 
     private func measure(_ name: String) -> FactWords.Measure? { text.words.measures.first { $0.names.contains(name) } }
 
+    /// 남이 산 것과 나란히 말한 내 것(「누리가 두 장 사고 내가 한 장 샀어 · 나는 안 샀어」) — 남을 함께 말하지 않았으면 nil.
+    func mine(_ k: Int) -> PieceReader.Pieces.Mine? {
+        let sentence = text[text.sentence(said[k].about.lowerBound)]
+        // 「지수가 나 대신 6천 원 내 줬어」 — 내가 갚았다고 잇지 않았으면 내 돈이 아니다
+        if Rx.has(sentence, p.paidForMe), !Rx.has(sentence, p.paidBack) { return .notBought }
+        if Rx.has(sentence, p.meNot), Rx.has(sentence, p.theirPurchase) { return .notBought }
+        guard let found = Rx.first(sentence, p.myCount), Rx.has(String(sentence[..<found.range.lowerBound]), p.theirPurchase), let n = found.g.first(where: { !$0.isEmpty }).flatMap(Self.count) else { return nil }
+        return .bought(n)
+    }
+
     /// 금액 뒤에서 똑같이 나눴다고 말한 값의 몫 — 나눈 사람이 둘이면 절반, 셋 이상이거나 갈리면 `.unclear`, 나눈 말이 없으면 nil. 다 내가 냈다고 했거나 하나의 값이면 나누지 않는다.
     /// 나눈 말이 금액 앞에 서면(「더치페이로 2만 원 냈다」) 그 금액이 낸 몫이다.
     func split(_ k: Int) -> PieceReader.Pieces.Share? {

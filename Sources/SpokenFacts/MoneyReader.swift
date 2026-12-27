@@ -259,6 +259,8 @@ struct MoneyReader {
         if roles.isQuote(k), Rx.has(text[said[k].rest], p.paidPart) { return nil }
         // 「일당 10만 원인데 사흘 못 벌었다 · 닷새 중 이틀 못 벌었다」 — 번 날을 말하지 않았다. 따로 말했으면(「사흘 벌었고 이틀은 못 벌었다」) 그 날을 곱한다
         if Rx.has(roles.lead(k), p.dayRate), let missed = Rx.first(text[said[k].rest], p.missedDays), !Rx.has(String(text[said[k].rest][..<missed.range.lowerBound]), p.workedDays) { return nil }
+        // 「한 장에 3천 원인데 누리가 두 장 사고 내가 한 장 샀어」
+        if roles.isEach(k), case .bought(let n) = roles.mine(k) { return v * Double(n) }
         if let n = roles.days(k) { return v * Double(n) }
         guard roles.isEach(k) else { return v * Double(roles.rounds(k) ?? 1) }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다

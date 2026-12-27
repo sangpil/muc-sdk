@@ -242,7 +242,8 @@ struct DoerReader {
             defer { next = w.text }
             // 「우리 가족이 냈다」
             let isUs = Rx.has(w.text, p.usAs) && k + 1 < before.count && Rx.has(before[k + 1].text, p.us)
-            let isMe = isUs || Rx.has(w.text, p.meDoer), isModified = Rx.has(next, p.relative)
+            // 「나 대신 · 내 줬어」의 나와 내는 일을 한 사람이 아니다
+            let isMe = isUs || Rx.has(w.text, p.meDoer) && !Rx.has(text.after(w.range.lowerBound), p.forMe), isModified = Rx.has(next, p.relative)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다
             if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : .me }
             if Rx.has(next, p.thanks), Rx.has(w.text, p.reasoned) {

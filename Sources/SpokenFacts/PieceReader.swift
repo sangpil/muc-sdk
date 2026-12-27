@@ -9,6 +9,8 @@ struct PieceReader {
         enum Measured: Equatable { case unclear, times(Double) }
         /// 똑같이 나눈 몫 — 절반이거나 갈린다.
         enum Share: Equatable { case unclear, half }
+        /// 남과 나란히 말한 내 것 — 산 개수이거나 사지 않았다.
+        enum Mine: Equatable { case bought(Int), notBought }
     }
 
     /// 값표와 개수 사이에 서는 낱말의 수 — 더 멀면 다른 것의 개수다.
