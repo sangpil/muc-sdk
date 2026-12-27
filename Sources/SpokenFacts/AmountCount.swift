@@ -27,6 +27,21 @@ extension RoleReader {
 
     private func measure(_ name: String) -> FactWords.Measure? { text.words.measures.first { $0.names.contains(name) } }
 
+    /// 금액 뒤에서 똑같이 나눴다고 말한 값의 몫 — 나눈 사람이 둘이면 절반, 셋 이상이거나 갈리면 `.unclear`, 나눈 말이 없으면 nil. 다 내가 냈다고 했거나 하나의 값이면 나누지 않는다.
+    /// 나눈 말이 금액 앞에 서면(「더치페이로 2만 원 냈다」) 그 금액이 낸 몫이다.
+    func split(_ k: Int) -> PieceReader.Pieces.Share? {
+        guard said.count == 1, !isEach(k), !Rx.has(lead(k), p.perHead) else { return nil }
+        let whole = text.sentence(said[k].about.lowerBound), sentence = text[whole]
+        let rest = text[said[k].amount.range.upperBound..<max(said[k].amount.range.upperBound, whole.upperBound)]
+        let isHalf = Rx.has(rest, p.halved)
+        guard isHalf || Rx.has(rest, p.evenly), !Rx.has(sentence, p.allMine) else { return nil }
+        let told = Rx.groups(sentence, p.crowd).flatMap { $0.first { !$0.isEmpty } }.flatMap(Self.count)
+        let others = PeopleReader(sentence, words: text.words).read().names.count
+        // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
+        let heads = told ?? (others > 0 ? others + 1 : isHalf ? 2 : 0)
+        return heads == 2 ? .half : .unclear
+    }
+
     /// 값을 매긴 단위와 다른 꾸러미로 샀거나(「개당 700원짜리 3박스」) 여럿 가운데 몇만 냈다(「1인당 3만 원인데 넷 중 두 명만」) — 곱할 수가 갈린다.
     func isOtherwiseCounted(_ k: Int) -> Bool {
         let rest = text[said[k].rest]

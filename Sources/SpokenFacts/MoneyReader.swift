@@ -47,7 +47,13 @@ struct MoneyReader {
 
     /// 이 글의 금액 — 깎은 몫을 빼고 개수를 곱한 값이다. 하나로 읽히지 않으면 nil.
     func amount() -> Int? {
-        guard let deal = deal(), let k = deal.at, let v = deal.value?.rounded(), !roles.isLoose(k) else { return nil }
+        guard let deal = deal(), let k = deal.at, var v = deal.value, !roles.isLoose(k) else { return nil }
+        // 「6만 원 나와서 반씩 냈다」 — 남의 돈은 말한 값 그대로다
+        if !deal.isShare, ways.read(deal).isMine, let share = roles.split(k) {
+            guard share == .half else { return nil }
+            v /= 2
+        }
+        v = v.rounded()
         return v > 0 && v < NumeralStack.limit ? Int(v) : nil
     }
 
