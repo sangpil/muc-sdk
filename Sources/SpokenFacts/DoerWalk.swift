@@ -67,9 +67,7 @@ extension DoerReader {
             let isMe = isMyself(k, of: before), isModified = Rx.has(next, p.relative)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다
             if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : Rx.has(w.text, p.meDoer) ? outer(before.dropFirst(k + 1).first, handing, passed, whom) ?? .me : .me }
-            // 「나랑 엄마가 케이크 사 왔어」 — 나를 넣은 일은 건네받은 것이 아니다
-            let isJoint = before.dropFirst(k + 1).first.map { Rx.has($0.text, p.withMe) } ?? false
-            if !isJoint, let who = giver(w, handing, passed, whom), handing.isBrought || !isMineBehind(before.dropFirst(k + 1), of: w, handing) { return who }
+            if let who = giver(w, after: before.dropFirst(k + 1), handing, passed, whom) { return who }
             if Rx.has(next, p.thanks), Rx.has(w.text, p.reasoned) {
                 passed.isThanked = true
                 continue
@@ -163,7 +161,9 @@ extension DoerReader {
         } else if Rx.has(w.text, p.came) {
             passed.hasCome = true
         } else if Rx.has(w.text, p.carries), isHonored || !Rx.has(w.text, p.honored) {
-            passed.isCarried = true
+            // 「아들이 시험 끝나고 · 먹고 싶은 거 사 먹으라고 줬어」 — 그 사람이 겪은 일이나 바라는 것은 준 까닭이다(「취직하고 용돈 하라고」는 그 사람이 준 돈일 수 있다)
+            let isReason = act == .give && passed.isSent && (Rx.has(passed.next, p.wished) || Rx.has(w.text, p.eventThen) && !Rx.has(w.text, p.earning))
+            if isReason { passed.isCaused = true } else { passed.isCarried = true }
         } else if [.give, .repay].contains(act) && isCause(w.text) || !isNext && w.range.lowerBound < start ?? .max && deeds.said(in: w.range).isEmpty && Self.isLinked(w.text, p) {
             // 「지원해 줬다」의 지원해는 준 일과 한 풀이말이다
             passed.isCaused = true
@@ -303,6 +303,12 @@ extension DoerReader {
         if passed.isSighted || passed.isNews || passed.isClaused && isYounger(w.text) { return nil }
         // 「누나가 취직해서 밥 사 먹으라고」 — 준 까닭인지 받은 까닭인지 갈린다
         return passed.isSince ? .unclear : .other
+    }
+
+    /// 그 낱말이 건네거나 사 온 임자이면 그 답 — `front` 는 그 앞에 선 낱말들이다. 나를 넣은 일(「나랑 엄마가 케이크 사 왔어」)과 같은 마디 앞에 나를 댄 일은 건네받은 것이 아니다.
+    private func giver(_ w: SpokenWord, after front: ArraySlice<SpokenWord>, _ handing: Handing, _ passed: Passed, _ whom: Who?) -> Who? {
+        guard let who = giver(w, handing, passed, whom), !(front.first.map { Rx.has($0.text, p.withMe) } ?? false) else { return nil }
+        return handing.isBrought || !isMineBehind(front, of: w, handing) ? who : nil
     }
 
     /// 「누나가 어제 부탁한 2만 원 · 누나가 사 온 케이크값」의 누나는 꾸미는 말의 임자다 — 「깨끗한 · 따뜻한」은 사람의 일이 아니고 「필요한 돈이라고」는 건네며 한 말이다.

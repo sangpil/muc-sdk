@@ -99,24 +99,13 @@ struct DoerReader {
                 wavered = wavered ?? d
                 continue
             }
-            if isUnreal(d) { continue }
+            // 「3만 원 납부하는 걸 잊어서 연체료 냈다」 — 낸 것은 말하지 않은 연체료다
+            if isUnreal(d) || d.act == .pay && Rx.has(text.lead(to: d.range.lowerBound, from: area.lowerBound), p.lateFee) { continue }
             if isAsked(d) {
                 asked = asked ?? d
                 continue
             }
-            let later = near[(k + 1)...].prefix(Self.nextDeeds)
-            // 「환불 불가, 그래도 결제했어」 — 돌려받지 못한다는 말 뒤에 값을 치렀으면 그 일이 뜻을 정한다
-            if d.act == .idle, Rx.has(text[d.range], p.returnAsked), later.contains(where: { [.pay, .buy].contains($0.act) && !isUnreal($0) }) {
-                aside = aside ?? d
-                continue
-            }
-            // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
-            if isModifying(d), later.contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) {
-                aside = aside ?? d
-                continue
-            }
-            // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
-            if Rx.has(text[d.range], p.costIs), Rx.has(after, p.yet), later.contains(where: { [.pay, .give].contains($0.act) && doer(of: $0) == .other }) {
+            if yields(d, to: near[(k + 1)...].prefix(Self.nextDeeds)) {
                 aside = aside ?? d
                 continue
             }
@@ -129,6 +118,16 @@ struct DoerReader {
             return d
         }
         return aside ?? asked ?? wavered
+    }
+
+    /// 바로 뒤에 이어 말한 일(`later`)이 뜻을 정하는 일인가.
+    private func yields(_ d: Deed, to later: ArraySlice<Deed>) -> Bool {
+        // 「환불 불가, 그래도 결제했어」 — 돌려받지 못한다는 말 뒤에 값을 치렀다
+        if d.act == .idle, Rx.has(text[d.range], p.returnAsked), later.contains(where: { [.pay, .buy].contains($0.act) && !isUnreal($0) }) { return true }
+        // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
+        if isModifying(d), later.contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) { return true }
+        // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
+        return Rx.has(text[d.range], p.costIs) && Rx.has(text.after(d.range.upperBound), p.yet) && later.contains { [.pay, .give].contains($0.act) && doer(of: $0) == .other }
     }
 
     /// 바로 뒤의 일을 하려고 치른 값인가(「10만 원 주고 샀대」) — 사이에 딴 임자가 섰거나 번 돈이면(「5만 원 벌고 옷 샀다」) 아니다.

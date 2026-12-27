@@ -20,7 +20,7 @@ extension RoleReader {
     /// 여럿이 모은 돈 뒤에 내 몫을 댔나(「90만 원 모았는데 나는 35만 원 냈어」) — 모은 돈은 내가 치른 값이 아니다.
     func isPooled(_ k: Int) -> Bool { k + 1 < said.count && said[k].goesOn && isMe(k + 1) && Rx.has(after(k), p.pooled) }
 
-    /// 새 문장에서 다른 것들을 모은 합인가(「두 곳 몫을 합쳐 총 5만 원」 · 「정산을 해서 총 5만 원」) — 앞에서 말한 금액도 셌는지 갈린다. 앞의 것을 다시 이름 대거나 가리키며 모았으면(「택시비와 통행료를 합쳐 · 그 값과 팁을 합쳐」) 센 합이다.
+    /// 새 문장에서 다른 것들을 모은 합인가(「식비와 통행료를 합쳐 총 5만 원」 · 「정산을 해서 총 5만 원」) — 앞에서 말한 금액도 셌는지 갈린다. 앞의 것을 다시 이름 대거나 가리키며 모았으면(「택시비와 통행료를 합쳐 · 그 값과 팁을 합쳐」) 센 합이다.
     func isOwnSum(_ k: Int) -> Bool {
         guard k > 0, !said[k - 1].goesOn, Rx.has(lead(k), p.ownSum), !Rx.has(lead(k), p.sumAgain) else { return false }
         return !(words(lead(k - 1)).last.flatMap { Rx.groups($0, p.bareNoun)?.first }.map(lead(k).contains) ?? false)

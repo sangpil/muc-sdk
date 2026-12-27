@@ -113,8 +113,7 @@ struct MoneyReader {
         let role = roles.role(k)
         if role == .unmoved { return d.parts.append(k) }
         if d.isShare, let at = d.at { return role == .cut ? adjust(k, at, role, &d) : take(k, role, &d) }
-        // 「택시비 3만 원 냈다. 두 곳 몫을 합쳐 총 5만 원 냈다」 — 앞의 것까지 센 합인지 갈린다
-        if role == .total, let at = d.at, !isNotMine(at), !roles.isBalance(at), roles.isOwnSum(k) { return (d.value, d.isOver) = (nil, true) }
+        if role == .total, let at = d.at, isOwnSum(k, after: at) { return (d.value, d.isOver) = (nil, true) }
         if role == .total, let at = d.at, !isTotal(k, of: at) { return d.parts.append(k) }
         if role == .total || role == .share && (!d.isOver || said[k - 1].goesOn && roles.isSplit(k)) { return take(k, role, &d) }
         guard !d.isOver else { return }
@@ -148,6 +147,12 @@ struct MoneyReader {
         // 「감귤 2만 2천 원인데 못난이는 만 2천 원이라 못난이로 주문했다」 — 어느 값을 치렀는지 갈린다(「입장료 만 원인데 주차비 5천 원 냈다」는 딴 비용이다)
         if d.isOpen, roles.isStated(at), !isMine(at), role == .paid || isMine(k), !roles.isCost(k) { d.value = nil }
         d.isOver = true
+    }
+
+    /// 앞에서 말한 내 금액까지 센 합인지 갈리나(「택시비 3만 원 냈다. 식비와 통행료를 합쳐 총 5만 원 냈다」) — 쓴 돈은 받은 돈의 합에 들지 않는다(「커피 4천 원 마셨어. 정산을 해서 총 5만 원 받았어」).
+    private func isOwnSum(_ k: Int, after at: Int) -> Bool {
+        guard !isNotMine(at), !roles.isBalance(at), roles.isOwnSum(k) else { return false }
+        return verdict(k) != .mine(.incoming) || verdict(at) == .mine(.incoming)
     }
 
     private enum Part { case mine, others }

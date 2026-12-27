@@ -33,11 +33,9 @@ extension DoerReader {
         let after = i..<max(i, text.sentence(i).upperBound), isLast = deeds.said(in: after).count <= 1
         let near = text[before[k].range.lowerBound..<i] + (isLast ? String(text[after].prefix(MoneyText.reach)) : "")
         let isEach = isPair && Rx.has(near, p.apiece)
-        // 「지훈이, 엄마한테」처럼 이름과 사람 낱말 둘은 「씩」이 없으면 벌인 것인지 알 수 없다
-        if isPair, holder == .kin, !isEach { return }
         rows.at.formUnion(called)
-        // 말을 끝내고 이어 한 말의 돈은 그 줄의 것이 아니다(「… 지훈이한테 연락했어, 커피값 5만 원 냈어」)
-        if isPair, !isEach, !Rx.has(text[before[k].range.upperBound..<i], p.clauseDone) { rows.isEither = true }
+        // 「여울이, 엄마한테 만 원 줬다」의 여울이는 임자가 아니라 갈리지 않는다. 말을 끝내고 이어 한 말의 돈은 그 줄의 것이 아니다(「… 지훈이한테 연락했어, 커피값 5만 원 냈어」)
+        if isPair, holder != .kin, !isEach, !Rx.has(text[before[k].range.upperBound..<i], p.clauseDone) { rows.isEither = true }
     }
 
     private enum Holder: Equatable {
