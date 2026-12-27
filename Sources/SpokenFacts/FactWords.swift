@@ -13,13 +13,13 @@ final class FactWords: Decodable, Sendable {
         let vagueLead, rangeLead, placeLeadNumber, amid, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, spelledGap, isWord: String
         let countLead, tallyWord, tallyLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
         let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfAt, halfPaid, piece: String
-        let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, pieceAside, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, bundleOff, vagueCount, clauseStop: String
+        let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, pieceAside, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, bundleOff, addedBuy, vagueCount, clauseStop: String
         /// 금액 뒤의 말이 이르는 뜻.
         let asked, stated, costIs, yet, chippedIn, told, heard, called, from, swapped, portion, around, spanned, ofThing, talked, billed, among, cut: String
         let extra, landed, bound, short, shortUnsure, sized, doubt, leftover, balance, freed, remains, worth, spent, paying, balked, each: String
         /// 금액 앞의 말이 이르는 뜻.
         let tagLead, paidLead, toldLead, cameBack, shareLead, ownShare, meLead, meAlone, meAfter, burden, totalLead, addedTo, budgetLead, spentAll, included, debtLead, receivable, paidOff, splitLead: String
-        let drawLead, placeLead, pointed, thatPlace, notThere, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, pooled, tiedWord, lastWhom, meNamed, workedDays, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
+        let drawLead, placeLead, pointed, thatPlace, notThere, placeSaid, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, sumAgain, bareNoun, pooled, tiedWord, lastWhom, meNamed, workedDays, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
         let attached, versus, differs, shifted, gifted, outcome, onlyPaid, eachOnly, eachTimes, heads, head, struck, wondered, atLeast, countNext: String
         /// 깎은 몫.
         let change, changeLead, owed, unused, more, couponTail, cutLead, redeemed, saleLead, dropped, withheld, waived, uncut, missed, granted: String
@@ -35,12 +35,12 @@ final class FactWords: Decodable, Sendable {
         let me, meWords, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let gave, allOf, upTo: String
-        let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
-        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, forMe, rateLead, packLead, perLead, quantity, quantityRange, usedAfter, paidRight, manyHands, leadCount, otherPack, partOfHeads, refunds, refundedFlat, bareBefore, returnAsked, modifying, boughtAt, otherTopic, sourced, mustDo, forgotTo, questioned, mustAsk, apiece, clauseDone, considering, wondering, askedWhy, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
+        let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, lifeEvent, theirDay, newsEnd, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
+        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, forMe, rateLead, sizeNumber, sinoNumber, packLead, perLead, quantity, quantityRange, usedAfter, unusedAfter, paidRight, manyHands, leadCount, otherPack, partOfHeads, refunds, refundedFlat, bareBefore, returnAsked, modifying, boughtAt, asideTopic, otherTopic, sourced, mustDo, forgotTo, lateFee, questioned, mustAsk, apiece, clauseDone, considering, wondering, askedWhy, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
         /// 남과 나란히 말한 내 것 · 여럿이 나눈 돈.
-        let myCount, meNot, anyMoved, handedOver, theirPurchase, paidForMe, paidBack, allMine, paidByMeForAll, halved, evenly, splitGap, moreThanTwo, crowd, crowdWith: String
+        let myCount, meNot, anyMoved, handedOver, theirPurchase, paidForMe, paidBack, backAfter, allMine, paidByMeForAll, halved, evenly, splitGap, moreThanTwo, theirPair, crowd, crowdWith: String
         /// 값을 내도 되는 조건 — 셈의 재료 · 내 돈이 아닌 말 · 남이 건넨 말.
-        let partialSum, particleEnd, notMyMoney, myself, otherMoney, sharedWith, unitSuffix, meAgain, firstPerson, amongThem, watched, givenVerb, handVerb, boughtVerb, quoting, plainWord, clauseEnd, joins, subjectTail, broughtTail, toldReason, butEnd, sinceEnd, sawEnd, looseEnd, thenEnd, eventThen, feltFor, plainLook, cameMod, askedMod, neededMod, afterThat, amongSeen, myPaid, estimate, unevenly, packUnit, packAgain, unknownCount, vaguePrice, summed, summedGap: String
+        let partialSum, particleEnd, notMyMoney, myself, otherMoney, clauseBreak, clauseLeft, sharedWith, unitSuffix, meAgain, firstPerson, amongThem, watched, givenVerb, handVerb, boughtVerb, quoting, plainWord, clauseEnd, joins, subjectTail, broughtTail, toldReason, butEnd, sinceEnd, sawEnd, looseEnd, thenEnd, eventThen, earning, wished, feltFor, plainLook, cameMod, askedMod, neededMod, afterThat, amongSeen, myPaid, estimate, unevenly, packUnit, packAgain, unknownCount, vaguePrice, summed, summedGap: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, talkOf, loneLead, kinTail, role: String
         let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, paysNext, adorns, whenWord, together, numberLast, objectTail: String
     }
@@ -153,11 +153,12 @@ final class FactWords: Decodable, Sendable {
             object["people"] = people
         }
         var given = NumberWords.shared.slots
-        // `{measure}` 는 잰 단위 모두, `{stock}` 은 시간이 아닌 것이다 — 긴 말이 먼저다
+        // `{measure}` 는 잰 단위 모두, `{stock}` 은 시간이 아닌 것, `{volume}` 은 들이다 — 긴 말이 먼저고, 영문자는 크고 작음을 가리지 않는다
         let measures = object["measures"] as? [[String: Any]] ?? []
-        for (slot, rows) in [("measure", measures), ("stock", measures.filter { $0["family"] as? String != "time" })] {
-            given[slot] = rows.flatMap { $0["names"] as? [String] ?? [] }.sorted { $0.count > $1.count }.joined(separator: "|")
+        func names(_ takes: (String?) -> Bool) -> String {
+            "(?i:" + measures.filter { takes($0["family"] as? String) }.flatMap { $0["names"] as? [String] ?? [] }.sorted { $0.count > $1.count }.joined(separator: "|") + ")"
         }
+        given.merge(["measure": names { _ in true }, "stock": names { $0 != "time" }, "volume": names { $0 == "volume" }]) { _, own in own }
         let expanded = try WordPatterns.expand(raw, with: given)
         object["patterns"] = expanded
         for list in ["acts", "cadence"] {

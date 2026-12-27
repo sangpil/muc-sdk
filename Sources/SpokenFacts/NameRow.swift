@@ -21,30 +21,35 @@ extension DoerReader {
     func gather(_ rows: inout NameRows, at k: Int, of before: [SpokenWord], until i: Int) {
         // 이미 읽은 줄 안의 낱말은 다시 읽지 않는다
         guard k >= rows.end, let holder = tail(before[k].text) else { return }
-        // 「지훈이 셋한테」의 지훈이는 수 앞에 그대로 선다
-        let row = before.row(from: k + 1, step: 1, most: before.count, joins: holder == .count, takes: isMember)
+        // 「민재, 여울이, 지훈이 셋한테」의 지훈이는 수 앞에 그대로 선다
+        let row = before.row(from: k + 1, step: 1, most: before.count, joins: holder.count != nil, takes: isMember)
         rows.end = k + 1 + row.count
+        // 「김민준이 셋한테」 — 부른 이름과 수가 다르면 그 이름은 셋 가운데 하나가 아니다
+        if let n = holder.count, n != row.count { return }
         let called = row.filter { PeopleReader.isCalledName(before[$0].text, text.words.people) }
         guard !called.isEmpty else { return }
-        let isPair = row.count == 1 && holder != .count
-        // 「씩」은 그 줄과 바로 뒤에서만 본다
-        let near = text[before[k].range.lowerBound..<i] + String(text.after(i).prefix { !".!?\n".contains($0) })
+        let isPair = row.count == 1 && holder.count == nil
+        // 「씩」은 그 줄과 바로 뒤에서만 본다 — 뒤에 딴 일이 섰으면 그 일의 것이다(「지훈이한테 만 원 줬어, 엄마는 2만 원씩 보냈어」)
+        let after = i..<max(i, text.sentence(i).upperBound), isLast = deeds.said(in: after).count <= 1
+        let near = text[before[k].range.lowerBound..<i] + (isLast ? String(text[after].prefix(MoneyText.reach)) : "")
         let isEach = isPair && Rx.has(near, p.apiece)
-        // 「지훈이, 엄마한테」처럼 이름과 사람 낱말 둘은 「씩」이 없으면 벌인 것인지 알 수 없다
-        if isPair, holder == .kin, !isEach { return }
         rows.at.formUnion(called)
-        // 말을 끝내고 이어 한 말의 돈은 그 줄의 것이 아니다(「… 지훈이한테 연락했어, 커피값 5만 원 냈어」)
-        if isPair, !isEach, !Rx.has(text[before[k].range.upperBound..<i], p.clauseDone) { rows.isEither = true }
+        // 「여울이, 엄마한테 만 원 줬다」의 여울이는 임자가 아니라 갈리지 않는다. 말을 끝내고 이어 한 말의 돈은 그 줄의 것이 아니다(「… 지훈이한테 연락했어, 커피값 5만 원 냈어」)
+        if isPair, holder != .kin, !isEach, !Rx.has(text[before[k].range.upperBound..<i], p.clauseDone) { rows.isEither = true }
     }
 
-    private enum Holder { case name, kin, count }
+    private enum Holder: Equatable {
+        case name, kin, count(Int)
+
+        var count: Int? { if case .count(let n) = self { n } else { nil } }
+    }
 
     /// 상대나 함께한 이의 토씨가 붙은 낱말 — 누구에게 붙었나. 그런 낱말이 아니면 nil.
     private func tail(_ word: String) -> Holder? {
         let people = text.words.people
         let (base, with) = PeopleReader.split(word, people)
         guard with != nil else { return nil }
-        if NumberWords.shared.native(base) != nil { return .count }
+        if let n = NumberWords.shared.native(base) { return .count(n) }
         if PeopleReader.isKin(base, people) { return .kin }
         let n = PeopleReader.called(base, people)
         return people.namesToo.contains(n) || PeopleReader.isGivenName(n, people) ? .name : nil
