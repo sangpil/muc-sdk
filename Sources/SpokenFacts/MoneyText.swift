@@ -31,8 +31,6 @@ struct Told {
 
 /// 돈을 읽는 손들이 함께 보는 글 — 자리는 글자의 차례로 세고, 꼴은 그 자리에서 잘라 낸 짧은 글에 맞춘다.
 struct MoneyText {
-    struct Word { let text: String; let range: Range<Int> }
-
     /// 금액의 앞뒤를 보는 길이 — 꼴을 맞추기에 넉넉하고, 긴 글에서도 금액마다 드는 품이 같다.
     static let reach = 40
 
@@ -104,9 +102,9 @@ struct MoneyText {
     }
 
     /// `i` 가 든 낱말.
-    func word(_ i: Int) -> Word {
+    func word(_ i: Int) -> SpokenWord {
         let r = wordRange(i)
-        return Word(text: self[r], range: r)
+        return SpokenWord(text: self[r], range: r)
     }
 
     /// `i` 가 든 낱말의 자리 — 낱말의 글자가 아니면 앞뒤에 붙은 낱말까지다.
@@ -117,16 +115,20 @@ struct MoneyText {
     }
 
     /// `i` 가 든 낱말 앞의 낱말들 — 가까운 것부터 문장의 처음까지(`most` 개 안에서).
-    func wordsBefore(_ i: Int, most: Int = 14) -> [Word] {
-        var out: [Word] = [], at = wordRange(i).lowerBound
+    func wordsBefore(_ i: Int, most: Int = 14) -> [SpokenWord] {
+        var out: [SpokenWord] = [], at = wordRange(i).lowerBound
         while out.count < most {
+            let next = at
             while at > 0, !Hangul.isWord(c[at - 1]) {
                 if Sentence.ends(c, at - 1) { return out }
                 at -= 1
             }
             guard at > 0 else { return out }
-            out.append(word(at - 1))
-            at = out[out.count - 1].range.lowerBound
+            var found = word(at - 1)
+            let gap = c[at..<next], people = words.people
+            found.comma = gap.contains(where: people.list.contains) && gap.allSatisfy { $0.isWhitespace || people.list.contains($0) || people.quotes.contains($0) }
+            out.append(found)
+            at = found.range.lowerBound
         }
         return out
     }

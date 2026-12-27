@@ -18,20 +18,15 @@ struct NameRows { var at: Set<Int> = [], isEither = false, end = 0 }
 extension DoerReader {
     /// `before[k]` 가 상대나 함께한 이의 토씨를 단 낱말이면, 그 앞에 벌여 그 토씨를 함께 갖는 「이」 이름을 모은다 — 임자가 아니라 받거나 함께한 사람이다.
     /// `i` 는 임자를 찾는 자리다.
-    func gather(_ rows: inout NameRows, at k: Int, of before: [MoneyText.Word], until i: Int) {
+    func gather(_ rows: inout NameRows, at k: Int, of before: [SpokenWord], until i: Int) {
         // 이미 읽은 줄 안의 낱말은 다시 읽지 않는다
         guard k >= rows.end, let holder = tail(before[k].text) else { return }
-        var j = k + 1, row = 1, called: [Int] = []
         // 「지훈이 셋한테」의 지훈이는 수 앞에 그대로 선다
-        while j < before.count, isListed(before[j], before[j - 1]) || holder == .count && j == k + 1 {
-            let word = before[j].text
-            guard isMember(word) else { break }
-            if PeopleReader.isCalledName(word, text.words.people) { called.append(j) }
-            (row, j) = (row + 1, j + 1)
-        }
-        rows.end = j
+        let row = before.row(from: k + 1, step: 1, most: before.count, joins: holder == .count, takes: isMember)
+        rows.end = k + 1 + row.count
+        let called = row.filter { PeopleReader.isCalledName(before[$0].text, text.words.people) }
         guard !called.isEmpty else { return }
-        let isPair = row == 2 && holder != .count
+        let isPair = row.count == 1 && holder != .count
         // 「씩」은 그 줄과 바로 뒤에서만 본다
         let near = text[before[k].range.lowerBound..<i] + String(text.after(i).prefix { !".!?\n".contains($0) })
         let isEach = isPair && Rx.has(near, p.apiece)
@@ -61,11 +56,5 @@ extension DoerReader {
         if PeopleReader.isCalledName(word, people) || tail(word) != nil { return true }
         if PeopleReader.subjectWord(word, people) != nil { return false }
         return PeopleReader.isKin(word, people) || Rx.has(word, p.hangulName) && ![people.notName, people.notPerson, people.modifiers].contains { $0.contains(word) }
-    }
-
-    /// 두 낱말 사이가 벌여 놓는 글자(쉼표 · 가운뎃점)뿐인가.
-    private func isListed(_ far: MoneyText.Word, _ near: MoneyText.Word) -> Bool {
-        let people = text.words.people, gap = text.c[far.range.upperBound..<near.range.lowerBound]
-        return gap.contains(where: people.list.contains) && gap.allSatisfy { $0.isWhitespace || people.list.contains($0) || people.quotes.contains($0) }
     }
 }

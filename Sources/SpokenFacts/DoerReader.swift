@@ -204,7 +204,7 @@ struct DoerReader {
 
     /// 일을 한 사람 — 말하지 않았거나 다른 풀이말의 임자이면 nil.
     private func doer(of d: Deed) -> Who? {
-        if isHonored(d) || Rx.has(text[d.range], p.arrives) { return .other }
+        if isHonored(d) || Rx.has(text[d.range], p.arrives) || isHandedToMe(d) || isBroughtByOther(d) { return .other }
         let isSeen = Rx.has(text.word(d.at).text, p.witnessed)
         let who = doer(d.act, before: d.at, from: d.range.lowerBound, isHumble: Rx.has(text.word(d.at).text, p.humble))
         // 「친구가 급하다고 50만 원 빌려 갔다」 — 가져간 사람은 남이다
@@ -288,7 +288,7 @@ struct DoerReader {
     }
 
     /// 임자를 찾아 지나는 말을 적는다 — 마디가 끊겨 더 거슬러 보지 않으면 false.
-    private func pass(_ w: MoneyText.Word, _ act: Act, isHonored: Bool, isNext: Bool, from start: Int?, _ passed: inout Passed) -> Bool {
+    private func pass(_ w: SpokenWord, _ act: Act, isHonored: Bool, isNext: Bool, from start: Int?, _ passed: inout Passed) -> Bool {
         // 「기념일이라고 책 사라며 3만 원 줬다」 — 쓸 곳을 시킨 사람이 준 사람이다
         if act == .give, Rx.has(w.text, p.bids) { passed.isBid = true }
         if Rx.has(w.text, p.asks) {
@@ -316,7 +316,7 @@ struct DoerReader {
     }
 
     /// 띄어 쓴 「빌려 간」의 간인가 — 앞말과 한 풀이말이니 앞말의 일이다.
-    private func gone(_ w: MoneyText.Word) -> Deed? {
+    private func gone(_ w: SpokenWord) -> Deed? {
         guard Rx.has(w.text, p.gone), let front = text.wordsBefore(w.range.lowerBound).first else { return nil }
         return deeds.said(in: front.range).first
     }
@@ -333,7 +333,7 @@ struct DoerReader {
     /// 나 아닌 임자 — 「엄마가 · 지훈이가 · 민수는 · 회사가」. 「회사에서」는 준 일의 임자일 때만이다(「은행에서 빌렸다」). 임자가 아니면 nil.
     /// 토씨 없이 부른 이름(「하준이 신발 사 줬다」)과 낱말표에 없는 임자(「손녀딸이 스카프 사 줬다」)는 흐리다.
     /// `i` 는 임자와 풀이말 사이에 금액 · 부림말 · 어찌말만 섰을 때 그 풀이말의 자리다.
-    private func named(_ word: String, _ act: Act, _ whom: Who? = nil, at i: Int? = nil) -> Who? {
+    func named(_ word: String, _ act: Act, _ whom: Who? = nil, at i: Int? = nil) -> Who? {
         let people = text.words.people
         if Rx.has(word, p.someone) || [.give, .repay, .lend, .pay].contains(act) && Rx.has(word, p.payer) || [.give, .repay, .lend].contains(act) && Rx.has(word, p.stranger) { return .other }
         if PeopleReader.subjectWord(word, people) != nil {
@@ -370,7 +370,7 @@ struct DoerReader {
     }
 
     /// 이름을 댄 사람만큼의 수를 말한 임자인가(「태호, 준기, 성훈 셋이 모아서」) — 나는 들지 않았다(「민수랑 지현이랑 셋이」에는 들었다).
-    private func isWholeRow(_ w: MoneyText.Word) -> Bool {
+    private func isWholeRow(_ w: SpokenWord) -> Bool {
         guard let n = Rx.groups(w.text, p.counted)?.first, let count = NumberWords.shared.native(n) ?? Int(n), count > 1 else { return false }
         return PeopleReader(text.lead(to: w.range.lowerBound, from: 0), words: text.words).lastRow() == count
     }
