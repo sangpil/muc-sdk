@@ -20,53 +20,73 @@ extension ModelWordsTests {
         return now() - start
     }
 
-    /// 1 MiB 안의 나쁜 표 — 글과 부를 모델.
-    static let worst: [(name: String, text: String, models: [String])] = {
+    /// 두 일을 번갈아 재어 저마다 가장 적게 든 값 — 느린 코어에 가면 둘이 함께 느려진다. 두 번 재고 `fine` 이면 멈추며, 아니면 다섯 번까지 다시 잰다.
+    static func cheapest(_ first: () throws -> Void, _ second: () throws -> Void, fine: (Double, Double) -> Bool) rethrows -> (first: Double, second: Double) {
+        var best = (first: Double.infinity, second: Double.infinity)
+        for round in 0..<5 {
+            best.first = min(best.first, try cpu(first))
+            best.second = min(best.second, try cpu(second))
+            if round > 0, fine(best.first, best.second) { break }
+        }
+        return best
+    }
+
+    typealias Table = (name: String, text: String, models: [String])
+
+    /// 1 MiB 안의 나쁜 표 — 글과 부를 모델 — 과 같은 꼴의 넷째 몫.
+    static let worst = tables(1), quarter = tables(4)
+
+    static func tables(_ part: Int) -> [Table] {
         func models(_ n: Int, _ kind: (Int) -> String) -> String { (0..<n).map { #""m\#($0)":{"kind":"\#(kind($0))"}"# }.joined(separator: ",") }
         func table(_ kinds: String, _ models: String) -> String { #"{"version":1,"kinds":{\#(kinds)},"models":{\#(models)}}"# }
-        let names = (0..<30000).map { "m\($0)" }
-        let chain = (0..<22000).map { #""\#($0)":{"parent":"\#($0 + 1)","words":{"x":["w\#($0)"]}}"# }.joined(separator: ",")
-        let bare = (0..<30000).map { #""\#($0)":{"parent":"\#(($0 + 1) % 30000)"}"# }.joined(separator: ",")
-        let marks = (0..<500).map { #""\#($0)a\#(String(repeating: "\u{301}\u{316}", count: 250))""# }.joined(separator: ",")
+        let count = 30000 / part, names = (0..<count).map { "m\($0)" }
+        let chain = (0..<22000 / part).map { #""\#($0)":{"parent":"\#($0 + 1)","words":{"x":["w\#($0)"]}}"# }.joined(separator: ",")
+        let bare = (0..<count).map { #""\#($0)":{"parent":"\#(($0 + 1) % count)"}"# }.joined(separator: ",")
+        let marks = (0..<500 / part).map { #""\#($0)a\#(String(repeating: "\u{301}\u{316}", count: 250))""# }.joined(separator: ",")
         let wide = (0..<7000).map { #""w\#($0)""# }.joined(separator: ",")
         let acute = String(repeating: "e\u{301}", count: 20)
-        let nfd = table((0..<62).map { #""\#(acute)\#($0)":{"parent":"\#(acute)\#($0 + 1)"}"# }.joined(separator: ","), models(8000) { "\(acute)\($0 % 62)" })
-        let spread = (0..<10000).map { #""w\#(String(repeating: " ", count: $0 % 100))\#(String(repeating: "-", count: $0 / 100))""# }.joined(separator: ",")
+        let nfd = table((0..<62).map { #""\#(acute)\#($0)":{"parent":"\#(acute)\#($0 + 1)"}"# }.joined(separator: ","), models(8000 / part) { "\(acute)\($0 % 62)" })
+        let spread = (0..<10000 / part).map { #""w\#(String(repeating: " ", count: $0 % 100))\#(String(repeating: "-", count: $0 * part / 100))""# }.joined(separator: ",")
         return [
-            ("낱말이 다른 긴 사슬", table(chain, models(30000) { "\($0 % 20000)" }), names),
-            ("긴 고리 — 모델마다 다른 자리에서", table(bare, models(30000) { "\($0)" }), names),
-            ("낱말 많은 종류에 모델 많이 — 상한 가까이", table(#""k":{"words":{"x":[\#(wide)]}}"#, models(299) { _ in "k" }), Array(names.prefix(299))),
+            ("낱말이 다른 긴 사슬", table(chain, models(count) { "\($0 % (20000 / part))" }), names),
+            ("긴 고리 — 모델마다 다른 자리에서", table(bare, models(count) { "\($0)" }), names),
+            ("낱말 많은 종류에 모델 많이 — 상한 가까이", table(#""k":{"words":{"x":[\#(wide)]}}"#, models(299 / part) { _ in "k" }), Array(names.prefix(299 / part))),
             ("NFD 이름의 62 겹 사슬에 모델 많이", nfd, names),
             ("닿지 않는 항목이 적은, 접으면 같은 글자", table(#""k":{"words":{"x":[\#(spread)]}}"#, #""m0":{"words":{"x":["w"]}}"#), ["m0"]),
             ("결합 글자가 이어진 낱말 · 키", #"{"version":1,"kinds":{\#(marks.replacingOccurrences(of: ",", with: ":{},")):{}},"models":{"m0":{"words":{"x":[\#(marks)]}}}}"#, names),
         ]
-    }()
-
-    @Test("나쁜 표도 크기만큼만 든다 — 읽기 · 묻기 · 목록의 CPU 시간", arguments: worst.indices)
-    func costIsBounded(_ i: Int) throws {
-        let (name, text, models) = Self.worst[i]
-        #expect(text.utf8.count <= ModelWordsFormat.maxBytes && text.utf8.count > ModelWordsFormat.maxBytes / 100, "\(name) \(text.utf8.count)")
-        let spent = try Self.cpu {
-            let table = try ModelWords(data: Data(text.utf8))
-            _ = table.candidates(for: "w1", language: "x", among: models)
-            let rows = table.words(language: "x", among: models)
-            #expect(rows.reduce(0) { $0 + $1.candidates.count } <= ModelWordsFormat.maxReach)
-        }
-        #expect(spent < 20, "\(name) — \(spent) 초")
-        if ProcessInfo.processInfo.environment["MODEL_WORDS_COST"] == "1" { print("model-words cost", name, spent) }
     }
 
-    @Test("긴 말 · 긴 이름은 접기 앞에서 거른다 — 결합 글자가 이어진 글의 CPU 시간")
+    @Test("나쁜 표도 크기만큼만 든다 — 네 배 큰 표의 읽기 · 묻기 · 목록이 CPU 시간 열 배 안", arguments: worst.indices)
+    func costIsBounded(_ i: Int) throws {
+        let (name, text, _) = Self.worst[i]
+        #expect(text.utf8.count <= ModelWordsFormat.maxBytes && text.utf8.count > ModelWordsFormat.maxBytes / 100, "\(name) \(text.utf8.count)")
+        func ask(_ made: Table) throws {
+            let table = try ModelWords(data: Data(made.text.utf8))
+            _ = table.candidates(for: "w1", language: "x", among: made.models)
+            let rows = table.words(language: "x", among: made.models)
+            #expect(rows.reduce(0) { $0 + $1.candidates.count } <= ModelWordsFormat.maxReach)
+        }
+        // 크기를 따라 들면 네 배 남짓, 제곱이면 열여섯 배
+        let spent = try Self.cheapest({ try ask(Self.quarter[i]) }, { try ask(Self.worst[i]) }) { $1 < $0 * 10 }
+        #expect(spent.second < spent.first * 10, "\(name) — 넷째 몫 \(spent.first) 초 · 제 크기 \(spent.second) 초")
+        if ProcessInfo.processInfo.environment["MODEL_WORDS_COST"] == "1" { print("model-words cost", name, spent.first, spent.second) }
+    }
+
+    @Test("긴 말 · 긴 이름은 접기 앞에서 거른다 — 결합 글자가 이어진 글이 같은 크기의 보통 글만큼만 든다")
     func longTextIsJudgedBeforeFolding() throws {
-        let long = "a" + String(repeating: "\u{301}\u{316}", count: 250_000)
-        let spent = try Self.cpu {   // 읽기도 안에서 잰다
+        let stacked = "a" + String(repeating: "\u{301}\u{316}", count: 250_000)
+        let plain = String(repeating: "a", count: stacked.utf8.count)
+        func read(_ long: String) throws {   // 읽기도 안에서 잰다
             let table = try ModelWords(data: Data(#"{"version":1,"models":{"m":{"words":{"x":["\#(long)","ab"]}}}}"#.utf8))
             #expect(table.candidates(for: long, language: "x", among: ["m"]).isEmpty)
             #expect(table.candidates(for: "ab", language: "x", among: [long, "m"]).map(\.model) == ["m"])
             #expect(table.words(language: "x", among: [long, "m"]).map(\.text) == ["ab"])
             #expect(table.words(language: long, among: ["m"]).isEmpty && table.candidates(for: "ab", language: long, among: ["m"]).isEmpty)
         }
-        #expect(spent < 1, "\(spent) 초")
+        let spent = try Self.cheapest({ try read(plain) }, { try read(stacked) }) { $1 < $0 * 4 }
+        #expect(spent.second < spent.first * 4, "보통 글 \(spent.first) 초 · 결합 글자 \(spent.second) 초")
+        if ProcessInfo.processInfo.environment["MODEL_WORDS_COST"] == "1" { print("model-words cost long", spent.first, spent.second) }
     }
 
     @Test("앱의 의무(규칙 32) — 실은 표를 낼 언어와 모델로 물어 빈 답이면 빨강")

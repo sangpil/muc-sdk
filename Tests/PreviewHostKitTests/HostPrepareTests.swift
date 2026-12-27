@@ -20,6 +20,9 @@ import Testing
         var cancelled = 0
         /// 준비가 기다리는 손 — 시험이 연다(`open`). nil = 기다리는 중이 아님.
         var gate: CheckedContinuation<Void, Never>?
+        /// 문이 열리지 않는 시험이 끝없이 서지 않게 — 넘으면 무엇을 기다렸는지 말하고 연다.
+        private var watch: Task<Void, Never>?
+        static let limit = Duration.seconds(30)
         func load(style: StyleValues?, layers: [LayerState], fixture: JSONValue?) throws {}
         func apply(_ edit: Edit) throws { filled = [] }
         func prepare(_ context: RenderContext) async {
@@ -27,11 +30,25 @@ import Testing
             prepared.append(theme)
             guard !filled.contains(theme) else { return }
             // 취소되면(시한 · 닫힘) 원천을 놓는다 — 협력 취소를 따르는 원천의 꼴
-            await withTaskCancellationHandler { await withCheckedContinuation { gate = $0 } } onCancel: { Task { @MainActor in self.open() } }
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    gate = continuation
+                    watch = Task { @MainActor in
+                        do { try await Task.sleep(for: Self.limit) } catch { return }
+                        Issue.record("그리기 전 준비의 문(외양 \(theme))이 \(Self.limit) 안에 열리지 않았다 — 시험의 open() 도 서버의 취소(시한 · 닫힘)도 오지 않았다")
+                        open()
+                    }
+                }
+            } onCancel: { Task { @MainActor in self.open() } }
             if Task.isCancelled { cancelled += 1; return }
             filled.insert(theme)
         }
-        func open() { gate?.resume(); gate = nil }
+        func open() {
+            watch?.cancel()
+            watch = nil
+            gate?.resume()
+            gate = nil
+        }
         func view(_ context: RenderContext) -> AnyView {
             let theme = context.theme ?? "light"
             drawn.append(theme + (filled.contains(theme) ? "+" : "-"))

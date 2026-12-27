@@ -141,19 +141,27 @@ struct PhraseTests {
         #expect(wrong == 0)
     }
 
-    /// 화면 한 장이 글을 수백 번 푼다 — 최적화하지 않은 빌드에서도 상수는 1µs · 값이 드는 글은 100µs 를 넘지 않는다.
-    @Test func phrasesAreCheapInADebugBuild() {
-        /// 묶음 하나를 쉬지 않고 돈 가장 빠른 값 — 바쁜 기기에서는 잣대 안에 들 때까지 5초를 두고 다시 잰다.
-        func fastest(_ count: Int, within limit: Duration, _ body: () -> Void) -> Duration {
-            var best = Duration.seconds(1)
-            let end = ContinuousClock.now + .seconds(5)
-            while best > limit, .now < end { best = min(best, ContinuousClock().measure { for _ in 0..<count { body() } } / count) }
-            return best
+    /// 화면 한 장이 글을 수백 번 푼다 — 최적화하지 않은 빌드에서도 상수는 쥔 것에서 곧 나오고, 값이 드는 글은 시스템이 채우는 값에 조금 더 든다.
+    /// 시스템이 같은 글을 푸는 값과 번갈아 재어 견준다 — 기기가 느리거나 바쁘면 둘이 함께 느려진다.
+    @Test func phrasesAreCheapInADebugBuild() throws {
+        let folder = try #require(Bundle.module.path(forResource: "ko", ofType: "lproj").flatMap(Bundle.init(path:)))
+        func filledBySystem() -> String {
+            var resource = LocalizedStringResource.Garden.moved(name: "연꽃", place: "부산")
+            resource.locale = Locale(identifier: "ko")
+            return String(localized: resource)
         }
+        /// 한 번에 드는 값 — 묶음 하나를 쉬지 않고 돈 것.
+        func each(_ count: Int, _ body: () -> Void) -> Duration { ContinuousClock().measure { for _ in 0..<count { body() } } / count }
         speaking(.korean) {
-            let constant = fastest(500, within: .microseconds(1)) { _ = phrase(.Garden.title) }
-            let value = fastest(50, within: .microseconds(100)) { _ = phrase(.Garden.moved(name: "연꽃", place: "부산")) }
-            #expect(constant <= .microseconds(1) && value <= .microseconds(100), "상수 \(constant) · 값 끼움 \(value)")
+            var looked = Duration.seconds(1), constant = Duration.seconds(1), filled = Duration.seconds(1), value = Duration.seconds(1)
+            for _ in 0..<20 {   // 저마다 가장 빠른 것
+                looked = min(looked, each(200) { _ = folder.localizedString(forKey: "title", value: nil, table: "Garden") })
+                constant = min(constant, each(500) { _ = phrase(.Garden.title) })
+                filled = min(filled, each(50) { _ = filledBySystem() })
+                value = min(value, each(50) { _ = phrase(.Garden.moved(name: "연꽃", place: "부산")) })
+            }
+            #expect(constant * 2 < looked, "상수 \(constant) · 글 표에서 바로 찾기 \(looked)")
+            #expect(value < filled * 2, "값 끼움 \(value) · 시스템이 채우기 \(filled)")
         }
     }
 }
