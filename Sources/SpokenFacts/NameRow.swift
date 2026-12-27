@@ -13,13 +13,14 @@ extension PeopleReader {
 
 /// 일을 한 사람을 거슬러 찾으며 모은 벌인 이름 — `at` 은 일 앞 낱말 가운데 건너뛸 자리다.
 /// `isEither` 는 이름 둘만 벌였고 「씩」이 없어 앞 이름이 한 일인지 갈리는 것이다(「여울이, 지훈이한테 만 원 줬다」).
-struct NameRows { var at: Set<Int> = [], isEither = false }
+struct NameRows { var at: Set<Int> = [], isEither = false, end = 0 }
 
 extension DoerReader {
     /// `before[k]` 가 상대나 함께한 이의 토씨를 단 낱말이면, 그 앞에 벌여 그 토씨를 함께 갖는 「이」 이름을 모은다 — 임자가 아니라 받거나 함께한 사람이다.
     /// `i` 는 임자를 찾는 자리다.
     func gather(_ rows: inout NameRows, at k: Int, of before: [MoneyText.Word], until i: Int) {
-        guard let holder = tail(before[k].text) else { return }
+        // 이미 읽은 줄 안의 낱말은 다시 읽지 않는다
+        guard k >= rows.end, let holder = tail(before[k].text) else { return }
         var j = k + 1, row = 1, called: [Int] = []
         // 「지훈이 셋한테」의 지훈이는 수 앞에 그대로 선다
         while j < before.count, isListed(before[j], before[j - 1]) || holder == .count && j == k + 1 {
@@ -28,6 +29,7 @@ extension DoerReader {
             if PeopleReader.isCalledName(word, text.words.people) { called.append(j) }
             (row, j) = (row + 1, j + 1)
         }
+        rows.end = j
         guard !called.isEmpty else { return }
         let isPair = row == 2 && holder != .count
         // 「씩」은 그 줄과 바로 뒤에서만 본다
@@ -36,8 +38,8 @@ extension DoerReader {
         // 「지훈이, 엄마한테」처럼 이름과 사람 낱말 둘은 「씩」이 없으면 벌인 것인지 알 수 없다
         if isPair, holder == .kin, !isEach { return }
         rows.at.formUnion(called)
-        // 쉼표로 끊고 이어 한 말의 돈은 그 줄의 것이 아니다(「… 지훈이한테 연락했어, 커피값 5만 원 냈어」)
-        if isPair, !isEach, !text.c[before[k].range.upperBound..<i].dropFirst().contains(",") { rows.isEither = true }
+        // 말을 끝내고 이어 한 말의 돈은 그 줄의 것이 아니다(「… 지훈이한테 연락했어, 커피값 5만 원 냈어」)
+        if isPair, !isEach, !Rx.has(text[before[k].range.upperBound..<i], p.clauseDone) { rows.isEither = true }
     }
 
     private enum Holder { case name, kin, count }
