@@ -55,10 +55,10 @@ extension DoerReader {
 
     /// `start` 는 그 일의 꼴이 시작한 자리다 — 꼴 안의 이음말(「3만 원 주고 신발 샀다」)은 마디를 끊지 않는다.
     func doer(_ act: Act, before i: Int, from start: Int? = nil, isHumble: Bool = false, handing: Handing = Handing()) -> Who? {
-        let isHonored = Rx.has(text.word(i).text, p.honored), told = text[min(start ?? i, i)..<i + 1], whom = receiver(before: i), before = text.wordsBefore(i)
+        let isHonored = Rx.has(text.word(i).text, p.honored), told = text[min(start ?? i, i)..<i + 1], whom = receiver(before: i), before = text.wordsBefore(i), mine = myReason(before)
         var passed = Passed(), next = "", rows = NameRows()
         // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다 · 「민재, 여울이, 지훈이한테」의 여울이는 받는 이다
-        for (k, w) in before.enumerated() where !rows.at.contains(k) && !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
+        for (k, w) in before.enumerated() where !rows.at.contains(k) && !mine.contains(k) && !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
             defer {
                 note(w, isNext: k == 0, handing, &passed)
                 next = w.text
@@ -93,6 +93,14 @@ extension DoerReader {
             }
         }
         return unfound(act, before: i, passed, rows)
+    }
+
+    /// 나나 내 사람의 일을 까닭으로 댄 낱말들(「내 생일이라 · 내가 아파서 · 우리 애 돌잔치라」)의 번호 — 내가 받을 까닭이라 그 앞의 임자가 준 사람이다(「할머니가 내 생일이라 3만 원 줬어」).
+    private func myReason(_ before: [SpokenWord]) -> Range<Int> {
+        guard let k = before.firstIndex(where: { Rx.has($0.text, p.reasonDay) }),
+              let owner = before.dropFirst(k + 1).prefix(2).firstIndex(where: { Rx.has($0.text, p.ownsNews) }),
+              before[k + 1..<owner].allSatisfy({ isNewsOwner($0.text) || !Rx.has($0.text, p.particleEnd) }) else { return 0..<0 }
+        return k..<owner + 1
     }
 
     /// 걷기의 `k` 번째 낱말이 나인가 — 「우리 가족이 냈다」는 나이고, 「나 대신 · 내 줬어」의 나는 내는 일을 한 사람이 아니다.
