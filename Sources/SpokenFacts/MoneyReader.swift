@@ -47,7 +47,13 @@ struct MoneyReader {
 
     /// 이 글의 금액 — 깎은 몫을 빼고 개수를 곱한 값이다. 하나로 읽히지 않으면 nil.
     func amount() -> Int? {
-        guard let deal = deal(), let k = deal.at, let v = deal.value?.rounded(), !roles.isLoose(k) else { return nil }
+        guard let deal = deal(), let k = deal.at, var v = deal.value, !roles.isLoose(k), !roles.lacksMaterial(k) else { return nil }
+        // 「6만 원 나와서 반씩 냈다」 — 남의 돈은 말한 값 그대로다
+        if !deal.isShare, ways.read(deal).isMine, let share = roles.split(k) {
+            guard share == .half else { return nil }
+            v /= 2
+        }
+        v = v.rounded()
         return v > 0 && v < NumeralStack.limit ? Int(v) : nil
     }
 
@@ -71,7 +77,12 @@ struct MoneyReader {
                 continue
             }
             if d.isShare, let at = d.at, !isRevised(at, by: k) { break }
-            step(k, &d)
+            if k == 1, said.count == 2, roles.isSummed(k), let one = d.value, let other = priced(k) {
+                d.value = one + other
+                d.parts.append(k)
+                continue
+            }
+            if roles.isMyPaid(k) { take(k, .share, &d) } else { step(k, &d) }
             // 「택시비 10만 원 나왔다. 친구가 저녁값 3만 원 내고 나머지는 내가 냈다」 — 새 문장에서 제 이름을 단 값의 나머지다
             if roles.isRemainder(k), k == 0 || said[k - 1].goesOn || !roles.isCost(k), isNotMine(k) || verdict(k) == .mine(.unknown) {
                 (d.value, d.isRemainder) = (left(k), true)
@@ -94,10 +105,16 @@ struct MoneyReader {
         let role = roles.role(k)
         if role == .unmoved { return d.parts.append(k) }
         if d.isShare, let at = d.at { return role == .cut ? adjust(k, at, role, &d) : take(k, role, &d) }
+        // 「택시비 3만 원 냈다. 두 곳 몫을 합쳐 총 5만 원 냈다」 — 앞의 것까지 센 합인지 갈린다
+        if role == .total, let at = d.at, !isNotMine(at), !roles.isBalance(at), roles.isOwnSum(k) { return (d.value, d.isOver) = (nil, true) }
         if role == .total, let at = d.at, !isTotal(k, of: at) { return d.parts.append(k) }
         if role == .total || role == .share && (!d.isOver || said[k - 1].goesOn && roles.isSplit(k)) { return take(k, role, &d) }
         guard !d.isOver else { return }
         guard let at = d.at else { return role == .cut ? d.parts.append(k) : take(k, role, &d) }
+        // 「리터당 1,700원에 5만 원어치 넣었어」 — 낱값이 아니라 그만큼의 값을 치렀다
+        if at == k - 1, roles.isRate(at), Rx.has(roles.after(k), p.worth), text.sentence(said[at].about.lowerBound) == text.sentence(said[k].about.lowerBound) { return take(k, role, &d) }
+        // 「리터당 1,700원 주유 3만 원」 — 낱값에 곱할 수가 없으면 뒤에 말한 값이 치른 값이다
+        if at == k - 1, said[at].goesOn, role != .cut, roles.measured(at) == .unclear { return take(k, role, &d) }
         if roles.isCorrected(k) { return take(k, role, &d) }
         // 「2만 5천 원 30% 할인이라 만 7천5백 원에 먹었다」 — 셈한 값을 다시 말한 것이다
         if let now = said[k].amount.value, now != said[at].amount.value, now == d.value?.rounded(), roles.isSame(k) { return d.parts.append(k) }
@@ -136,7 +153,7 @@ struct MoneyReader {
         if d.isOpen ? roles.isOthers(k) || isAid : !roles.isApart(k) && isNotMine(k) { return .others }
         guard role == .extra, roles.isMe(k) else { return nil }
         // 「11만 원 나와서 내가 5만 원 보태고 나머지는 선배가 · 6만 원 나왔는데 나는 2만 원 보탰다」 — 보탠 돈이 제 몫이다
-        return roles.isRestOthers(k) || d.isOpen && Rx.has(roles.after(k), p.chippedIn) ? .mine : nil
+        return roles.isRestOthers(k) || Rx.has(roles.after(k), p.chippedIn) ? .mine : nil
     }
 
     /// 앞의 돈이 내 돈이 아니면 내 돈을 말한 금액이 답이다(「친구가 3만 원 내고 내가 2만 원 냈다」).
@@ -186,7 +203,7 @@ struct MoneyReader {
     private func take(_ k: Int, _ role: Role, _ d: inout Deal) {
         (d.at, d.isShare, d.isOver) = (k, role == .share, false)
         d.value = (role == .share ? own(k) : priced(k)).flatMap { v in kept(k).map { v * $0 } }
-        d.isOpen = (role != .share || roles.isAsked(k)) && (roles.isStated(k) || roles.isSwapped(k) || (roles.isAsked(k) || roles.isFrom(k) || roles.isLoose(k)) && !isMine(k))
+        d.isOpen = (role != .share || roles.isAsked(k)) && (roles.isStated(k) || roles.isSwapped(k) || (roles.isAsked(k) || roles.isFrom(k) || roles.isLoose(k)) && !isMine(k)) || roles.isPooled(k)
         d.parts.append(k)
     }
 
@@ -225,7 +242,8 @@ struct MoneyReader {
 
     /// 제 몫 — 여럿이 저마다 나에게 줬으면(「할머니랑 할아버지가 5만 원씩 주셨다」) 그 수를 곱하고, 받는 이의 수가 갈리면 nil.
     private func own(_ k: Int) -> Double? {
-        if roles.isEitherWay(k) && doers.deed(in: said[k].about)?.act == .give || roles.bareCount(k) != nil { return nil }
+        if roles.isEitherWay(k) && doers.deed(in: said[k].about)?.act == .give || roles.bareCount(k) != nil || roles.isOtherwiseCounted(k) { return nil }
+        if let n = roles.paidForAll(k), let v = said[k].amount.value { return v * Double(n) }
         // 「한 명당 2만 원씩 셋한테 줬다」
         if let n = roles.handedOut(k), let v = said[k].amount.value { return v * Double(n) }
         return said[k].amount.value.map { $0 * Double(givers(k) ?? 1) }
@@ -237,8 +255,19 @@ struct MoneyReader {
     private func priced(_ k: Int) -> Double? {
         guard let v = said[k].amount.value else { return nil }
         // 「세 망 만 원 두 망 더 샀다」 — 모두 얼마를 치렀는지는 말하지 않았다
-        if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) { return nil }
-        if let n = roles.days(k) { return v * Double(n) }
+        if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) || roles.isOtherwiseCounted(k) { return nil }
+        switch roles.measured(k) {
+        case .unclear: return nil
+        case .times(let n): return (v * n * 100).rounded() / 100
+        case nil: break
+        }
+        // 「견적 200만 원 받고 절반만 결제했다」 — 치른 값은 견적보다 적고 말하지 않았다
+        if roles.isQuote(k), Rx.has(text[said[k].rest], p.paidPart) { return nil }
+        // 「일당 10만 원인데 사흘 못 벌었다 · 닷새 중 이틀 못 벌었다」 — 번 날을 말하지 않았다. 따로 말했으면(「사흘 벌었고 이틀은 못 벌었다」) 그 날을 곱한다
+        if Rx.has(roles.lead(k), p.dayRate), let missed = Rx.first(text[said[k].rest], p.missedDays), !Rx.has(String(text[said[k].rest][..<missed.range.lowerBound]), p.workedDays) { return nil }
+        // 「한 장에 3천 원인데 누리가 두 장 사고 내가 한 장 샀어」
+        if roles.isEach(k), case .bought(let n) = roles.mine(k) { return v * Double(n) }
+        if let n = roles.paidForAll(k) ?? roles.days(k) { return v * Double(n) }
         guard roles.isEach(k) else { return v * Double(roles.rounds(k) ?? 1) }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다
         let rest = text[said[k].rest], unit = roles.unit(k), isNear = unit != nil || Rx.has(rest, p.countNext)

@@ -59,8 +59,8 @@ struct DirectionReader {
 
     /// 금액이 없는 글(`deal` 이 nil)은 글 전체에서 본다.
     func read(_ deal: Deal?) -> (direction: SpokenMoney.Direction, isMine: Bool) {
-        guard let deal, let k = deal.at ?? deal.parts.first else { return answer(doers.verdict(in: 0..<text.c.count)) }
-        return answer(verdict(k, deal))
+        guard let deal, let k = deal.at ?? deal.parts.first else { return isDisowned(nil) ? answer(.notMine) : answer(doers.verdict(in: 0..<text.c.count)) }
+        return answer(isDisowned(said[k].amount.range) ? .notMine : verdict(k, deal))
     }
 
     private func answer(_ v: Verdict?) -> (direction: SpokenMoney.Direction, isMine: Bool) {
@@ -74,14 +74,16 @@ struct DirectionReader {
     /// 그 금액을 말하는 자리의 말이 먼저이고, 없으면 같은 거래의 다른 금액 → 그 문장의 나머지 → 벌여 말한 다음 금액의 풀이말 → 다음 문장 → 앞 문장이다.
     private func verdict(_ k: Int, _ deal: Deal) -> Verdict? {
         if deal.isRemainder { return .mine(.outgoing) }
+        if let part = roles.mine(k) { return part == .notBought ? .notMine : .mine(.outgoing) }
         // 「내가 2만 원 보태고 나머지는 형이 냈다」
         if deal.isShare, roles.isMe(k), roles.isRestOthers(k) { return .mine(.outgoing) }
-        if let v = introduced(k) { return v }
-        if let v = roles.paidOff(k) { return v }
+        if let v = introduced(k) ?? roles.paidOff(k) { return v }
         // 「통장에 5만 원 있어서 치킨 시켰다」 — 남은 돈은 움직인 돈이 아니다
         if roles.isBalance(k) { return .notMine }
         // 「형이 2만 원 내고 동생이 3만 원 내서 합계 5만 원」 — 남의 돈만 더했다
         if roles.role(k) == .total, k > 0, (deal.parts.first ?? k) < k, (max(0, k - RoleReader.addends)..<k).allSatisfy(isNotMine) { return .notMine }
+        // 「한 잔에 5천 원인데 형은 두 잔 샀고 나는 한 잔 냈다」 — 하나의 값이면 내가 그 물건을 세어 치른 일이 뜻을 정한다
+        if let unit = roles.unit(k), roles.isStated(k), let v = doers.ownPaying(in: said[k].about, naming: roles.thingName(k), unit: unit) { return v }
         if let v = verdict(in: said[k].about, k) {
             // 「하린이가 먼저 내고 내 몫 2만 원 보내 줬다」 — 제 몫이라고 말한 돈은 내가 냈다
             if v == .mine(.unknown), deal.isShare, roles.isSplit(k) { return .mine(.outgoing) }
@@ -159,12 +161,17 @@ struct DirectionReader {
     private func afterQuote(_ quote: Deed, before end: Int) -> Verdict? {
         guard quote.act == .take, Rx.has(text.after(quote.range.upperBound), p.andThen), let d = doers.deed(in: quote.range.upperBound..<end) else { return nil }
         let object = text.lead(to: d.range.lowerBound, from: quote.range.upperBound)
-        let isAnother = Rx.has(object, p.ownObject) && !(Rx.has(text[d.range], p.settles) && Rx.has(object, p.soleObject))
+        // 「견적 … 받고 다른 데서 샀다」 — 견적 값을 치른 것이 아니다
+        let isAnother = Rx.has(object, p.ownObject) && !(Rx.has(text[d.range], p.settles) && Rx.has(object, p.soleObject)) || Rx.has(object, p.otherShop)
         return [.pay, .give, .repay, .buy, .idle].contains(d.act) && !isAnother && ![p.otherCost, p.partPaid].contains { Rx.has(object, $0) } ? doers.verdict(in: quote.range.upperBound..<end) : nil
     }
 
     /// 남의 돈이거나 움직이지 않은 돈이라고 그 금액의 자리에서 말했나 — 벌여 말한 금액은 함께 받는 풀이말까지 본다(「형은 3만 원, 나는 2만 원 냈다」).
-    func isNotMine(_ k: Int) -> Bool { (introduced(k) ?? doers.verdict(in: roles.ground(k)) ?? shared(k)) == .notMine }
+    func isNotMine(_ k: Int) -> Bool {
+        if isDisowned(said[k].amount.range) { return true }
+        if let part = roles.mine(k) { return part == .notBought }
+        return (introduced(k) ?? doers.verdict(in: roles.ground(k)) ?? shared(k)) == .notMine
+    }
 
     /// 벌여 말한 금액이 함께 받는 풀이말의 뜻 — 쉼표로 벌인 것 가운데 치르는 돈 이름은 들어온 말을 받지 않는다(「택시비 3만 원, 용돈 5만 원 받았다」).
     private func shared(_ k: Int) -> Verdict? {

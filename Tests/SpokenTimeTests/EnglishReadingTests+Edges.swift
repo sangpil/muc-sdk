@@ -287,11 +287,17 @@ extension EnglishReadingTests {
         #expect(ending("I fed the ducks yesterday.") == nil)
     }
 
-    /// 긴 글도 곧 읽는다.
+    /// 긴 글도 곧 읽는다 — 네 배 긴 글에 열 배까지 들지 않는다(길이를 따라 들면 네 배 남짓 · 제곱이면 열여섯 배).
     @Test func longTextsAreRead() {
-        let long = String(repeating: "We walked past the pond and the old mill and talked about the hens. ", count: 60) + "Yesterday."
-        let started = Date()
-        #expect(english(long) == exactly("2040-10-09"))
-        #expect(Date().timeIntervalSince(started) < 5)
+        func spent(_ sentences: Int) -> Duration {
+            let long = String(repeating: "We walked past the pond and the old mill and talked about the hens. ", count: sentences) + "Yesterday."
+            return ContinuousClock().measure { #expect(english(long) == exactly("2040-10-09")) }
+        }
+        var short = Duration.seconds(60), whole = Duration.seconds(60)
+        for _ in 0..<3 {   // 번갈아 재고 저마다 가장 빠른 것
+            short = min(short, spent(60))
+            whole = min(whole, spent(240))
+        }
+        #expect(whole < short * 10, "60 문장 \(short) · 240 문장 \(whole)")
     }
 }
