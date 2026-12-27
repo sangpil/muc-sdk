@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 import Testing
 @testable import SpokenFacts
 
@@ -59,6 +60,15 @@ import Testing
         #expect(w.folk.intersection(w.ranks.union(w.posts).union(w.actions)) == [])
         for part in [w.aside, w.introducers, w.bareKinOnly, w.younger] { #expect(part.subtracting(w.kin) == []) }
         for letters in [w.nameEnds, w.surnames] { #expect(Dictionary(grouping: letters) { $0 }.filter { $1.count > 1 }.map(\.key) == []) }
+    }
+
+    /// 사람 낱말은 함께 쓰는 표와 이 모듈만의 것을 더한 것이다 — 두 곳에 겹쳐 적은 낱말은 없다.
+    @Test func peopleWordsAreSharedOnce() throws {
+        let p = try #require(try Self.object()["people"] as? [String: Any])
+        let own = try #require(p["kin"] as? [String]), shared = PeopleWords.shared.kin
+        #expect(Set(shared).count == shared.count)
+        #expect(Set(shared).intersection(own) == [])
+        #expect(FactWords.shared.people.kin == Set(shared).union(own))
     }
 
     /// 흔한 이름은 두 글자이고 한 번씩만 들며, 낱말이기도 한 이름 · 이름이 아닌 낱말 · 사람 낱말과 겹치지 않는다.

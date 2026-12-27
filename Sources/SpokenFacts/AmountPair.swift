@@ -15,6 +15,12 @@ extension RoleReader {
         return Rx.has(after(k - 1), p.doubt) && Rx.has(after(k), p.doubt)
     }
 
+    /// 여럿이 모은 돈 뒤에 내 몫을 댔나(「90만 원 모았는데 나는 35만 원 냈어」) — 모은 돈은 내가 치른 값이 아니다.
+    func isPooled(_ k: Int) -> Bool { k + 1 < said.count && said[k].goesOn && isMe(k + 1) && Rx.has(after(k), p.pooled) }
+
+    /// 새 문장에서 다른 것들을 모은 합인가(「두 곳 몫을 합쳐 총 5만 원」 · 「정산을 해서 총 5만 원」) — 앞에서 말한 금액도 셌는지 갈린다. 앞의 것을 다시 이름 대며 모았으면(「택시비와 통행료를 합쳐」) 센 합이다.
+    func isOwnSum(_ k: Int) -> Bool { k > 0 && !said[k - 1].goesOn && Rx.has(lead(k), p.ownSum) && !words(lead(k - 1)).suffix(1).contains { $0.count > 1 && lead(k).contains($0) } }
+
     /// 바로 앞 금액을 고쳐 말한 금액인가(「3만 원 아니 4만 원」 · 「3만 원이 아니라 4만 원」).
     func isCorrected(_ k: Int) -> Bool { Rx.has(between(k), p.corrected) }
 
@@ -40,6 +46,8 @@ extension RoleReader {
         if hasOther(said) { return !isTaken && !isOthers && Rx.has(lead, p.receivable) ? .mine(.incoming) : .notMine }
         // 「형이 받을 돈 5만 원 있었는데 오늘 줬다」 — 누가 주고받았는지 갈린다
         if isOthers, !words(said).contains(where: { Rx.has($0, p.meDoer) || Rx.has($0, p.alone) }) { return .mine(.unknown) }
+        // 「형이 갚을 돈 … 혼자 갚았다」 · 「형이 받을 돈 … 혼자 받았다」 — 갚을 사람이 갚고 받을 사람이 받았다
+        if isOthers, isTaken == Rx.has(lead, p.receivable), !Rx.has(said, p.meNamed) { return .notMine }
         return .mine(isTaken ? .incoming : .outgoing)
     }
 

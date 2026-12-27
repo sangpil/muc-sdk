@@ -24,8 +24,31 @@ struct PieceReader {
     init(_ rest: String, words: FactWords, unit: String? = nil, thingName: String? = nil) {
         (self.unit, self.thingName) = (unit, thingName)
         let glued = Rx.first(rest, words.patterns.bundle).map { rest.replacingCharacters(in: $0.range, with: rest[$0.range].filter { !$0.isWhitespace }) } ?? rest
-        said = Array(Self.clause(Array(glued)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach * 2))
+        said = Array(Self.clause(Array(glued)).split(whereSeparator: \.isWhitespace).lazy.map { String($0).trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }.prefix(Self.reach * 3))
         self.words = words
+    }
+
+    /// 남이 센 수(「형은 두 잔」) 뒤에서 내가 그 물건을 따로 셌으면(「나는 커피 한 잔」) 내 수다. 먼저 센 것에 그 물건을 이어 붙였으면(「점심 두 개랑 커피 한 잔」) 갈린다.
+    private func recounted(_ at: Int) -> Pieces? {
+        guard let thingName, !said[..<at].contains(where: { $0.hasPrefix(thingName) }) else { return nil }
+        for j in said.indices.dropFirst(at + 1) where said[j] == thingName {
+            guard let found = count(from: j + 1), found.at <= j + 2 else { continue }
+            if j == at + 1, words.people.with.contains(where: said[at].hasSuffix) { return .unclear }
+            // 「두 잔 샀고 커피 한 잔 더 샀다」 — 더 산 것까지 합쳐야 한다
+            if said.indices.contains(found.at + 1), Rx.has(said[found.at + 1], words.patterns.more) { return .unclear }
+            let isOthers = said[..<at].contains { PeopleReader.subjectWord($0, words.people) != nil }
+            // 「나는 커피 한 잔 · 커피 한 잔은 내가」
+            let isMine = said[max(0, j - 2)..<min(said.count, found.at + 3)].contains { Rx.has($0, words.patterns.meDoer) }
+            return isOthers && isMine ? found.pieces : nil
+        }
+        return nil
+    }
+
+    /// `i` 번째 낱말의 행사를 쓰지 않았다고 말했나 — 붙여 쓴 말(「1+1안줘서」)까지 본다.
+    private func isUnused(_ i: Int) -> Bool {
+        guard let r = Rx.first(said[i], words.patterns.bundle) else { return false }
+        let tail = String(said[i][r.range.upperBound...])
+        return ([tail] + said[(i + 1)...].prefix(Self.few)).contains { Rx.has($0, words.patterns.bundleOff) }
     }
 
     /// 첫 쉼표 앞까지 — 세 자리마다 찍은 쉼표(「1,000개」)는 마디를 끊지 않는다.
@@ -36,9 +59,10 @@ struct PieceReader {
 
     func read() -> Pieces {
         guard let found = count(from: 0) else { return .none }
+        if let pieces = recounted(found.at) { return pieces }
         // 「3개 2+1로 샀다」 — 몇 개 값을 냈는지 갈린다. 「커피 두 잔이랑 1+1 과자」의 덤은 딴 물건의 것이고, 「한 봉지 9천 원 1+1」은 하나의 값이다
         // 「1+1 쿠폰 없이 샀다」 — 쓰지 않은 행사다
-        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }), !said[bundle...].dropFirst().prefix(Self.few).contains(where: { Rx.has($0, words.patterns.bundleOff) }) else { return found.pieces }
+        guard let bundle = said.firstIndex(where: { Rx.has($0, words.patterns.bundle) }), !isUnused(bundle) else { return found.pieces }
         // 「한 봉지 8,900원 1+1 행사라 두 봉지」 — 하나를 사면 하나를 더 준다
         guard bundle < found.at || bundle == found.at + 1 && !Rx.has(said[found.at], words.patterns.besides) else { return found.pieces }
         return said[bundle].hasPrefix(Self.oneFree) && found.pieces == .count(2) ? .count(1) : .unclear

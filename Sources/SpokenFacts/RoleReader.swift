@@ -67,6 +67,8 @@ struct RoleReader {
 
     private func read(_ k: Int, _ after: String, _ lead: String) -> Role {
         if Rx.has(lead, p.versus), Rx.has(after, p.differs) { return .unmoved }
+        // 「배송비 3천 원 별도로 2만 원 냈다」 — 뒤에 댄 값이 치른 값이다
+        if Rx.has(after, p.apartFee) { return .aside }
         if isCut(k, after, lead) { return isMissed(k, after) ? .unmoved : .cut }
         if Rx.has(after, p.uncut) || isShift(k, after) { return .unmoved }
         // 「1인당 5천 원 추가」 — 몫을 말했으면 얹은 값도 제 몫이다
@@ -106,10 +108,16 @@ struct RoleReader {
     /// 치르고 거슬러 받은 돈인가(「5만 원 내고 만 원 거슬러 받았다 · 거스름돈 2만 원」) — 치른 값에서 빠진다.
     func isChange(_ k: Int) -> Bool { k > 0 && saysChange(k) }
 
-    /// 앞 거래와 딴 곳에서 받은 거스름돈인가(「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」) — 앞에서 말한 곳이거나 그곳을 되짚으면(「거기에서」) 같은 거래의 것이다.
+    /// 앞 거래와 딴 곳에서 받은 거스름돈인가(「커피값 3만 원을 카드로 결제했다. 편의점에서 거스름돈 2천 원을 받았다」) — 앞에서 그곳에 있었다고 말했거나 그곳을 되짚으면(「거기에서」) 같은 거래의 것이다.
     func isOtherPlace(_ k: Int) -> Bool {
-        guard !said[k - 1].goesOn, !Rx.has(lead(k), p.samePlace), let named = Rx.groups(lead(k), p.placeLead)?.first else { return false }
-        return !text.lead(to: said[k - 1].span.upperBound, from: 0).contains(named)
+        guard !said[k - 1].goesOn, !Rx.has(lead(k), p.thatPlace), let named = Rx.groups(lead(k), p.placeLead)?.first else { return false }
+        // 앞 거래를 말한 문장만 본다 — 금액마다 글 처음부터 보면 긴 글에서 제곱으로 는다
+        let before = text.lead(to: said[k - 1].span.upperBound, from: 0, reach: MoneyText.reach * 5)
+        let mentions = before.ranges(of: named)
+        // 말한 적 없는 곳을 「그 가게」처럼 가리키면 앞의 그곳이다
+        if mentions.isEmpty { return !Rx.has(lead(k), p.pointed) }
+        // 「편의점 가기 전에」는 아직 가지 않은 곳이다
+        return !mentions.contains { !Rx.has(String(before[$0.upperBound...].prefix(MoneyText.reach)), p.notThere) }
     }
 
     func saysChange(_ k: Int) -> Bool { Rx.has(after(k), p.change) || Rx.has(lead(k), p.changeLead) }
@@ -162,9 +170,14 @@ struct RoleReader {
         let cuts = Rx.all(rest, p.percent)
         guard let first = Rx.first(rest, p.half)?.range ?? cuts.first else { return 0 }
         // 「20% 할인받고 추가 10% 할인 못 받고」 — 어느 것을 받지 못했는지 갈린다(「20% 할인 못 받고 10% 할인도 못 받고」는 둘 다 못 받았다)
-        let isAllMissed = zip(cuts, cuts.dropFirst().map(\.lowerBound) + [rest.endIndex]).allSatisfy { Rx.has(String(rest[$0.lowerBound..<$1]), p.missed) }
-        if Rx.has(String(rest[first.lowerBound...]), p.missed) { return cuts.count > 1 && !isAllMissed ? nil : 0 }
-        guard Rx.has(String(rest[first]), p.percent) else { return 0.5 }
+        let missed = zip(cuts, cuts.dropFirst().map(\.lowerBound) + [rest.endIndex]).map { (at: $0.lowerBound, isMissed: Rx.has(String(rest[$0.lowerBound..<$1]), p.missed)) }
+        // 「반값에 샀는데 20% 할인은 못 받고 …」 — 반값으로 치렀다고 말했으면 뒤의 못 받은 것은 반값이 아니다
+        let isHalf = !Rx.has(String(rest[first]), p.percent), isSettled = isHalf && Rx.has(String(rest[first.upperBound...]), p.halfAt)
+        let later = isSettled ? missed.filter { $0.at >= first.upperBound } : []
+        if Rx.has(String(rest[first.lowerBound..<(later.first?.at ?? rest.endIndex)]), p.missed) { return cuts.count > 1 && !missed.allSatisfy(\.isMissed) ? nil : 0 }
+        // 반값 뒤에 더 받은 할인과 못 받은 할인이 섞였으면 얼마를 깎았는지 갈린다
+        if later.contains(where: \.isMissed), !later.allSatisfy(\.isMissed) { return nil }
+        guard !isHalf else { return 0.5 }
         var kept = 1.0
         for cut in cuts {
             if Rx.has(String(rest[..<cut.lowerBound]), p.percentRange) { return nil }

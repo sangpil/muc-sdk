@@ -59,7 +59,7 @@
 | **PreviewProtocol** | 계약 | 엔진의 미리보기 클라이언트 · 미리보기 호스트 · `PreviewWire` · `PreviewHostKit` | `Message` · `Hello` · `ProtocolJudge` · `Framing` · `StyleSchema` | 메시지 꼴이 바뀌면 프로토콜 판을 올린다 · 엔진이 판정자 | [Messages.swift](../Sources/PreviewProtocol/Messages.swift) | [PreviewProtocolTests](../Tests/PreviewProtocolTests) |
 | **SpokenTime** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 때 칸) | `SpokenReading` | 낱말 · 꼴은 언어마다 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 앵커는 구간 첫 날 · 못 읽으면 지어내지 않고 묻는다 | [SpokenReading.swift](../Sources/SpokenTime/SpokenReading.swift) | [SpokenTimeTests](../Tests/SpokenTimeTests) |
 | **SpokenFacts** | 계약 | 엔진의 데이터 도구 · 프로젝트의 앱(기록 입력의 돈 · 사람 칸 · 말로 적은 수) | `SpokenMoney` · `SpokenPeople` · `SpokenNumber` | 낱말 · 꼴은 모듈 자원 한 파일에만(주석 밖 코드의 ASCII 밖 글자 0) · 원문의 띄어쓰기를 지우지 않는다 · 하나로 읽히지 않으면 지어내지 않고 비운다 | [SpokenMoney.swift](../Sources/SpokenFacts/SpokenMoney.swift) | [SpokenFactsTests](../Tests/SpokenFactsTests) |
-| **SpokenBase** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | 말을 읽는 모듈(앱이 따로 무는 제품이 아니다) | — | 수 낱말의 값은 자원 `numbers.json` 한 표에서만 온다(어느 낱말이 어느 단위 앞에 서는지는 무는 모듈의 꼴이 고른다) · 언어 표지는 `ProjectFormat` 의 `ModelWords` 와 같은 손으로 읽는다 · 언어 → 읽개 등록부의 꼴도 한 벌이다 | [NumberWords.swift](../Sources/SpokenBase/NumberWords.swift) | [SpokenBaseTests](../Tests/SpokenBaseTests) |
+| **SpokenBase** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | 말을 읽는 모듈(앱이 따로 무는 제품이 아니다) | — | 수 낱말의 값은 자원 `numbers.json` 한 표에서만 온다(어느 낱말이 어느 단위 앞에 서는지는 무는 모듈의 꼴이 고른다) · 두 읽개가 함께 쓰는 사람 낱말은 `people.json` 한 곳에 산다 · 언어 표지는 `ProjectFormat` 의 `ModelWords` 와 같은 손으로 읽는다 · 언어 → 읽개 등록부의 꼴도 한 벌이다 | [NumberWords.swift](../Sources/SpokenBase/NumberWords.swift) | [SpokenBaseTests](../Tests/SpokenBaseTests) |
 | **Phrases** | 계약 | 프로젝트의 앱 · 코어(글 풀기 · 지금 언어) · 엔진의 도구(글 표 검사) | `CurrentLanguage` · `PhraseTable` · `PhraseForm` · `KoreanParticle` | 글과 언어 목록은 들지 않는다 · 지금 언어에 글이 빠지면 바탕 언어로 떨어진다 · 조사 표시는 닫힌 목록만 푼다 · 같은 언어를 다시 골라도 화면에 알리지 않는다 | [Phrase.swift](../Sources/Phrases/Phrase.swift) | [PhrasesTests](../Tests/PhrasesTests) |
 | **SDKPrivacyManifest** | 계약 · 제품 아님(자원 모듈 — 공개 이름 0) | `DesignTokens` · `PreviewProtocol` 이 iOS · tvOS 일 때만 문다(앱이 따로 무는 제품이 아니다) | — | 이 SDK 가 쓰는 필수 사유 API 의 범주 = 매니페스트가 적은 범주(양쪽) · 추적 0 · 수집 0 | [SDKPrivacyManifest.swift](../Sources/SDKPrivacyManifest/SDKPrivacyManifest.swift) | [SDKPrivacyManifestTests](../Tests/SDKPrivacyManifestTests) |
 | **CShm** | 런타임 · 제품 아님(C 심) | `PreviewWire` 만 | `cshm_open` | 고정 인자로 감싼 한 줄 밖의 일을 하지 않는다 | [CShm.h](../Sources/CShm/include/CShm.h) | — (`PreviewWireTests` 가 공유 메모리로 잰다) |
@@ -246,12 +246,13 @@
 | 나간 돈 | `Direction.outgoing` | `out` | — |
 | 방향을 말하지 않음(「택시비 3만 원」) | `Direction.unknown` | `unknown` | 두 값만 쓰는 쪽은 `isMine` 이 true 일 때 나간 돈(`out`)으로 센다 — false 면 내 돈이 아니라 적지 않는다 |
 
-**알려진 한계** — ① 받는 이의 토씨가 붙었거나 사람과 하는 일이 곁에 선 사물은 사람으로 읽힐 수 있다(「화분한테 물 줬다」 · 「초코랑 놀았다」 — 사물 낱말은 자원의 `notName` 이 아는 것뿐이다) ② 자원이 모르는 이름은 토씨가 없거나 받침 없이 임자 토씨만 붙으면(「로하가 왔다」) 읽지 않는다 — 곳 · 때 낱말과 꼴이 같다(「로하랑 만났다」는 읽는다) ③ 받침 없는 이름을 풀이말로 댄 것(「상대는 민지다」)은 읽지 않는다 — 「상대는 강하다」와 꼴이 같다 ④ 흔한 이름과 꼴이 같은 낱말은 사람으로 읽힌다(「상현 달」) ⑤ 두 값으로 읽히는 글(「월급이백만원」 · 「이 만 원으로」)은 고르지 않고 nil ⑥ 원 밖의 돈(달러 · 엔)과 만 · 천도 「원」도 없는 수(「12,500 냈다」)는 읽지 않는다 ⑦ 주와 해의 수는 곱하지 않는다(「일주일에 5만 원씩 3주 냈다」 = 50,000 · 되풀이 `weekly`) ⑧ 이름의 끝이 풀이말의 끝과 꼴이 같으면 임자로 읽지 않는다(「이준하는 3만 원 냈다」는 내가 낸 돈으로 읽는다).
+**알려진 한계** — ① 받는 이의 토씨가 붙었거나 사람과 하는 일이 곁에 선 사물은 사람으로 읽힐 수 있다(「화분한테 물 줬다」 · 「초코랑 놀았다」 — 사물 낱말은 자원의 `notName` 이 아는 것뿐이다) ② 자원이 모르는 이름은 토씨가 없거나 받침 없이 임자 토씨만 붙으면(「로하가 왔다」) 읽지 않는다 — 곳 · 때 낱말과 꼴이 같다(「로하랑 만났다」는 읽는다) ③ 받침 없는 이름을 풀이말로 댄 것(「상대는 민지다」)은 읽지 않는다 — 「상대는 강하다」와 꼴이 같다 ④ 흔한 이름과 꼴이 같은 낱말은 사람으로 읽힌다(「상현 달」) ⑤ 두 값으로 읽히는 글(「월급이백만원」 · 「이 만 원으로」)은 고르지 않고 nil ⑥ 원 밖의 돈(달러 · 엔)과 만 · 천도 「원」도 없는 수(「12,500 냈다」)는 읽지 않는다 ⑦ 주와 해의 수는 곱하지 않는다(「일주일에 5만 원씩 3주 냈다」 = 50,000 · 되풀이 `weekly`) ⑧ 자원이 모르는 이름의 끝이 풀이말의 끝과 꼴이 같으면 임자로 읽지 않는다(「로하는 3만 원 냈다」는 내가 낸 돈으로 읽는다).
 **비우는 꼴** — 하나로 정할 말이 글에 없거나 자원이 모르는 꼴이다. 지어내지 않고 비우니 부르는 쪽이 되묻는다.
 
 | 비우는 값 | 까닭 | 보기 |
 |---|---|---|
-| 금액 | 모두 얼마인지 말하지 않았다 | 「세 망 만 원 두 망 더 샀다」 · 「만 원짜리 다섯 개 중 절반만 샀다」 · 「3만 원짜리 티셔츠 2+1로 세 장 샀다」 |
+| 금액 | 모두 얼마인지 말하지 않았다 | 「세 망 만 원 두 망 더 샀다」 · 「만 원짜리 다섯 개 중 절반만 샀다」 · 「3만 원짜리 티셔츠 2+1로 세 장 샀다」 · 「견적 200만 원 받고 절반만 결제했다」 · 「일당 10만 원인데 사흘 못 벌었다」 |
+| 금액 | 앞에서 말한 값까지 센 합인지 갈린다 | 「택시비 3만 원 냈다. 교회와 복지관 몫을 합쳐 총 5만 원 냈다」 |
 | 금액 | 하나의 값인지 모두의 값인지 갈린다 | 「아메리카노 4500원 두 잔」 · 「입장권 1인 만 2천 원 4명 끊었다」(「4500원짜리 두 잔」 · 「4500원씩 두 잔」이면 곱한다) |
 | 금액 | 받는 이인지 함께 준 이인지 갈린다 | 「엄마랑 아빠 용돈 10만 원씩 드렸다」 |
 | 금액 | 어느 값에서 깎거나 얹었는지 갈린다 | 「커피 4천 원 빵 2천 원 할인」 · 「월세 50만 원인데 룸메가 20만 원 더 냈다」 |
@@ -263,7 +264,7 @@
 | 사람 | 이름이 흔한 낱말과 꼴이 같다 | 「배수지가 3만 원 줬다」 · 「지우는 민수한테 3만 원 줬다」의 지우 |
 | 사람 | 자원이 모르는 이름들을 「명」으로 셌다 | 「루카스, 에밀리, 제임스 세 명이서 만났다」(「셋이서」면 읽는다) |
 
-**낱말의 자리** — 낱말 · 꼴은 자원 [`Sources/SpokenFacts/Resources/words.json`](../Sources/SpokenFacts/Resources/words.json) 이, 수 낱말은 [`Sources/SpokenBase/Resources/numbers.json`](../Sources/SpokenBase/Resources/numbers.json) 이 정본이다 — 소스의 주석 밖 코드에는 ASCII 밖 글자가 없다(게이트 `qa-sdk-build` ⑩). 자원의 꼴은 모듈 안의 약속이다(칸 이름은 [README](../README.md) 의 한 단락).
+**낱말의 자리** — 낱말 · 꼴은 자원 [`Sources/SpokenFacts/Resources/words.json`](../Sources/SpokenFacts/Resources/words.json) 이, 수 낱말은 [`Sources/SpokenBase/Resources/numbers.json`](../Sources/SpokenBase/Resources/numbers.json) 이, 때 읽기와 함께 쓰는 사람 낱말은 [`Sources/SpokenBase/Resources/people.json`](../Sources/SpokenBase/Resources/people.json) 이 정본이다 — 소스의 주석 밖 코드에는 ASCII 밖 글자가 없다(게이트 `qa-sdk-build` ⑩). 자원의 꼴은 모듈 안의 약속이다(칸 이름은 [README](../README.md) 의 한 단락).
 **무는 쪽은 자원 번들 둘(`muc-sdk_SpokenFacts` · `muc-sdk_SpokenBase`)을 함께 싣는다** — 빠지면 첫 읽기에서 멈춘다. 배포물의 글을 낱말로 검사하는 앱은 말을 읽는 모듈 셋의 자원에서 아래 표의 낱말을 허용한다 — 읽는 데 쓰는 낱말이지 화면에 보이는 글이 아니다(시험 `ScreenedWordsTests` 가 이 표와 세 자원을 맞댄다).
 
 | 낱말 | 자리 | 까닭 |

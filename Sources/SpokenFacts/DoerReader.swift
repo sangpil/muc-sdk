@@ -51,6 +51,21 @@ struct DoerReader {
         return back.map { (judged($0) == .mine(.outgoing) || $0.act == .repay && judged($0) == .mine(.unknown)) && isBack($0, to: d) } ?? false ? .mine(.outgoing) : v
     }
 
+    /// 그 자리에서 값을 매긴 것(`name` 을 이르거나 `unit` 으로 센 것)을 대며 내가 사고 치렀다고 말한 일의 뜻 — 없으면 nil.
+    func ownPaying(in area: Range<Int>, naming name: String?, unit: String) -> Verdict? {
+        var from = area.lowerBound
+        for d in deeds.said(in: area) {
+            let said = text[from..<max(from, d.at)].split(whereSeparator: \.isWhitespace).map(String.init)
+            from = max(from, d.range.upperBound)
+            // 단위는 수 뒤에 선 낱말만이다 — 「매장」의 「장」은 센 것이 아니다
+            let isNamed = said.indices.contains { i in
+                name.map(said[i].hasPrefix) == true || i > 0 && said[i].hasPrefix(unit) && (NumberWords.shared.native(said[i - 1]) ?? Int(said[i - 1])) != nil
+            }
+            if [.pay, .buy].contains(d.act), isNamed, !isUnreal(d), doer(of: d) == .me { return .mine(d.act.mine) }
+        }
+        return nil
+    }
+
     /// 빌리거나 빌려준 돈을 다 갚았다고 이어 말했으면(「작년에 빌려줬는데 오늘 돌려받았다 · 빌렸다가 갚았다」) 마지막에 움직인 쪽 — 반만 갚았거나 아직이면 nil.
     private func settled(_ d: Deed, _ v: Verdict, in area: Range<Int>) -> SpokenMoney.Direction? {
         // 「빌려 달래서 줬는데 이틀 만에 갚았다」

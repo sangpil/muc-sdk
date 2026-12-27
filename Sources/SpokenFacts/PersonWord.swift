@@ -63,10 +63,14 @@ extension PeopleReader {
     /// 낱말이기도 한 이름에 임자 토씨가 붙었나(「지수가 · 진수는」).
     static func isNamedToo(_ word: String, _ w: FactWords.People) -> Bool { w.subjectMarks.contains { word.hasSuffix($0) && w.namesToo.contains(String(word.dropLast($0.count))) } }
 
-    /// 낱말과 꼴이 같은 이름에 「가 · 이」가 붙었나(「지수가 · 정지선이 · 배수지가」).
+    /// 낱말과 꼴이 같은 이름에 「가 · 이」가 붙었나(「지수가 · 정지선이 · 배수지가」). 끝 글자가 풀이말과 같은 이름(「이준하는」)은 성까지 부르고 「은 · 는」이 붙어도 그렇다.
     static func isNamedPayer(_ word: String, _ w: FactWords.People) -> Bool {
-        guard let end = word.last.map(String.init), end == w.calling || end == w.caseOpen.first, let last = word.dropLast().last, Hangul.hasFinal(last) == (end == w.calling) else { return false }
-        return w.namesToo.contains(String(word.dropLast())) || isFullName(String(word.dropLast()), w)
+        guard let end = word.last.map(String.init), let last = word.dropLast().last else { return false }
+        let base = String(word.dropLast()), isClosed = Hangul.hasFinal(last)
+        if end == (isClosed ? w.calling : w.caseOpen.first) { return w.namesToo.contains(base) || isFullName(base, w) }
+        // 「신청하는」의 「신청」처럼 낱말 뒤에 「하」가 붙은 꼴은 이름이 아니다
+        let stem = String(base.dropLast())
+        return end == (isClosed ? w.after.first : w.caseOpen.dropFirst().first) && isFullName(base, w) && !w.namesToo.contains(base) && !w.actions.contains(stem) && !w.notName.contains(stem)
     }
 
     /// 이름으로 내지 않아도 사람인 임자인가(「첫째가 · 집주인이 · 알바생들이 · 사위가」).
@@ -225,7 +229,7 @@ extension PeopleReader {
             guard let g = Rx.groups(said[i].text, p.together), let n = g.first(where: { !$0.isEmpty }).flatMap({ NumberWords.shared.native($0) ?? Int($0) }), n > 1, n <= min(i, Self.most) else { continue }
             let row = (i - n)..<i, names = row.map { Self.called(said[$0].text, w) }
             guard row.dropLast().allSatisfy({ said[$0].comma }), goesOn(i - 1), i == n || !said[i - n - 1].comma, names.allSatisfy(isName) else { continue }
-            guard goesOn(i) && Rx.has(said[i + 1].text, p.mingle) || names.contains(where: { Self.isGivenName($0, w) || $0.count == 2 && w.namesToo.contains($0) }) else { continue }
+            guard goesOn(i) && Rx.has(said[i + 1].text, p.mingle) || names.contains(where: { Self.isGivenName($0, w) || w.namesToo.contains($0) && ($0.count == 2 || Self.isFullName($0, w)) }) else { continue }
             for (at, name) in zip(row, names) { out[at] = name }
         }
         return out

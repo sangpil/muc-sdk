@@ -11,15 +11,15 @@ final class FactWords: Decodable, Sendable {
     final class Patterns: Decodable, Sendable {
         let end, particle, unitEnd, rough, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
         let vagueLead, rangeLead, placeLeadNumber, amid, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, spelledGap, isWord: String
-        let countLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
-        let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfPaid, piece: String
+        let countLead, tallyWord, tallyLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
+        let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfAt, halfPaid, piece: String
         let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, pieceAside, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, bundleOff, vagueCount, clauseStop: String
         /// 금액 뒤의 말이 이르는 뜻.
         let asked, stated, costIs, yet, chippedIn, told, heard, called, from, swapped, portion, around, spanned, ofThing, talked, billed, among, cut: String
         let extra, landed, bound, short, shortUnsure, sized, doubt, leftover, balance, freed, remains, worth, spent, paying, balked, each: String
         /// 금액 앞의 말이 이르는 뜻.
         let tagLead, paidLead, toldLead, cameBack, shareLead, ownShare, meLead, meAlone, meAfter, burden, totalLead, addedTo, budgetLead, spentAll, included, debtLead, receivable, paidOff, splitLead: String
-        let drawLead, placeLead, samePlace, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead: String
+        let drawLead, placeLead, pointed, thatPlace, notThere, pulled, heardLead, priceLead, priceIs, accepted, remainder, othersRest, quoteLead, onSale, quoteTail, eachLead, ownSum, pooled, tiedWord, lastWhom, meNamed, workedDays, missedDays, pastEnd, partNoun, otherShop, paidPart, apartFee: String
         let attached, versus, differs, shifted, gifted, outcome, onlyPaid, eachOnly, eachTimes, heads, head, struck, wondered, atLeast, countNext: String
         /// 깎은 몫.
         let change, changeLead, owed, unused, more, couponTail, cutLead, redeemed, saleLead, dropped, withheld, waived, uncut, missed, granted: String
@@ -32,9 +32,10 @@ final class FactWords: Decodable, Sendable {
         /// 돈이 움직인 일의 꼴이 끼워 쓰는 토막.
         let paidOut, gained, got, moneyNoun, incomeNoun, toYou, sum, sumThen, did, ahead, org, moved: String
         /// 일을 한 사람 · 받은 사람.
-        let me, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
+        let me, meWords, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
-        let asks, carries, causes, linking, linkingEnd, notLinking, summing, closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
+        let gave, allOf, upTo: String
+        let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
         let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, refunds, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, talkOf, loneLead, kinTail, role: String
         let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, paysNext, adorns, whenWord, together, numberLast, objectTail: String
@@ -42,6 +43,7 @@ final class FactWords: Decodable, Sendable {
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct Acting: Decodable, Sendable { let act: Act; let pattern: String }
     final class People: Decodable, Sendable {
+        /// 사람 낱말 — 말을 읽는 모듈이 함께 쓰는 표(`PeopleWords`)에 이 모듈만의 것(자원의 `people.kin` — 배우자 · 아이를 이르는 말 · 다른 낱말의 끝에 서는 말)을 더한 것.
         let kin: Set<String>
         /// 직함 — 다른 뜻도 흔해, 사람들과 벌여 말했을 때만 사람이다(「팀장 과장 대리 다 휴가」).
         let ranks: Set<String>
@@ -99,7 +101,7 @@ final class FactWords: Decodable, Sendable {
         let notPerson, modifiers, actions: Set<String>
         /// 이름의 끝 글자로 흔한 음절.
         let nameEnds, wordEnds: String
-        /// 낱말이기도 한 이름(「지혜 · 지수」) — 뚜렷한 사람들과 벌여 말했거나 성까지 불렀을 때만 이름이다. 성까지 부른 꼴이 낱말인 것(「이슬비」)은 돈을 치렀거나 사람과 하는 일이 바로 뒤에 설 때만이다.
+        /// 낱말이기도 한 이름(「지혜 · 지수」) — 뚜렷한 사람들과 벌여 말했거나 성까지 불렀을 때만 이름이다. 성까지 부른 꼴이 낱말인 것(「이슬비」)은 돈을 치렀거나, 사람과 하는 일이 바로 뒤에 서거나, 쉼표로 벌이고 그 수를 말했을 때만이다.
         let namesToo: Set<String>
         /// 그 가운데 물건이나 곳으로 더 흔한 것(「유리 · 진주」) — 토씨가 붙어도 사람이라는 근거가 곁에 있을 때만 이름이다.
         let thingsToo: Set<String>
@@ -136,8 +138,9 @@ final class FactWords: Decodable, Sendable {
     static func decode(_ data: Data) throws -> FactWords {
         guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let raw = object["patterns"] as? [String: String] else { throw Failure.shape("patterns") }
-        if var people = object["people"] as? [String: Any], let others = people["notName"] as? [String], let places = people["places"] as? [String: String] {
+        if var people = object["people"] as? [String: Any], let others = people["notName"] as? [String], let places = people["places"] as? [String: String], let own = people["kin"] as? [String] {
             people["notName"] = others + places.flatMap { first, rest in rest.map { first + String($0) } }
+            people["kin"] = PeopleWords.shared.kin + own
             object["people"] = people
         }
         let given = NumberWords.shared.slots

@@ -82,6 +82,8 @@ struct DirectionReader {
         if roles.isBalance(k) { return .notMine }
         // 「형이 2만 원 내고 동생이 3만 원 내서 합계 5만 원」 — 남의 돈만 더했다
         if roles.role(k) == .total, k > 0, (deal.parts.first ?? k) < k, (max(0, k - RoleReader.addends)..<k).allSatisfy(isNotMine) { return .notMine }
+        // 「한 잔에 5천 원인데 형은 두 잔 샀고 나는 한 잔 냈다」 — 하나의 값이면 내가 그 물건을 세어 치른 일이 뜻을 정한다
+        if let unit = roles.unit(k), roles.isStated(k), let v = doers.ownPaying(in: said[k].about, naming: roles.thingName(k), unit: unit) { return v }
         if let v = verdict(in: said[k].about, k) {
             // 「하린이가 먼저 내고 내 몫 2만 원 보내 줬다」 — 제 몫이라고 말한 돈은 내가 냈다
             if v == .mine(.unknown), deal.isShare, roles.isSplit(k) { return .mine(.outgoing) }
@@ -159,7 +161,8 @@ struct DirectionReader {
     private func afterQuote(_ quote: Deed, before end: Int) -> Verdict? {
         guard quote.act == .take, Rx.has(text.after(quote.range.upperBound), p.andThen), let d = doers.deed(in: quote.range.upperBound..<end) else { return nil }
         let object = text.lead(to: d.range.lowerBound, from: quote.range.upperBound)
-        let isAnother = Rx.has(object, p.ownObject) && !(Rx.has(text[d.range], p.settles) && Rx.has(object, p.soleObject))
+        // 「견적 … 받고 다른 데서 샀다」 — 견적 값을 치른 것이 아니다
+        let isAnother = Rx.has(object, p.ownObject) && !(Rx.has(text[d.range], p.settles) && Rx.has(object, p.soleObject)) || Rx.has(object, p.otherShop)
         return [.pay, .give, .repay, .buy, .idle].contains(d.act) && !isAnother && ![p.otherCost, p.partPaid].contains { Rx.has(object, $0) } ? doers.verdict(in: quote.range.upperBound..<end) : nil
     }
 
