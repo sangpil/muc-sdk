@@ -95,7 +95,7 @@ extension SaidTimesTests {
     }
 
     /// 되풀이 입력에 폭주하지 않는다 — 꼴마다 제 글자의 낱말을 되풀이한 글(× 8 · 16 · 32 · 64)을 맞추는 시간이 길이에 비례하는 만큼만 는다
-    /// (길이 두 배에 시간 열 배까지 — 다항식의 여유 · 겹친 갈래의 되풀이는 256 배로 뛴다 · 절대 시간은 재지 않는다 · 짧은 것은 바닥 0.2 ms 로 본다
+    /// (길이 두 배에 시간 스무 배까지 — 뒤돌아보는 꼴은 돌아볼 글이 다 찰 때까지 한 번 일곱 배쯤 뛴다 · 겹친 갈래의 되풀이는 256 배로 뛴다 · 절대 시간은 재지 않는다 · 짧은 것은 바닥 0.2 ms 로 본다
     /// · 첫 길이는 견줄 앞이 없는 잣대라 10 ms 까지 둔다 — 바쁜 기계의 CPU 시간은 몇 배로 부푼다).
     @Test func patternsDoNotBlowUp() throws {
         let floor = 0.0002
@@ -109,7 +109,7 @@ extension SaidTimesTests {
                     var last = floor * 5
                     for n in [8, 16, 32, 64] {
                         let body = String(repeating: unit, count: n) + "갔다"
-                        let limit = max(last, floor) * 10
+                        let limit = max(last, floor) * 20
                         // 맞추는 데 든 시간 — 문턱의 네 배를 넘으면 그 자리에서 멈춘다(끝없는 값)
                         let run = { () -> Double in
                             let start = spent()
