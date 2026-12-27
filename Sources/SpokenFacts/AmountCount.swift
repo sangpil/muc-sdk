@@ -9,6 +9,37 @@ extension RoleReader {
     /// 단위로 센 물건의 이름(「커피 한 잔에 5천 원」의 커피) — 말하지 않았으면 nil.
     func thingName(_ k: Int) -> String? { Rx.first(lead(k), p.eachLead).flatMap { words(String(lead(k)[..<$0.range.lowerBound])).last } }
 
+    /// 잰 것의 값(「kg당 9천 원 · 리터에 1,650원 · 시급 만 원」)에 곱할 수 — 잰 값이 아니면 nil, 같은 것을 잰 수가 하나가 아니거나 사람 · 날 · 번을 따로 셌으면 `.unclear`.
+    func measured(_ k: Int) -> PieceReader.Pieces.Measured? {
+        let lead = lead(k)
+        guard let rate = Rx.first(lead, p.rateLead), let unit = rate.g.dropFirst().first(where: { !$0.isEmpty }), let per = measure(unit) else { return nil }
+        let each = Double(rate.g[0]) ?? 1
+        // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
+        let from = text.sentence(said[k].about.lowerBound), at = said[k].amount.range.lowerBound
+        let others = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)] + " " + text[at..<max(at, from.upperBound)]
+        let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String)? in
+            guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Double(g[0]) ?? Self.count(g[0]).map(Double.init) else { return nil }
+            return (n * m.size, m.family)
+        }
+        guard found.count == 1, found[0].family == per.family, each > 0, !Rx.has(others, p.manyHands) else { return .unclear }
+        return .times(found[0].amount / (each * per.size))
+    }
+
+    private func measure(_ name: String) -> FactWords.Measure? { text.words.measures.first { $0.names.contains(name) } }
+
+    /// 값을 매긴 단위와 다른 꾸러미로 샀거나(「개당 700원짜리 3박스」) 여럿 가운데 몇만 냈다(「1인당 3만 원인데 넷 중 두 명만」) — 곱할 수가 갈린다.
+    func isOtherwiseCounted(_ k: Int) -> Bool {
+        let rest = text[said[k].rest]
+        if Rx.has(lead(k), p.perHead), Rx.has(rest, p.partOfHeads) { return true }
+        // 「사과 두 개랑 배 세 개, 개당 2천 원」 — 센 것이 둘이면 어느 것의 값인지 갈린다
+        if unit(k) != nil, Rx.all(lead(k), p.leadCount).count > 1 { return true }
+        guard let unit = unit(k), let pack = Rx.groups(rest, p.otherPack)?.first else { return false }
+        return pack != unit && !Rx.has(unit + " " + pack, p.sameUnit)
+    }
+
+    /// 낱값을 댄 값인가(「kg당 · 리터에 · 개당」).
+    func isRate(_ k: Int) -> Bool { Rx.has(lead(k), p.rateLead) || unit(k) != nil }
+
     /// 값을 말한 뒤에 더 산 것이 있나(「세 망 만 원 두 망 더 샀다」).
     func isAddedTo(_ k: Int) -> Bool { Rx.has(lead(k), p.countedLead) && Rx.has(after(k), p.andMore) }
 

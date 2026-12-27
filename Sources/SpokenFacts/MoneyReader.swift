@@ -100,6 +100,10 @@ struct MoneyReader {
         if role == .total || role == .share && (!d.isOver || said[k - 1].goesOn && roles.isSplit(k)) { return take(k, role, &d) }
         guard !d.isOver else { return }
         guard let at = d.at else { return role == .cut ? d.parts.append(k) : take(k, role, &d) }
+        // 「리터당 1,700원에 5만 원어치 넣었어」 — 낱값이 아니라 그만큼의 값을 치렀다
+        if at == k - 1, roles.isRate(at), Rx.has(roles.after(k), p.worth) { return take(k, role, &d) }
+        // 「리터당 1,700원 주유 3만 원」 — 낱값에 곱할 수가 없으면 뒤에 말한 값이 치른 값이다
+        if at == k - 1, said[at].goesOn, role != .cut, roles.measured(at) == .unclear { return take(k, role, &d) }
         if roles.isCorrected(k) { return take(k, role, &d) }
         // 「2만 5천 원 30% 할인이라 만 7천5백 원에 먹었다」 — 셈한 값을 다시 말한 것이다
         if let now = said[k].amount.value, now != said[at].amount.value, now == d.value?.rounded(), roles.isSame(k) { return d.parts.append(k) }
@@ -227,7 +231,7 @@ struct MoneyReader {
 
     /// 제 몫 — 여럿이 저마다 나에게 줬으면(「할머니랑 할아버지가 5만 원씩 주셨다」) 그 수를 곱하고, 받는 이의 수가 갈리면 nil.
     private func own(_ k: Int) -> Double? {
-        if roles.isEitherWay(k) && doers.deed(in: said[k].about)?.act == .give || roles.bareCount(k) != nil { return nil }
+        if roles.isEitherWay(k) && doers.deed(in: said[k].about)?.act == .give || roles.bareCount(k) != nil || roles.isOtherwiseCounted(k) { return nil }
         // 「한 명당 2만 원씩 셋한테 줬다」
         if let n = roles.handedOut(k), let v = said[k].amount.value { return v * Double(n) }
         return said[k].amount.value.map { $0 * Double(givers(k) ?? 1) }
@@ -239,7 +243,12 @@ struct MoneyReader {
     private func priced(_ k: Int) -> Double? {
         guard let v = said[k].amount.value else { return nil }
         // 「세 망 만 원 두 망 더 샀다」 — 모두 얼마를 치렀는지는 말하지 않았다
-        if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) { return nil }
+        if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) || roles.isOtherwiseCounted(k) { return nil }
+        switch roles.measured(k) {
+        case .unclear: return nil
+        case .times(let n): return (v * n * 100).rounded() / 100
+        case nil: break
+        }
         // 「견적 200만 원 받고 절반만 결제했다」 — 치른 값은 견적보다 적고 말하지 않았다
         if roles.isQuote(k), Rx.has(text[said[k].rest], p.paidPart) { return nil }
         // 「일당 10만 원인데 사흘 못 벌었다 · 닷새 중 이틀 못 벌었다」 — 번 날을 말하지 않았다. 따로 말했으면(「사흘 벌었고 이틀은 못 벌었다」) 그 날을 곱한다

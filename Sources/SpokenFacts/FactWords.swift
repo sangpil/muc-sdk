@@ -36,12 +36,14 @@ final class FactWords: Decodable, Sendable {
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let gave, allOf, upTo: String
         let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
-        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, refunds, modifying, sourced, mustDo, forgotTo, questioned, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
+        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, rateLead, quantity, manyHands, leadCount, otherPack, partOfHeads, refunds, modifying, sourced, mustDo, forgotTo, questioned, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, payerGap: String
         let hangulName, notWord, notGiven, comeVerb, doingNext, describes, social, mingle, talkOf, loneLead, kinTail, role: String
         let roleIs, titleIs, ownEvent, home, couple, youngest, siblings, shop, shopKind, pays, paysNext, adorns, whenWord, together, numberLast, objectTail: String
     }
     struct Every: Decodable, Sendable { let cadence: SpokenMoney.Cadence; let pattern: String }
     struct Acting: Decodable, Sendable { let act: Act; let pattern: String }
+    /// 잰 것의 단위 — `size` 는 가장 작은 단위로 센 크기다.
+    struct Measure: Decodable, Sendable { let family: String; let size: Double; let names: [String] }
     final class People: Decodable, Sendable {
         /// 사람 낱말 — 말을 읽는 모듈이 함께 쓰는 표(`PeopleWords`)에 이 모듈만의 것(자원의 `people.kin` — 배우자 · 아이를 이르는 말 · 다른 낱말의 끝에 서는 말)을 더한 것.
         let kin: Set<String>
@@ -121,6 +123,7 @@ final class FactWords: Decodable, Sendable {
     /// 돈이 움직인 일의 꼴 — 겹쳐 맞으면 앞선 갈래가 이긴다.
     let acts: [Acting]
     let cadence: [Every]
+    let measures: [Measure]
     let people: People
 
     /// 이 모듈의 자원 자리(번들 `muc-sdk_SpokenFacts` 안).
