@@ -46,11 +46,12 @@ extension RoleReader {
     /// 몇 시간 · 몇 개에 얼마라는 꾸러미 값 뒤에 같은 단위를 다른 수만큼 샀거나 썼다고 말했나(「두 시간에 3만 원인데 네 시간 놀았어」) — 그만큼의 값은 말하지 않았다.
     private func isOtherPack(_ k: Int) -> Bool {
         // 「5kg에 만 원 주고 샀는데」 — 치렀다고 말한 값은 뒤에 쓴 양과 상관없다
-        guard Rx.has(lead(k), p.packLead), !Rx.has(after(k), p.paidRight), let pack = Rx.groups(lead(k), p.packUnit), pack.count > 1 else { return false }
-        // 「2.5kg에」처럼 온수가 아닌 꾸러미는 어느 수와도 같지 않다
-        let size = Self.count(pack[0])
-        return counts(String(text[said[k].rest]), unit: pack[1], used: true).contains { $0 != size }
+        guard Rx.has(lead(k), p.packLead), !Rx.has(after(k), p.paidRight), let pack = Rx.groups(lead(k), p.packUnit), pack.count > 1, let size = Self.size(pack[0]) else { return false }
+        return counts(text[said[k].rest], unit: pack[1], used: true).contains { abs($0 - size) > Self.slack }
     }
+
+    /// 단위를 바꿔 센 두 크기를 같다고 보는 차이.
+    private static var slack: Double { 1e-6 }
 
     /// 낱값을 댔는데 곱할 수를 말하지 않았나(「횟수만큼 결제함」).
     private func isUnknownCount(_ k: Int) -> Bool { isEach(k) && Rx.has(text[said[k].rest], p.unknownCount) }
@@ -58,31 +59,56 @@ extension RoleReader {
     /// 어림으로 들은 낱값 뒤에 같은 단위로 수를 말했나(「한 장에 7만 원쯤 한다던데 … 세 장 결제함」) — 치른 값은 말하지 않았다.
     private func isVagueRate(_ k: Int) -> Bool {
         guard let unit = unit(k), Rx.has(after(k), p.vaguePrice) else { return false }
-        return counts(String(text[said[k].rest]), unit: unit).contains { $0 > 1 }
+        return counts(text[said[k].rest], unit: unit).contains { $0 > 1 }
     }
 
-    /// `part` 에서 `unit` 으로 센 수들 — `used` 면 샀거나 썼다고 이어 말한 것만이다(「1kg은 썩었어」는 아니다).
-    private func counts(_ part: String, unit: String, used: Bool = false) -> [Int] {
-        Rx.all(part, p.packAgain).compactMap { r in
-            guard let g = Rx.groups(String(part[r]), p.packAgain), g.count > 1, g[1] == unit, !used || Rx.has(String(part[r.upperBound...]), p.usedAfter) else { return nil }
-            return Self.count(g[0])
+    /// `part` 에서 `unit` 으로 센 수들 — 같은 것을 재는 다른 단위(「백 그램」과 「1kg」)는 바꿔 센다. `used` 면 샀거나 썼다고 이어 말한 것만이다(「1kg은 썩었어」는 아니다).
+    private func counts(_ part: String, unit: String, used: Bool = false) -> [Double] {
+        let one = measure(unit)
+        return Rx.all(part, p.packAgain).compactMap { r in
+            guard let g = Rx.groups(String(part[r]), p.packAgain), g.count > 1, let n = Self.size(g[0]), !used || Rx.has(String(part[r.upperBound...].prefix(MoneyText.reach)), p.usedAfter) else { return nil }
+            if let one, let other = measure(g[1]) { return one.family == other.family ? n * other.size / one.size : nil }
+            return g[1] == unit ? n : nil
         }
+    }
+}
+
+/// 문장마다 한 번만 찾는 자리 — 남들끼리의 일을 이른 말 · 내 돈이 아니라는 말의 처음.
+final class Disowned {
+    struct Found { let others: [Range<Int>], notMine: Int? }
+    private var known: [Range<Int>: Found] = [:]
+
+    func found(in whole: Range<Int>, of text: MoneyText) -> Found {
+        if let found = known[whole] { return found }
+        let part = text[whole], p = text.p
+        func place(_ r: Range<String.Index>) -> Range<Int> {
+            let from = whole.lowerBound + part.distance(from: part.startIndex, to: r.lowerBound)
+            return from..<(from + part.distance(from: r.lowerBound, to: r.upperBound))
+        }
+        let others = Rx.has(part, p.firstPerson) ? [] : [p.amongThem, p.watched].flatMap { Rx.all(part, $0).map(place) }
+        let out = Found(others: others, notMine: Rx.first(part, p.notMyMoney).map { place($0.range).lowerBound })
+        known[whole] = out
+        return out
     }
 }
 
 extension DirectionReader {
     /// 내 돈이 아니라고 말했거나(「내 돈은 아닌데」) 남들끼리의 일인가(「걔네끼리 · 주는 거 봤어」) — 금액이 없는 글은 글 전체에서 본다.
     func isDisowned(_ amount: Range<Int>?) -> Bool {
-        let whole = amount.map { text.sentence($0.lowerBound) } ?? 0..<text.c.count
-        let part = text[whole]
-        if Rx.has(part, text.p.amongThem) || Rx.has(part, text.p.watched), !Rx.has(part, text.p.firstPerson) { return true }
-        guard let found = Rx.first(part, text.p.notMyMoney) else { return false }
-        guard let amount else { return true }
-        let from = whole.lowerBound + part.distance(from: part.startIndex, to: found.range.lowerBound)
+        let whole = amount.map { text.sentence($0.lowerBound) } ?? 0..<text.c.count, found = disowned.found(in: whole, of: text)
+        guard let amount else { return !found.others.isEmpty || found.notMine != nil }
+        if found.others.contains(where: { isTied($0, amount) }) { return true }
+        guard let from = found.notMine else { return false }
         // 「법카는 내 돈은 아닌데 이건 내가 만 원 냈어」 — 앞의 말은 딴 돈의 것이다
         if from < amount.lowerBound { return !Rx.has(text[from..<amount.lowerBound], text.p.meAgain) }
         // 「이건 내가 만 원 냈는데 법카는 내 돈이 아니야」 — 내가 냈다고 한 돈 뒤에 딴것을 새로 들었으면 그것의 말이다
         if Rx.has(text[whole.lowerBound..<amount.lowerBound], text.p.myself), Rx.has(text[amount.upperBound..<from], text.p.otherMoney) { return false }
         return !said.contains { $0.amount.range.lowerBound >= amount.upperBound && $0.amount.range.upperBound <= from }
+    }
+
+    /// 남들끼리의 일을 이른 말이 금액과 같은 마디의 것인가 — 「애들이 지들끼리 영화 본대서 5만 원 줬어」의 끼리는 까닭 마디의 말이고, 「3만 원 냈고 걔네끼리 걸어갔어」의 끼리는 딴 일이다.
+    private func isTied(_ r: Range<Int>, _ amount: Range<Int>) -> Bool {
+        if r.upperBound <= amount.lowerBound { return !Rx.has(text[r.upperBound..<amount.lowerBound], text.p.clauseBreak) }
+        return r.lowerBound < amount.upperBound || !Rx.has(text[amount.upperBound..<r.lowerBound], text.p.clauseLeft)
     }
 }

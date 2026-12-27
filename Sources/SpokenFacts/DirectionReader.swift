@@ -50,6 +50,7 @@ struct DirectionReader {
     let roles: RoleReader
     let doers: DoerReader
     private let joined: SharedDeeds
+    let disowned = Disowned()
     private var p: FactWords.Patterns { text.p }
 
     init(text: MoneyText, said: [Told], roles: RoleReader, doers: DoerReader) {

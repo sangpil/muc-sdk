@@ -12,6 +12,13 @@ extension RoleReader {
         return n
     }
 
+    /// 한 사람 값을 내가 다 냈다면서 사람의 수를 둘 넘게 달리 말했나(「넷이 갔는데 두 명 것은 내가 다 냈어」) — 몇 사람 몫을 냈는지 갈린다.
+    func isUnevenHeads(_ k: Int) -> Bool {
+        let sentence = text[around(k)]
+        guard said.count == 1, Rx.has(sentence, p.paidByMeForAll) else { return false }
+        return Set(Rx.all(sentence, p.crowd).compactMap { Rx.groups(String(sentence[$0]), p.crowd)?.first { !$0.isEmpty }.flatMap(Self.count) }).count > 1
+    }
+
     /// 남이 산 것과 나란히 말한 내 것(「누리가 두 장 사고 내가 한 장 샀어 · 나는 안 샀어」) — 그렇게 말하지 않았으면 nil.
     func mine(_ k: Int) -> PieceReader.Pieces.Mine? {
         if let known = kept.mine[k] { return known }
@@ -23,12 +30,14 @@ extension RoleReader {
     private func readMine(_ k: Int) -> PieceReader.Pieces.Mine? {
         guard said.count == 1 else { return nil }
         let sentence = text[around(k)]
-        // 「지수가 나 대신 6천 원 내 줬어」 — 내가 갚았다고 잇지 않았으면 내 돈이 아니다
-        if Rx.has(sentence, p.paidForMe), !Rx.has(sentence, p.paidBack) { return .notBought }
+        // 「지수가 나 대신 6천 원 내 줬어」 — 내가 갚았다고 이어 말하거나(「내 줘서 바로 줬어」) 내 돈으로 냈으면(「내 카드로」) 내 돈이다
+        if let paid = Rx.first(sentence, p.paidForMe), !Rx.has(sentence, p.myMoney), ![p.paidBack, p.backAfter].contains(where: { Rx.has(String(sentence[paid.range.upperBound...]), $0) }) { return .notBought }
         // 「누리가 두 잔 샀고 나는 안 샀어」 — 돈이 오간 말이 하나라도 있으면 이 금액이 그것일 수 있다
         if Rx.has(sentence, p.meNot), !Rx.has(sentence, p.anyMoved), isOthersPurchase(sentence) { return .notBought }
-        guard let found = Rx.first(sentence, p.myCount), let n = found.g.first(where: { !$0.isEmpty }).flatMap(Self.count),
+        guard let found = Rx.first(sentence, p.myCount), let n = found.g.dropFirst().first(where: { !$0.isEmpty }).flatMap(Self.count),
               !Rx.has(String(sentence[found.range.upperBound...]), p.handedOver), isOthersPurchase(String(sentence[..<found.range.lowerBound])) else { return nil }
+        // 「커피 한 잔에 5천 원인데 … 나는 물 세 잔 샀어」 — 값을 매긴 것과 다른 것을 샀다
+        if let name = thingName(k), words(found.g[0]).contains(where: { !isNeutral($0) && !$0.hasPrefix(name) }) { return .unclear }
         return .bought(n)
     }
 
@@ -51,6 +60,10 @@ extension RoleReader {
         if Rx.has(rest, p.unevenly), Rx.has(sentence, p.split) { return .unclear }
         let half = Rx.first(rest, p.halved)
         guard let found = half ?? Rx.first(rest, p.evenly), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
+        // 「반반 냈어야 했는데 내가 냈어」 — 나누지 않았다
+        if Rx.has(String(rest[found.range.upperBound...]), p.unreal) { return nil }
+        // 「친구 두 명이 반씩 냈다」 — 나를 넣어 세었는지 갈린다(「우리 두 명이」는 둘이다)
+        if let who = Rx.groups(sentence, p.theirPair)?.first, PeopleReader.personWord(who, text.words.people) != nil { return .unclear }
         // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
         let reader = PeopleReader(sentence, words: text.words), names = reader.read().names, others = names.count
         // 「엔빵해서 태오한테 보냄」 — 받는 이 하나만 댔으면 몇이 나눴는지 말하지 않았다 · 「커피랑 케이크」의 랑은 나눈 사람을 댄 말이 아니다

@@ -17,6 +17,8 @@ struct DoerReader {
     private static let nextDeed = 10
     /// 다음 일의 임자가 서는 낱말 수(「3만 원 주고 삼촌은 안 줬다」).
     private static let fewWords = 3
+    /// 꾸미는 일이나 든 값의 뒤를 이어 말하는지 보는 일의 수 — 일이 많은 긴 글에서도 일마다 드는 품이 같다.
+    private static let nextDeeds = 8
 
     let text: MoneyText
     let deeds: Deeds
@@ -102,13 +104,19 @@ struct DoerReader {
                 asked = asked ?? d
                 continue
             }
+            let later = near[(k + 1)...].prefix(Self.nextDeeds)
+            // 「환불 불가, 그래도 결제했어」 — 돌려받지 못한다는 말 뒤에 값을 치렀으면 그 일이 뜻을 정한다
+            if d.act == .idle, Rx.has(text[d.range], p.returnAsked), later.contains(where: { [.pay, .buy].contains($0.act) && !isUnreal($0) }) {
+                aside = aside ?? d
+                continue
+            }
             // 「산 운동화 환불받았어 · 보낸 3만 원 다시 받았어」 — 돌려받았다고 이어 말하면 앞의 꾸미는 일은 어떤 돈인지를 댄 것이다
-            if isModifying(d), near[(k + 1)...].contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) {
+            if isModifying(d), later.contains(where: { isReturn($0, of: d) && !isUnreal($0) && !isModifying($0) }) {
                 aside = aside ?? d
                 continue
             }
             // 「총 6만 원 들었는데 형이 냈다」 — 든 값을 말하고 낸 사람을 따로 말했다
-            if Rx.has(text[d.range], p.costIs), Rx.has(after, p.yet), near[(k + 1)...].contains(where: { [.pay, .give].contains($0.act) && doer(of: $0) == .other }) {
+            if Rx.has(text[d.range], p.costIs), Rx.has(after, p.yet), later.contains(where: { [.pay, .give].contains($0.act) && doer(of: $0) == .other }) {
                 aside = aside ?? d
                 continue
             }
@@ -136,7 +144,7 @@ struct DoerReader {
 
     private func judge(_ d: Deed, _ who: Who?, _ whom: Who?) -> Verdict {
         guard d.act.moves else { return .notMine }
-        if isAsked(d) { return who == .other ? .notMine : .mine(.unknown) }
+        if isAsked(d) { return who == .other || isWeighed(d) ? .notMine : .mine(.unknown) }
         let isHeard = Rx.has(text.after(d.at), p.hearsay)
         if d.act == .regain, Rx.has(text.after(d.range.upperBound), p.refunds) {
             // 「가게가 나한테 3만 원 환불해 줬다」 · 「손님한테 3만 원 환불해 줬다」 — 돌려준 사람과 돌려받은 사람을 말했다

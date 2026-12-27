@@ -68,6 +68,8 @@ extension PeopleReader {
         guard let end = word.last.map(String.init), let last = word.dropLast().last else { return false }
         let base = String(word.dropLast()), isClosed = Hangul.hasFinal(last)
         if end == (isClosed ? w.calling : w.caseOpen.first) { return w.namesToo.contains(base) || isFullName(base, w) }
+        // 「현미경은 · 유정란은」 — 물건은 산 것으로도 이렇게 선다
+        if w.notName.contains(base) { return false }
         // 「신청하는」의 「신청」처럼 낱말 뒤에 「하」가 붙은 꼴은 이름이 아니다
         let stem = String(base.dropLast())
         return end == (isClosed ? w.after.first : w.caseOpen.dropFirst().first) && isFullName(base, w) && !w.namesToo.contains(base) && !w.actions.contains(stem) && !w.notName.contains(stem)

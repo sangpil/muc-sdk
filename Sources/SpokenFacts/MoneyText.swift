@@ -39,6 +39,8 @@ struct MoneyText {
     let words: FactWords
     /// 글자마다 그 글자가 든 낱말의 자리 — 낱말의 글자가 아니면 빈 자리다. 한 번 훑어 든다(띄어 쓰지 않은 긴 글에서 자리마다 다시 훑지 않는다).
     private let runs: [Range<Int>]
+    /// 문장이 끝나는 글자의 자리 — 앞에서부터다.
+    private let ends: [Int]
     var p: FactWords.Patterns { words.patterns }
 
     init(_ sentence: String, words: FactWords) {
@@ -46,6 +48,7 @@ struct MoneyText {
         c = Array(s)
         self.words = words
         runs = Self.runs(c)
+        ends = c.indices.filter { [c] in Sentence.ends(c, $0) }
     }
 
     private static func runs(_ c: [Character]) -> [Range<Int>] {
@@ -76,10 +79,12 @@ struct MoneyText {
 
     /// `i` 가 든 문장.
     func sentence(_ i: Int) -> Range<Int> {
-        var from = min(i, c.count), to = from
-        while from > 0, !Sentence.ends(c, from - 1) { from -= 1 }
-        while to < c.count, !Sentence.ends(c, to) { to += 1 }
-        return from..<to
+        var low = 0, high = ends.count
+        while low < high {
+            let mid = (low + high) / 2
+            if ends[mid] < i { low = mid + 1 } else { high = mid }
+        }
+        return (low > 0 ? ends[low - 1] + 1 : 0)..<(low < ends.count ? ends[low] : c.count)
     }
 
     /// `end` 에서 끝난 금액이 값표인가(「…짜리」).
