@@ -1,4 +1,5 @@
 import Foundation
+import SpokenBase
 
 /// 글자의 차례로 본 문장 — 돈과 사람을 읽는 두 손이 같은 자리에서 문장을 끊는다.
 enum Sentence {

@@ -146,17 +146,7 @@ struct Words: Decodable, Sendable {
     /// 수 낱말 → 수 — 숫자 · 한 낱말(「열」 · 「이」 · 「하나」) · 겹수(「열두」 · 「스물한」 · 「십이」 · 「이천팔십」). 그 밖은 nil.
     func number(_ s: String) -> Int? { Int(s) ?? NumberWords.shared.native(s) ?? sino(s) }
     /// 한자어 수(만보다 작은 것) → 수.
-    private func sino(_ s: String) -> Int? {
-        var total = 0, digit: Int?, place = Int.max
-        for c in s {
-            if let p = NumberWords.shared.sinoPlaces[String(c)] {
-                guard p < place else { return nil }
-                total += (digit ?? 1) * p
-                (digit, place) = (nil, p)
-            } else if digit == nil, let n = sinoCount[String(c)] { digit = n } else { return nil }
-        }
-        return s.isEmpty ? nil : total + (digit ?? 0)
-    }
+    private func sino(_ s: String) -> Int? { NumeralStack(word: s).flatMap { $0.hasGroup ? nil : $0.value.map { Int($0) } } }
 
     /// 이 모듈의 자원 자리(번들 `muc-sdk_SpokenTime` 안).
     static var resourceURL: URL? { Bundle.module.url(forResource: "words", withExtension: "json") }
