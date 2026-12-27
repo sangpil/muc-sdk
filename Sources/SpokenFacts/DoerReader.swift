@@ -51,13 +51,17 @@ struct DoerReader {
         return back.map { (judged($0) == .mine(.outgoing) || $0.act == .repay && judged($0) == .mine(.unknown)) && isBack($0, to: d) } ?? false ? .mine(.outgoing) : v
     }
 
-    /// 그 자리에서 `named`(값을 매긴 물건이나 단위)를 대며 내가 사고 치렀다고 말한 일의 뜻 — 없으면 nil.
-    func ownPaying(in area: Range<Int>, of named: [String]) -> Verdict? {
+    /// 그 자리에서 값을 매긴 것(`name` 을 이르거나 `unit` 으로 센 것)을 대며 내가 사고 치렀다고 말한 일의 뜻 — 없으면 nil.
+    func ownPaying(in area: Range<Int>, naming name: String?, unit: String) -> Verdict? {
         var from = area.lowerBound
         for d in deeds.said(in: area) {
-            let said = text[from..<max(from, d.at)]
+            let said = text[from..<max(from, d.at)].split(whereSeparator: \.isWhitespace).map(String.init)
             from = max(from, d.range.upperBound)
-            if [.pay, .buy].contains(d.act), named.contains(where: said.contains), !isUnreal(d), doer(of: d) == .me { return .mine(d.act.mine) }
+            // 단위는 수 뒤에 선 낱말만이다 — 「매장」의 「장」은 센 것이 아니다
+            let isNamed = said.indices.contains { i in
+                name.map(said[i].hasPrefix) == true || i > 0 && said[i].hasPrefix(unit) && (NumberWords.shared.native(said[i - 1]) ?? Int(said[i - 1])) != nil
+            }
+            if [.pay, .buy].contains(d.act), isNamed, !isUnreal(d), doer(of: d) == .me { return .mine(d.act.mine) }
         }
         return nil
     }
