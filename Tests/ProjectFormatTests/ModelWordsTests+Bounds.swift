@@ -75,7 +75,7 @@ extension ModelWordsTests {
 
     @Test("긴 말 · 긴 이름은 접기 앞에서 거른다 — 결합 글자가 이어진 글이 같은 크기의 보통 글만큼만 든다")
     func longTextIsJudgedBeforeFolding() throws {
-        let stacked = "a" + String(repeating: "\u{301}\u{316}", count: 250_000)
+        let stacked = "a" + String(repeating: "\u{301}\u{316}", count: 25_000)   // 상한을 크게 넘되, 거르지 않는 읽기도 곧 끝나 빨강이 되는 길이
         let plain = String(repeating: "a", count: stacked.utf8.count)
         func read(_ long: String) throws {   // 읽기도 안에서 잰다
             let table = try ModelWords(data: Data(#"{"version":1,"models":{"m":{"words":{"x":["\#(long)","ab"]}}}}"#.utf8))
