@@ -10,21 +10,13 @@ struct PeopleReader {
     /// 받침 ㄴ 의 차례.
     private static let nieun = 4
 
-    struct Word {
-        let text: String
-        /// 바로 뒤에 쉼표가 섰다 — 벌여 놓는 말이다.
-        var comma = false
-        /// 바로 뒤에서 문장이 끝났다.
-        var stop = false
-    }
-
     /// 낱말마다 한 번만 읽는 토씨와 사람 낱말 — 여러 손이 거듭 묻는다.
     private final class Kept {
         var parts: [Int: (base: String, with: String?)] = [:]
         var kin: [Int: (word: String, marked: Bool)?] = [:]
     }
 
-    let said: [Word]
+    let said: [SpokenWord]
     let words: FactWords
     private let kept = Kept()
     var p: FactWords.Patterns { words.patterns }
@@ -32,9 +24,9 @@ struct PeopleReader {
 
     init(_ sentence: String, words: FactWords = .shared) {
         self.words = words
-        var out: [Word] = [], held = ""
+        var out: [SpokenWord] = [], held = ""
         func close() {
-            if !held.isEmpty { out.append(Word(text: held)) }
+            if !held.isEmpty { out.append(SpokenWord(text: held)) }
             held = ""
         }
         let c = Array(Hangul.composed(sentence))
@@ -236,14 +228,9 @@ struct PeopleReader {
 
     /// 「가은, 재윤, 시후랑」 — 상대 토씨가 붙은 이름 앞에 쉼표로 벌여 놓은 이름들. 하나뿐이면 「이」를 붙여 부른 이름만이다(「여울이, 지훈이한테」 — 「맑음, 지훈이랑」의 맑음은 아니다).
     private func listed(before i: Int) -> [(Int, String)] {
-        var out: [(Int, String)] = [], n = 0, j = i - 1, isCalled = false
-        while j >= 0, n < Self.list, said[j].comma, !said[j].stop {
-            let word = Self.called(said[j].text, w)
-            if isTitledName(word) { out.append((j, word)) } else if !isKin(said[j].text) { break }
-            isCalled = isCalled || Self.isCalledName(said[j].text, w)
-            (n, j) = (n + 1, j - 1)
-        }
-        return n >= 2 || isCalled ? out : []
+        let row = said.row(from: i - 1, step: -1, most: Self.list) { isTitledName(Self.called($0, w)) || isKin($0) }
+        guard row.count >= 2 || row.contains(where: { Self.isCalledName(said[$0].text, w) }) else { return [] }
+        return row.map { ($0, Self.called(said[$0].text, w)) }.filter { isTitledName($0.1) }
     }
 
     /// 「이」를 붙여 부른 이름에 토씨가 붙은 것(「지훈이가 · 수진이는」) — 받침으로 끝난 이름씨에는 이 꼴이 서지 않는다.

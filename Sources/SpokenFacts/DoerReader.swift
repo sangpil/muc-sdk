@@ -288,7 +288,7 @@ struct DoerReader {
     }
 
     /// 임자를 찾아 지나는 말을 적는다 — 마디가 끊겨 더 거슬러 보지 않으면 false.
-    private func pass(_ w: MoneyText.Word, _ act: Act, isHonored: Bool, isNext: Bool, from start: Int?, _ passed: inout Passed) -> Bool {
+    private func pass(_ w: SpokenWord, _ act: Act, isHonored: Bool, isNext: Bool, from start: Int?, _ passed: inout Passed) -> Bool {
         // 「기념일이라고 책 사라며 3만 원 줬다」 — 쓸 곳을 시킨 사람이 준 사람이다
         if act == .give, Rx.has(w.text, p.bids) { passed.isBid = true }
         if Rx.has(w.text, p.asks) {
@@ -316,7 +316,7 @@ struct DoerReader {
     }
 
     /// 띄어 쓴 「빌려 간」의 간인가 — 앞말과 한 풀이말이니 앞말의 일이다.
-    private func gone(_ w: MoneyText.Word) -> Deed? {
+    private func gone(_ w: SpokenWord) -> Deed? {
         guard Rx.has(w.text, p.gone), let front = text.wordsBefore(w.range.lowerBound).first else { return nil }
         return deeds.said(in: front.range).first
     }
@@ -370,7 +370,7 @@ struct DoerReader {
     }
 
     /// 이름을 댄 사람만큼의 수를 말한 임자인가(「태호, 준기, 성훈 셋이 모아서」) — 나는 들지 않았다(「민수랑 지현이랑 셋이」에는 들었다).
-    private func isWholeRow(_ w: MoneyText.Word) -> Bool {
+    private func isWholeRow(_ w: SpokenWord) -> Bool {
         guard let n = Rx.groups(w.text, p.counted)?.first, let count = NumberWords.shared.native(n) ?? Int(n), count > 1 else { return false }
         return PeopleReader(text.lead(to: w.range.lowerBound, from: 0), words: text.words).lastRow() == count
     }
