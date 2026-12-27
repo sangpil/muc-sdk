@@ -55,6 +55,8 @@ import Testing
         Said("내일모레가 서른이다", "ask:noExpression"),
         Said("내일모레면 나도 마흔 줄이다", "ask:noExpression"),
         Said("내일은 없다고 생각하며 놀았다", "ask:noExpression"),
+        Said("잔칫집에서 정말 내일은 없다는 듯이 먹었다", "ask:noExpression"),
+        Said("어제 내일은 없는 것처럼 놀았다", "2040-10-09..2040-10-09 exact relative none"),
         Said("이모레시피대로 끓였다", "ask:noExpression"),
         Said("부담주는 말을 들었다", "ask:noExpression"),
         Said("세금을 낼 때 줄을 섰다", "ask:noExpression"),
