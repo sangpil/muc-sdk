@@ -42,8 +42,8 @@ struct PieceReader {
         for j in said.indices.dropFirst(at + 1) where said[j] == thingName {
             guard let found = count(from: j + 1), found.at <= j + 2 else { continue }
             if j == at + 1, words.people.with.contains(where: said[at].hasSuffix) { return .unclear }
-            // 「두 잔 샀고 커피 한 잔 더 샀다」 — 더 산 것까지 합쳐야 한다(「커피 한 잔은 더 뜨거웠다」는 산 말이 아니다)
-            if said.indices.contains(found.at + 1), Rx.has(said[found.at + 1], words.patterns.more), !said.indices.contains(found.at + 2) || Rx.has(said[found.at + 2], words.patterns.addedBuy) { return .unclear }
+            // 「두 잔 샀고 커피 한 잔 더 샀다」 — 더 산 것까지 합쳐야 한다(「커피 한 잔은 더 뜨거웠다」는 그 한 잔을 이르는 말이다)
+            if said.indices.contains(found.at + 1), Rx.has(said[found.at + 1], words.patterns.more), !Rx.has(said[found.at], words.patterns.pieceTold) { return .unclear }
             let isOthers = said[..<at].contains { PeopleReader.subjectWord($0, words.people) != nil }
             // 「나는 커피 한 잔 · 커피 한 잔은 내가」
             let isMine = said[max(0, j - 2)..<min(said.count, found.at + 3)].contains { Rx.has($0, words.patterns.meDoer) }

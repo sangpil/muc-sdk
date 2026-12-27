@@ -325,6 +325,8 @@ struct RoleReader {
     func isAnotherCost(_ k: Int) -> Bool {
         guard isCost(k) else { return false }
         let gap = text[said[k - 1].rest]
+        // 「리터당 1,700원인데 가득 넣고 주유비 6만 원 냈어」는 그 값으로 산 것의 비용이고, 「1,700원이라 주유는 안 했고 주차비 5천 원 냈어」는 치른 것이 그것뿐이다
+        if Rx.has(gap, p.balked) || Rx.has(text[said[k - 1].amount.range.upperBound..<said[k].amount.range.lowerBound], p.fuelCost) { return false }
         return words(gap).dropFirst(gap.first?.isWhitespace == false ? 1 : 0).contains { Rx.has($0, p.joins) || Rx.has($0, p.clauseEnd) }
     }
 

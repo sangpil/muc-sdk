@@ -67,7 +67,7 @@ extension RoleReader {
     private func counts(_ part: String, unit: String, used: Bool = false) -> [Double] {
         let one = measure(unit)
         return Rx.all(part, p.packAgain).compactMap { r in
-            guard let g = Rx.groups(String(part[r]), p.packAgain), g.count > 1, let n = Self.size(g[0]), !used || Rx.has(String(part[r.upperBound...].prefix(MoneyText.reach)), p.usedAfter) else { return nil }
+            guard let g = Rx.groups(String(part[r]), p.packAgain), g.count > 1, let n = Self.size(g[0]), !used || isUsed(String(part[r.upperBound...].prefix(MoneyText.reach)), measure(g[1])) else { return nil }
             if let one, let other = measure(g[1]) { return one.family == other.family ? n * other.size / one.size : nil }
             return g[1] == unit ? n : nil
         }
@@ -76,18 +76,15 @@ extension RoleReader {
 
 /// 문장마다 한 번만 찾는 자리 — 남들끼리의 일을 이른 말 · 내 돈이 아니라는 말의 처음.
 final class Disowned {
-    struct Found { let others: [Range<Int>], notMine: Int? }
+    /// `others` 는 꼴마다 앞에서부터 벌인 자리다.
+    struct Found { let others: [[Range<Int>]], notMine: Int? }
     private var known: [Range<Int>: Found] = [:]
 
     func found(in whole: Range<Int>, of text: MoneyText) -> Found {
         if let found = known[whole] { return found }
         let part = text[whole], p = text.p
-        func place(_ r: Range<String.Index>) -> Range<Int> {
-            let from = whole.lowerBound + part.distance(from: part.startIndex, to: r.lowerBound)
-            return from..<(from + part.distance(from: r.lowerBound, to: r.upperBound))
-        }
-        let others = Rx.has(part, p.firstPerson) ? [] : [p.amongThem, p.watched].flatMap { Rx.all(part, $0).map(place) }
-        let out = Found(others: others, notMine: Rx.first(part, p.notMyMoney).map { place($0.range).lowerBound })
+        let others = Rx.has(part, p.firstPerson) ? [] : [p.amongThem, p.watched].map { text.places($0, in: whole) }.filter { !$0.isEmpty }
+        let out = Found(others: others, notMine: Rx.first(part, p.notMyMoney).map { whole.lowerBound + part.distance(from: part.startIndex, to: $0.range.lowerBound) })
         known[whole] = out
         return out
     }
@@ -98,7 +95,7 @@ extension DirectionReader {
     func isDisowned(_ amount: Range<Int>?) -> Bool {
         let whole = amount.map { text.sentence($0.lowerBound) } ?? 0..<text.c.count, found = disowned.found(in: whole, of: text)
         guard let amount else { return !found.others.isEmpty || found.notMine != nil }
-        if found.others.contains(where: { isTied($0, amount) }) { return true }
+        if found.others.contains(where: { nearest(amount, in: $0).contains { isTied($0, amount) } }) { return true }
         guard let from = found.notMine else { return false }
         // 「법카는 내 돈은 아닌데 이건 내가 만 원 냈어」 — 앞의 말은 딴 돈의 것이다
         if from < amount.lowerBound { return !Rx.has(text[from..<amount.lowerBound], text.p.meAgain) }
@@ -109,8 +106,29 @@ extension DirectionReader {
 
     /// 남들끼리의 일을 이른 말이 금액과 같은 마디의 것인가 — 「애들이 지들끼리 영화 본대서 5만 원 줬어」의 끼리는 까닭 마디의 말이고, 「3만 원 냈고 걔네끼리 걸어갔어」의 끼리는 딴 일이다.
     private func isTied(_ r: Range<Int>, _ amount: Range<Int>) -> Bool {
-        // 「지들끼리 놀다가 3만 원 달래서 줬어」 — 달라고 한 이들과 준 사람이 다르다
-        if r.upperBound <= amount.lowerBound { return !Rx.has(text[r.upperBound..<amount.lowerBound], text.p.clauseBreak) && !Rx.has(text.after(amount.upperBound), text.p.called) }
-        return r.lowerBound < amount.upperBound || !Rx.has(text[amount.upperBound..<r.lowerBound], text.p.clauseLeft)
+        let isFirst = r.upperBound <= amount.lowerBound, p = text.p
+        guard isFirst || r.lowerBound >= amount.upperBound else { return true }
+        let between = isFirst ? r.upperBound..<amount.lowerBound : amount.upperBound..<r.lowerBound, gap = text[between]
+        guard between.count <= Self.farthest else { return false }
+        if isFirst {
+            let after = text.after(amount.upperBound)
+            // 「지들끼리 놀다가 3만 원 달래서 줬어」 — 달라고 한 이들과 준 사람이 다르다 · 「지들끼리 모여서 5만 원씩 냈어」의 「…서」는 그들이 이어 한 일이고, 「잘 놀아서 5만 원 줬어」의 것은 내가 준 까닭이다
+            return !Rx.has(gap, p.clauseBreak) && !Rx.has(after, p.called) && !(Rx.has(gap, p.causeBreak) && Rx.has(after, p.handedNext))
+        }
+        // 「회비 5만 원인데 걔네끼리 결제했어」 — 값만 말했으면 뒤의 일이 그 값의 것이다
+        return !Rx.has(String(gap[(Rx.first(gap, p.statedGap)?.range.upperBound ?? gap.startIndex)...]), p.clauseLeft)
+    }
+
+    /// 금액과 한 마디로 볼 수 있는 가장 먼 사이 — 더 멀면 딴 일이다. 긴 글에서도 금액마다 드는 품이 같다.
+    private static var farthest: Int { 5 * MoneyText.reach }
+
+    /// 금액에 가장 가까운 앞뒤의 자리 — 더 먼 것은 그 사이에 이 자리들의 사이가 들어 마디가 먼저 끊긴다. `places` 는 앞에서부터 벌인 자리다.
+    private func nearest(_ amount: Range<Int>, in places: [Range<Int>]) -> ArraySlice<Range<Int>> {
+        var low = 0, high = places.count
+        while low < high {
+            let mid = (low + high) / 2
+            if places[mid].lowerBound < amount.upperBound { low = mid + 1 } else { high = mid }
+        }
+        return places[max(0, low - 1)..<min(places.count, low + 1)]
     }
 }

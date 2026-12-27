@@ -20,12 +20,16 @@ extension DoerReader {
         return to.map { Rx.has($0, p.me) ? .me : .other }
     }
 
-    /// 그 일과 같은 마디에서 댄 받는 이(「형이 나한테 3만 원 줬어, 동생한테도」의 나) — 대지 않았으면 nil.
+    /// 그 일과 같은 마디에서 댄 받는 이(「형이 나한테 3만 원 줬어, 동생한테도」의 나) — 대지 않았거나 꾸미는 말에 딸린 나이면(「나한테 있던 3만 원」) nil.
     private func receiver(near i: Int) -> Who? {
+        var isHand = false, next = ""
         for w in text.wordsBefore(i) {
-            if Rx.has(w.text, p.me) { return .me }
+            if isHand, PeopleReader.personWord(w.text, text.words.people) != nil { return .other }
+            isHand = Rx.has(w.text, p.inHand)
+            if Rx.has(w.text, p.me) { return [p.relative, p.heldByMe].contains { Rx.has(next, $0) } ? nil : .me }
             if Rx.has(w.text, p.toWhom) { return .other }
             if closes(w.text) { return nil }
+            next = w.text
         }
         return nil
     }
