@@ -51,6 +51,12 @@ import Testing
         "이거 어떻게 쓰는 거야?", "3만 원은 어떻게 쓰는 거야?", "5만 원 써야 해?", "5만 원 써도 돼?", "돈 3만 원 내야 하나",
     ]) func asked(_ s: String) { #expect(SpokenMoney.direction(s) == .unknown, "\(s)") }
 
+    /// 「3만」처럼 단위가 빠진 수는 치름이 바로 이어져도 셈 이름 뒤에서는 값이 아니고, 전각 쉼표는 쉼표로 읽는다.
+    @Test(arguments: [
+        ("좋아요 3만 보냈다", nil), ("조회 수 3만 나왔다", nil), ("승객이 3만 냈다", 30_000), ("구독자 3만 넘어서 2만 원 썼다", 20_000),
+        ("1，234원 냈다", 1234), ("3，000원 냈다", 3000), ("3，4만 원 냈다", nil),
+    ] as [(String, Int?)]) func tallies(_ s: String, _ v: Int?) { #expect(SpokenMoney.amount(s) == v, "\(s)") }
+
     /// 내 돈이 남는 곁의 꼴 — 누가 갚고 받았는지와 받는 이가 어느 일의 것인지.
     @Test(arguments: [
         ("낮에 민수가 커피값 4천 원 갚았고 저녁엔 내가 민수한테 밥값 만 원 줬다", 4000, SpokenMoney.Direction.incoming), ("형이 받을 돈 5만 원 있었는데 혼자 갚았다", 50_000, .outgoing), ("3만 원 줬어, 나한테", 30_000, .incoming),

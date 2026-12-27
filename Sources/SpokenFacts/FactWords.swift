@@ -11,7 +11,7 @@ final class FactWords: Decodable, Sendable {
     final class Patterns: Decodable, Sendable {
         let end, particle, unitEnd, rough, nativeOne, native, number, numberEnd, numberTail, numberedNoun: String
         let vagueLead, rangeLead, placeLeadNumber, amid, rangeTail, wanting, wonWord, wonNoun, notMoney, otherUnit, unitAlone, spelledGap, isWord: String
-        let countLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
+        let countLead, tallyWord, tallyLead, costNoun, costLead, moneyLead, giftCost, tagged, jointly, listed, sideBySide, listMark, verbal, besides, thingGap: String
         let tag, paid, settled, resolved, won, used, resold, bought, sold, half, halfPaid, piece: String
         let pieceApart, pieceWord, pieceApartWord, sameUnit, anyUnit, pieceLead, pieceAside, amongWord, oneOf, butWord, notPiece, countedNoun, bundle, bundleOff, vagueCount, clauseStop: String
         /// 금액 뒤의 말이 이르는 뜻.
