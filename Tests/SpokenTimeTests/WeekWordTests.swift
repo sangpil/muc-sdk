@@ -19,7 +19,7 @@ extension CountedFromEventTests {
     @Test(arguments: [
         ("지난 일주 전에 만났다", "2096-10-03..2096-10-03 exact relative none"),
         ("시험 일주 전에 감기에 걸렸다", "2096-10-03..2096-10-03 exact relative none"),
-        ("딱 일주 뒤에 연락했다", "2096-10-17..2096-10-17 exact relative none"),
+        ("딱 일주 뒤에 연락한다", "2096-10-17..2096-10-17 exact relative none"),
         ("일주 전에 다녀왔다", "2096-10-03..2096-10-03 exact relative none"),
         ("엄마랑 일주 전에 다녀왔다", "2096-10-03..2096-10-03 exact relative none"),
         ("제주에서 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
@@ -43,7 +43,7 @@ extension CountedFromEventTests {
         ("아빠 일주 전에 수술했어", "2096-10-03..2096-10-03 exact relative none"),
         ("동생이 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
         ("서울은 일주 전에 다녀왔다", "2096-10-03..2096-10-03 exact relative none"),
-        ("힘들었지만 일주 뒤에 나았다", "2096-10-17..2096-10-17 exact relative none"),
+        ("힘들지만 일주 뒤에 낫는다", "2096-10-17..2096-10-17 exact relative none"),
         ("늦었지만 이주 전에 냈다", "2096-09-26..2096-09-26 exact relative none"),
         ("나만 일주 전에 왔다", "2096-10-03..2096-10-03 exact relative none"),
     ])

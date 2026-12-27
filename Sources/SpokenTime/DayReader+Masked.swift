@@ -25,7 +25,7 @@ extension DayReader {
         // 붙여 쓴 「친구십년」 · 「입사십년」은 낱말과 수를 띄운다(맨 뒤에서 그 빈칸을 가른다)
         s = Rx.replacing(s, p.splitGlued, with: " ")
         s = Rx.replacing(Rx.replacing(s, p.joinNative, with: "$1"), p.joinSino, with: "$1$2$3")
-        for (name, pattern) in [("quoted", p.quoted), ("otherCeremony", p.otherCeremony), ("hangingVerb", p.hangingVerb), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun)]
+        for (name, pattern) in [("quoted", p.quoted), ("otherCeremony", p.otherCeremony), ("hangingVerb", p.hangingVerb), ("namedTime", p.namedTime), ("yearsCount", p.yearsCount), ("daysTogether", p.daysTogether), ("bornInMonth", p.bornInMonth), ("ageApart", p.ageApart), ("weekNoun", p.weekNoun), ("statedVague", p.statedVague)]
         where words.may(name, s) { s = Rx.replacing(s, pattern, with: " " + SpanReader.gap + " ") }
         if words.may("weekTouching", s) { s = touchingWeek(s, p) }
         if words.may("ageEach", s) { s = eachAge(s, p) }

@@ -70,7 +70,7 @@ extension SpanReader {
             let joined = walk.left.map { !$0.loose && !s[$0.spot.upperBound..<step.spot.lowerBound].split(separator: " ").contains { closes($0) } } ?? false
             guard let at = walk.origin else {
                 // 말한 때가 있는데 가장 가까운 앞 일의 날을 모르면 지난 일의 거리를 지금에서 읽지 않는다
-                let rest = s[step.spot.upperBound...], hides = walk.lost && !walk.times.isEmpty && linkedTail(rest) == .past || direction == .past && saysPastTime(after: rest, now: now)
+                let rest = s[step.spot.upperBound...], hides = walk.lost && !walk.times.isEmpty && linkedTail(rest) == .past || direction == .past && (strays(step, s[..<step.spot.lowerBound], rest) || saysPastTime(after: rest, now: now))
                 walk.left = hides ? nil : step
                 if hides { walk.edits.append((step.spot, SpanReader.hole)) }
                 continue
@@ -199,6 +199,9 @@ extension SpanReader {
         if Rx.has(String(rest.prefix(8)), p.stepEnd) {
             return gap.coming || linkedTail(rest) != .past ? .unread : gap.closed || at.event || at.mark != nil && !opensRange(gap.between) ? .until : gap.deed != nil ? .said : .unread
         }
+        if let base = stated(step, at, gap) { return base }
+        // 쉼표로 끊은 때는 뒤에 말한 일의 때다 — 제 사건에서 센 거리(「2080년 3월, 입사한 지 두 달 만에 그만뒀다」)는 그 때에서 세지 않는다
+        if !gap.closed, Rx.has(String(s[at.piece.lowerBound..<step.spot.lowerBound].suffix(SpanReader.tailReach)), p.wholeTime) { return .said }
         if let bar = barred(s, step, at, gap) ?? (gap.first == gap.today && !gap.happens && Rx.strip(gap.between).hasSuffix(words.from) ? .unread : nil) { return bar }
         if namesTheDay(s, from: at.piece.upperBound, to: step.spot.upperBound) { return .said }
         // 「두 달 뒤가 아니라 …」의 거리는 이 글의 일의 때가 아니다
@@ -215,6 +218,21 @@ extension SpanReader {
         // 「사흘 동안 일했고 이틀 뒤」는 그 동안이 끝난 날에서 센다 — 그 날을 말하지 않았다(「10년 동안 다닌 회사를 그만뒀고」의 동안은 그 회사의 것이다)
         if Rx.all(gap.between, p.stepLength).contains(where: { !belongsToNoun(String(gap.between[$0.upperBound...])) }) { return .said }
         return decided(s, step, at, gap, beside: beside, context)
+    }
+
+    /// 밝혀 말한 셀 자리면 그 가름 — 「A로부터 · A에서 · A 기준으로 · A보다」 바로 뒤의 거리는 A 에서 센다. A 가 오늘이면 「지금으로부터」와 같고,
+    ///   그 거리가 이 글의 일의 때가 아니거나(「어제로부터 1년 전에 산 …」) 하루가 아닌 때와 견준 것(「작년보다 사흘 뒤에」)이면 날을 모른다.
+    private func stated(_ step: Step, _ at: Origin, _ gap: Gap) -> Verdict? {
+        guard let a = at.span else { return nil }
+        let today = a.from == gap.today && a.to == gap.today
+        if Rx.has(gap.between, p.statedBase) {
+            if today { return .now }
+            let why = aside(gap.rest, before: gap.between), wide = a.from != a.to && Rx.has(gap.between, p.statedCompare)
+            return wide || step.total == nil || why == .noun || why == .unreal ? .unknown : .count
+        }
+        // 「오늘부터 1년 전에 만났다」는 오늘에서 세고, 「오늘부터 1년 전 일기를 읽기 시작했다」의 오늘은 시작한 때다
+        guard today, step.pointing, !step.calendar, Rx.has(gap.between, p.statedToday) else { return nil }
+        return Rx.has(String(gap.rest.prefix(8)), p.eventTime) && aside(gap.rest) == nil ? .now : .unread
     }
 
     /// 지금에서 센 것과 같은 거리인가 — 오늘에서 센 것 · 오늘이 든 때(「오늘 · 올해」)는 뒤가 지난 일일 때만 센다(지난 일의 글에서 이 글의 일이 아닌 거리는 그 때 그대로다) · 지금에서 세어도 앞의 때보다 뒤인 나란한 앞일.
@@ -293,6 +311,14 @@ extension SpanReader {
     private func reunites(_ rest: Substring) -> Bool {
         let s = tail(rest).text
         return Rx.has(s, p.reunion) && !Rx.has(s, p.firstMeeting)
+    }
+    /// 셀 자리를 말하지 않은 지난 일의 거리인가(「차를 샀는데 일주일 뒤에 팔았다」 · 「그 사흘 전에 만났다」) — 지금에서 세면 그 일의 날이 아니다.
+    ///   제 때를 지닌 지금 꼴의 마디(「일주일 뒤가 시험인데 공부를 안 했다」)와 옮긴 끝(「한 달 뒤로 미뤘다」)은 지금에서 센 앞날이고, 「결혼부터 두 달 뒤에」는 그 사건의 날을 묻는다.
+    private func strays(_ step: Step, _ head: Substring, _ rest: Substring) -> Bool {
+        guard step.total != nil, !step.calendar, !step.again, !Rx.has(String(rest.prefix(12)), p.keepsAhead), ![p.eventFrom, p.stepNow].contains(where: { Rx.has(String(head.suffix(SpanReader.near)), $0) }),
+              linkedTail(rest) == .past, saysPast(after: rest), aside(rest) == nil else { return false }
+        let first = SpanReader.afterParticle(tail(rest).text).map { $0.trimmingCharacters(in: .punctuationCharacters) }.first { closes($0) || Rx.has($0, p.ownTense) }
+        return first.map { SpanReader.pastPredicate($0) || !Rx.has($0, p.ownTense) } ?? true
     }
     /// 이 문장의 뒤에 지난 일의 때를 따로 말했는가 — 날을 낼 수 없는 앞 거리(「며칠 전에」)도 때다.
     private func saysPastTime(after rest: Substring, now: Date) -> Bool {

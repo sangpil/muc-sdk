@@ -61,7 +61,7 @@ extension SaidTimesTests {
             ("countedNoun", p.countedNoun, ["이사 사흘 전", "입사 3개월 후", "결혼 세 달 뒤", "결혼 세 달 만에", "결혼 세 달 안에", "결혼 세 달 이내"]),
             ("countedYears", p.countedYears, ["결혼 10주년", "결혼 십 주년이 되던 해"]),
             ("stepAfter", p.stepAfter, ["두 달 뒤", "사흘 후", "3년 만에", "두 달이 지나", "두 달 지난 무렵", "사흘 지났을 때", "두 달이 흘러", "두 달 흐르고", "3년 넘어서", "사흘 있다가", "열흘 되던 날", "1년 된 날"]),
-            ("stepBefore", p.stepBefore, ["그 이틀 전에", "그때보다 사흘 앞서"]), ("stepNamed", p.stepNamed, ["이튿날", "다음 날", "이듬해", "전날", "전해에", "전 해에"]),
+            ("stepBefore", p.stepBefore, ["그 이틀 전에", "그때보다 사흘 앞서", "오늘로부터 이틀 전에", "어제에서 이틀 전에", "3월 5일 기준으로 이틀 전에", "모레 날짜로 이틀 전에", "그제보다 이틀 전에"]), ("statedVague", p.statedVague, ["오늘로부터 며칠 전에", "어제에서 얼마 뒤에", "오늘 기준으로 몇 날 전에", "모레로부터 한참 뒤에"]), ("stepNamed", p.stepNamed, ["이튿날", "다음 날", "이듬해", "전날", "전해에", "전 해에"]),
             ("weekTouching", p.weekTouching, ["섬 일주 후", "세계 일주 후", "제주로 이주 뒤", "서울 이주 안에"]),
             ("fromNow", p.fromNow, ["두 달 뒤", "3일 전", "1년 후"]), ("withinNow", p.withinNow, ["두 달 안에", "3일 이내"]),
             ("agoMonth", p.agoMonth, ["4년 전 5월", "2년 뒤 3월", "1년 후 1월"]),

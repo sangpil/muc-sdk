@@ -28,7 +28,7 @@ import Testing
         #expect(reading(sentence) == expect, "\(sentence)")
     }
 
-    /// 앞 마디에 말한 때가 없으면 뒤가 무엇이든 답이 달라지지 않는다 — 앞 사건의 날을 묻거나 · 때를 내지 않거나 · 지금에서 센다.
+    /// 앞 마디에 말한 때가 없으면 — 앞 사건의 날을 묻거나 · 일어난 일이면 때를 내지 않거나 · 아직 오지 않은 때면 지금에서 센다.
     @Test(arguments: [
         ("이사했는데 두 달 뒤에 갈 걸 그랬어", "ask:needsAnchor:move"),
         ("일주일 뒤에 나온 결과가 좋았다", "2096-10-17..2096-10-17 exact relative none"),
@@ -38,8 +38,8 @@ import Testing
         ("한 달 뒤에 갔으면 좋았을 텐데", "2096-11-01..2096-11-30 month relative none"),
         ("두 달 뒤에 본 걸 기억한다", "2096-12-01..2096-12-31 month relative none"),
         ("한 달 뒤에 간 곳", "2096-11-01..2096-11-30 month relative none"),
-        ("한 달 뒤에 간 곳이 좋았다", "2096-11-01..2096-11-30 month relative none"),
-        ("이사하기로 했고 실제로 두 달 뒤에 갔다", "2096-12-01..2096-12-31 month relative none"),
+        ("한 달 뒤에 간 곳이 좋았다", "ask:noExpression"),
+        ("이사하기로 했고 실제로 두 달 뒤에 갔다", "ask:noExpression"),
         ("그로부터 세 달 뒤에 이사했다", "ask:noExpression"),
         ("결혼하고 두 달 뒤에 이사했다", "ask:needsAnchor:wedding"),
         ("작년에 만난 친구와 결혼하고 세 달 뒤에 이사했다", "ask:needsAnchor:wedding"),

@@ -311,7 +311,7 @@ extension SaidTimesTests {
         Said("5월 3일보다 8일에 바빴다", "2040-05-08..2040-05-08 exact absolute none"),
         Said("5월 3일보다 8일 더 걸렸다", "ask:noExpression"),
         Said("5월 3일보다 8일이나 늦었다", "ask:noExpression"),
-        Said("5월 3일보다 8일쯤 일찍 끝났다", "ask:noExpression"),
+        Said("5월 3일보다 8일쯤 일찍 끝났다", "2040-04-25..2040-04-25 exact relative soft"),
         Said("작년은 5월보다 나았다", "2039-01-01..2039-12-31 year relative none"),
         Said("작년은 5월보다 7월이 더웠다", "2039-07-01..2039-07-31 month relative none"),
         Said("어릴 때보다 키가 컸다", "ask:noExpression", in: "born", now: later),

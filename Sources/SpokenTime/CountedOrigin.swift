@@ -70,7 +70,8 @@ extension SpanReader {
     /// 토막 하나에서 본 것 — 때 · 기록의 사건 · 이미 센 토막 가운데 가장 가까운 것 · 하나도 없으면 생년으로 읽는 때(나이 · 학년). `touching` = 토막의 끝에 거리가 선다.
     private func sight(_ near: Substring, touching: Bool, after known: S?, now: Date, context: SpokenReading.Context) -> Sighting? {
         guard near.contains(where: SpanReader.isSaid) else { return nil }
-        let w = Window(near), said = saidTimes(w.text, now: now, after: known), times = said.map { w.piece($0.parts.first!.lowerBound..<$0.parts.last!.upperBound) }
+        // 거리에 맞닿은 「A보다」의 A 는 견주는 때가 아니라 셀 자리다
+        let w = Window(near), body = touching ? Rx.replacing(w.text, p.comparedBase, with: "  ") : w.text, said = saidTimes(body, now: now, after: known), times = said.map { w.piece($0.parts.first!.lowerBound..<$0.parts.last!.upperBound) }
         let mark = w.chars.lastIndex { $0.unicodeScalars.contains(where: SpanReader.isMark) }
         if let found = eventSight(w, said.last, times, mark: mark, touching: touching, context) { return found }
         // 날을 내지 못한 토막(남의 사건에서 센 거리)이면 가장 가까운 앞 일의 날을 모른다

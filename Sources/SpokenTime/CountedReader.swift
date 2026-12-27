@@ -234,13 +234,13 @@ extension SpanReader {
     }
 
     /// 세지 않고 가릴 토막 — 셀 것이면 nil.
-    ///   말한 때가 곧 「N 되는 날」이면(`namesTheDay`) 거리만 가린다.
+    ///   말한 때가 곧 「N 되는 날」이거나(`namesTheDay`) 쉼표로 끊은 때면(「2080년 3월, 입사한 지 두 달 만에 그만뒀다」 — 뒤에 말한 일의 때다) 거리만 가린다.
     ///   말한 때가 있는데 거리가 이 글의 일이 일어난 때가 아니면(`aside`) 거리만 가린다 — 앞일의 글이면 지난 때를 가려 지금에서 읽게 한다.
     ///   앞날의 때에서 센 계획 · 맞닿아 센 날이 앞날인 것(「졸업한 지 50년 되는 해에 … 파내기로 했다」)은 그 때에서 센다.
     ///   지난 꼴로 이은 뒤가 앞일이면 앞 마디만 가려 지금에서 읽게 하고, 둘로 읽히면 센 거리까지 가려 때를 내지 않는다.
     private func hidden(_ s: String, _ found: Found, _ front: Front, _ after: LinkedTail, now: Date) -> Range<String.Index>? {
         let past = found.whole.upperBound
-        if let end = front.saidEnd, namesTheDay(s, from: end, to: past) { return front.head..<past }
+        if let end = front.saidEnd, namesTheDay(s, from: end, to: past) || Rx.has(String(s[front.start..<front.head]), p.wholeTime) { return front.head..<past }
         if let said = front.said, let why = aside(s[past...], before: String(s[front.start..<front.head])) {
             let coming = said.from > d(now), ahead = direction == .future && !coming && why != .unreal
             let counts = coming && why == .told || ahead && !Rx.has(String(s[found.lead]), p.pastLinkTail) && reaches(found, from: said, now: now)

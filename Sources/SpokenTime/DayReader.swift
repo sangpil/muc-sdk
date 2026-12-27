@@ -263,6 +263,8 @@ struct DayReader: Sendable, ZoneAnchored {
         }
         if let d = relativeSeason(t, now: now) { _ = groups(p.relativeSeason); return done(d, .circa) }
         // 앞일 + 수식 없는 계절 = 아직 끝나지 않은 가장 가까운 그 계절(오늘이 든 계절 포함 · 첫 달 1일)
+        //   거리에 맞닿은 계절(「4년 뒤 봄」)은 그 거리가 닿는 때의 것이다
+        if future, let far = words.reach(text, "fromNow", p.fromNow, where: { Rx.has(String(t.dropFirst($0.spot.upperBound)), p.reachSeason) }) { return counted(far, now: now) }
         if future, let s = seasonHit() {
             let today = noon(ny, nm, ymd(now).2)
             var y = ny - 1
