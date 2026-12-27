@@ -238,6 +238,7 @@ struct MoneyReader {
     /// 제 몫 — 여럿이 저마다 나에게 줬으면(「할머니랑 할아버지가 5만 원씩 주셨다」) 그 수를 곱하고, 받는 이의 수가 갈리면 nil.
     private func own(_ k: Int) -> Double? {
         if roles.isEitherWay(k) && doers.deed(in: said[k].about)?.act == .give || roles.bareCount(k) != nil || roles.isOtherwiseCounted(k) { return nil }
+        if let n = roles.paidForAll(k), let v = said[k].amount.value { return v * Double(n) }
         // 「한 명당 2만 원씩 셋한테 줬다」
         if let n = roles.handedOut(k), let v = said[k].amount.value { return v * Double(n) }
         return said[k].amount.value.map { $0 * Double(givers(k) ?? 1) }
@@ -261,7 +262,7 @@ struct MoneyReader {
         if Rx.has(roles.lead(k), p.dayRate), let missed = Rx.first(text[said[k].rest], p.missedDays), !Rx.has(String(text[said[k].rest][..<missed.range.lowerBound]), p.workedDays) { return nil }
         // 「한 장에 3천 원인데 누리가 두 장 사고 내가 한 장 샀어」
         if roles.isEach(k), case .bought(let n) = roles.mine(k) { return v * Double(n) }
-        if let n = roles.days(k) { return v * Double(n) }
+        if let n = roles.paidForAll(k) ?? roles.days(k) { return v * Double(n) }
         guard roles.isEach(k) else { return v * Double(roles.rounds(k) ?? 1) }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다
         let rest = text[said[k].rest], unit = roles.unit(k), isNear = unit != nil || Rx.has(rest, p.countNext)

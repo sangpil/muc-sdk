@@ -27,6 +27,14 @@ extension RoleReader {
 
     private func measure(_ name: String) -> FactWords.Measure? { text.words.measures.first { $0.names.contains(name) } }
 
+    /// 한 사람 값을 내가 몇 사람 몫까지 다 냈다고 말한 수(「인당 8천 원, 넷이 들어가면서 내가 다 냈어」) — 아니면 nil.
+    func paidForAll(_ k: Int) -> Int? {
+        guard said.count == 1, Rx.has(lead(k), p.perHead) else { return nil }
+        let sentence = text[text.sentence(said[k].about.lowerBound)]
+        guard Rx.has(sentence, p.allMine), let n = Rx.groups(sentence, p.crowd)?.first(where: { !$0.isEmpty }).flatMap(Self.count), n > 1 else { return nil }
+        return n
+    }
+
     /// 남이 산 것과 나란히 말한 내 것(「누리가 두 장 사고 내가 한 장 샀어 · 나는 안 샀어」) — 남을 함께 말하지 않았으면 nil.
     func mine(_ k: Int) -> PieceReader.Pieces.Mine? {
         let sentence = text[text.sentence(said[k].about.lowerBound)]
