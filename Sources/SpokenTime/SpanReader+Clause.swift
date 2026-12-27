@@ -27,7 +27,7 @@ extension SpanReader {
             let lo = solid[first], hi = solid[past - 1] + 1
             let s = sentence(lo)
             guard hi <= s.upperBound else { continue }   // 빈칸을 빼며 자모가 앞 글자에 붙으면 자리가 어긋난다 — 그 낱말은 건넌다
-            let after = String(chars[hi..<s.upperBound])
+            let after = String(chars[hi..<min(hi + SpanReader.tailReach, s.upperBound)])
             var end: Int?
             if let m = Rx.first(after, p.recurringModifies), !isTime(m.g[0], now: now) {
                 end = hi + after.distance(from: after.startIndex, to: m.range.upperBound)
@@ -35,7 +35,10 @@ extension SpanReader {
                 end = hi + after.distance(from: after.startIndex, to: m.range.upperBound)
                 loose = true
             }
-            guard let e = end else { spoken.append(s); continue }
+            guard let e = end else {
+                if spoken.last != s { spoken.append(s) }
+                continue
+            }
             hidden.append(lead(chars, lo, in: s)..<e)
         }
         if spoken.isEmpty {
@@ -71,8 +74,8 @@ extension SpanReader {
     func lead(_ chars: [Character], _ lo: Int, in s: Range<Int>) -> Int {
         var lo = lo
         for pattern in [p.numberLead, p.dateLead] {
-            let before = String(chars[s.lowerBound..<lo])
-            if let m = Rx.first(before, pattern) { lo = s.lowerBound + before.distance(from: before.startIndex, to: m.range.lowerBound) }
+            let from = max(s.lowerBound, lo - SpanReader.near), before = String(chars[from..<lo])
+            if let m = Rx.first(before, pattern) { lo = from + before.distance(from: before.startIndex, to: m.range.lowerBound) }
         }
         return lo
     }

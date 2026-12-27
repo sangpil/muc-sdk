@@ -233,11 +233,12 @@ extension SpanReader {
     /// 앞의 때에 붙지 않은 해 없는 작은 때 — 지난 일을 읽을 때의 계절(「작년 봄에 심고 가을에 거뒀다」)과 「9일에 · 연말에」. 앞에 다른 때가 서야 때다.
     private func later(_ raw: String, besides ms: [Mention], now: Date) -> [Mention] {
         guard let first = ms.map(\.hi).min() else { return [] }
-        var body = SpanReader.gapped(raw, ms.flatMap(\.mask)), out: [Mention] = []
+        var body = SpanReader.gapped(raw, [0..<first] + ms.flatMap(\.mask)), out: [Mention] = []
         // 앞의 때나 가린 토막(「다음 달」을 가린 뒤의 「5일에」)에 바로 붙은 것은 그것의 나머지다
         let free = { (at: Int) in at > first && !ms.contains { !$0.isEvent && $0.mask.last!.upperBound <= at && Rx.strip(SpanReader.slice(raw, $0.mask.last!.upperBound..<at)).isEmpty } && !Rx.strip(SpanReader.slice(raw, 0..<at)).hasSuffix(SpanReader.gap) }
         let reader = SpanReader(zone: day.zone, words: words, direction: .future)
-        while direction == .past, out.count < SpanReader.most, Rx.has(Rx.strip(body), p.season), let s = reader.absRel(body, now: now), s.bare, s.rule.hasSuffix("season"), let at = s.parts.first?.lowerBound {
+        for _ in 0..<SpanReader.most * 2 where direction == .past && out.count < SpanReader.most {
+            guard Rx.has(Rx.strip(body), p.season), let s = reader.absRel(body, now: now), s.bare, s.rule.hasSuffix("season"), let at = s.parts.first?.lowerBound else { break }
             if free(at) { out.append(Mention(s: s, parts: s.parts, mask: s.parts, life: false, turn: .year(s.from, s.to))) }
             body = SpanReader.gapped(body, s.parts)
         }

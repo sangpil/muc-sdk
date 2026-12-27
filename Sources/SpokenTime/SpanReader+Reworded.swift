@@ -13,8 +13,10 @@ extension SpanReader {
     /// 바꾼 글 — `now` 가 없으면 오늘을 알아야 하는 말은 그대로다.
     mutating func reworded(_ text: String, now: Date?) -> String {
         var s = text
+        let words = words
         // 인용 · 제목 속의 같은 낱말(「‘이번 달’이라고 적었고 이달에」)은 세지 않는다
-        let words = words, holds = { (w: String) in Rx.holds(Rx.strip(text), w) && Rx.holds(Rx.strip(DayReader.hidden(text, words: words)), w) }
+        lazy var whole = Rx.strip(text)
+        lazy var open = Rx.strip(DayReader.hidden(text, words: words))
         for row in words.rewordings where row.holds.contains(where: { Rx.holds(s, $0) }) {
             var out = "", end = s.startIndex, at = s.startIndex, pairs: [(read: String, said: String)] = []
             while let m = Rx.next(s, row.pattern, from: at), m.range.upperBound > at {
@@ -22,12 +24,13 @@ extension SpanReader {
                 guard let read = reading(row, m.g.map { $0.map { String(s[$0]) } ?? "" }, before: s[..<m.range.lowerBound], after: s[at...], now: now) else { continue }
                 out += s[end..<m.range.lowerBound] + read
                 end = at
-                pairs.append((Rx.strip(read), Rx.strip(String(s[m.range]))))
+                let pair = (read: Rx.strip(read), said: Rx.strip(String(s[m.range])))
+                if !pairs.contains(where: { $0 == pair }) { pairs.append(pair) }
             }
             guard end > s.startIndex else { continue }
             s = out + s[end...]
             // 말한 글에 바꾼 낱말이 따로 있거나 두 말을 같은 낱말로 바꿨으면 어느 것의 글자인지 모른다
-            let sure = pairs.filter { x in !x.read.contains(SpanReader.gap) && !holds(x.read) && pairs.allSatisfy { $0.read != x.read || $0.said == x.said } }
+            let sure = pairs.filter { x in !x.read.contains(SpanReader.gap) && !(Rx.holds(whole, x.read) && Rx.holds(open, x.read)) && pairs.allSatisfy { $0.read != x.read || $0.said == x.said } }
             renamed = sure.sorted { $0.read.count > $1.read.count } + renamed
         }
         return s
