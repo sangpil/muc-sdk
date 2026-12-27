@@ -21,6 +21,16 @@ import Testing
         #expect(SpokenMoney.direction(s) == .unknown, "\(s)")
     }
 
+    /// 되묻는 값 · 일하지 않은 날의 하루 값은 비운다.
+    @Test(arguments: [
+        "용돈 이십만원 드렸나 삼십만원 드렸나", "일당 10만 원인데 사흘 못벌었다", "하루 5만 원씩 받는데 이틀 못벌었다",
+    ]) func unsettled(_ s: String) { #expect(SpokenMoney.amount(s) == nil, "\(s)") }
+
+    /// 아직 쓰지 않은 돈을 묻는 말은 방향을 모른다.
+    @Test(arguments: [
+        "이거 어떻게 쓰는 거야?", "3만 원은 어떻게 쓰는 거야?", "5만 원 써야 해?", "5만 원 써도 돼?", "돈 3만 원 내야 하나",
+    ]) func asked(_ s: String) { #expect(SpokenMoney.direction(s) == .unknown, "\(s)") }
+
     /// 내 돈이 남는 곁의 꼴 — 누가 갚고 받았는지와 받는 이가 어느 일의 것인지.
     @Test(arguments: [
         ("낮에 민수가 커피값 4천 원 갚았고 저녁엔 내가 민수한테 밥값 만 원 줬다", 4000, SpokenMoney.Direction.incoming), ("형이 받을 돈 5만 원 있었는데 혼자 갚았다", 50_000, .outgoing), ("3만 원 줬어, 나한테", 30_000, .incoming),

@@ -240,6 +240,8 @@ struct MoneyReader {
         guard let v = said[k].amount.value else { return nil }
         // 「세 망 만 원 두 망 더 샀다」 — 모두 얼마를 치렀는지는 말하지 않았다
         if roles.isAddedTo(k) || roles.bareCount(k) != nil || Rx.has(text[said[k].rest], p.countUnsure) { return nil }
+        // 「일당 10만 원인데 사흘 못 벌었다」 — 하루의 값일 뿐이다
+        if Rx.has(roles.lead(k), p.dayRate), Rx.has(text[said[k].rest], p.missedDays) { return nil }
         if let n = roles.days(k) { return v * Double(n) }
         guard roles.isEach(k) else { return v * Double(roles.rounds(k) ?? 1) }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다
