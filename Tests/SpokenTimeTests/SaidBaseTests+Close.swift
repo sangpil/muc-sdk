@@ -72,10 +72,10 @@ extension SaidBaseTests {
         #expect(told("결혼하고 " + String(repeating: "하루 뒤에 산책하고 ", count: 14) + "하루 뒤에 이사했다", context: wedding) == "2085-03-20..2085-03-20 exact lifeEvent soft")
     }
 
-    /// 앞일의 글에서 빼고 말한 때(「3월 말고」)는 셀 자리도 답도 아니다 — 지금에서 센다.
-    @Test(arguments: ["2085년 3월 말고 두 달 뒤에 갈래", "3월 말고 두 달 뒤에 갈래"])
-    func aTimeSetAsideLookingAhead(_ sentence: String) {
-        #expect(reading(sentence, direction: .future) == "2096-12-01..2096-12-31 month relative none", "\(sentence)")
+    /// 앞일의 글에서 빼고 말한 때(「3월 말고」)는 셀 자리도 답도 아니다 — 어느 쪽으로 읽어도 지금에서 센다.
+    @Test(arguments: ["2085년 3월 말고 두 달 뒤에 갈래", "3월 말고 두 달 뒤에 갈래"], [SpokenReading.Direction.past, .future])
+    func aTimeSetAsideLookingAhead(_ sentence: String, _ direction: SpokenReading.Direction) {
+        #expect(reading(sentence, direction: direction) == "2096-12-01..2096-12-31 month relative none", "\(sentence)")
     }
 
     /// 기록의 사건에서 센다 — 해를 넘긴 겨울의 이듬해는 겨울이 시작한 해의 다음 해 · 붙여 쓴 「갔다왔다」는 다녀온 날 · 첫 기록만 오늘보다 앞이면 새 회사에 들어간 날을 모른다 · 주년 앞의 일에는 주년의 해를 붙이지 않는다.

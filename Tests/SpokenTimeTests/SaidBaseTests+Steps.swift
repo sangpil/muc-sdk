@@ -96,9 +96,9 @@ extension SaidBaseTests {
 
     /// 「N년 전」이 이름씨에 딸리면(「3년 전 이야기 · 모델」) 그 이름씨의 때다 — 다른 때도 이름씨의 것이면 묻고, 풀이말에 걸리면 그 거리가 답이다.
     @Test(arguments: [
-        ("작년에 만난 친구에게 3년 전 이야기를 했다", "ask:conflict"),
-        ("작년에 산 차를 3년 전 모델로 바꿨다", "ask:conflict"),
-        ("작년에 만난 친구에게 3년 전 사진을 보여 줬다", "ask:conflict"),
+        ("작년에 만난 친구에게 3년 전 이야기를 했다", "ask:conflict{2095-01-01..2095-12-31,2093-01-01..2093-12-31}"),
+        ("작년에 산 차를 3년 전 모델로 바꿨다", "ask:conflict{2095-01-01..2095-12-31,2093-01-01..2093-12-31}"),
+        ("작년에 만난 친구에게 3년 전 사진을 보여 줬다", "ask:conflict{2095-01-01..2095-12-31,2093-01-01..2093-12-31}"),
         ("작년에 만난 친구와 며칠 전 일을 이야기했다", "2095-01-01..2095-12-31 year relative none"),
         ("2080년에 지은 집에서 3년 전 이사했다", "2093-01-01..2093-12-31 year relative none"),
         ("2080년에 산 차를 3년 전 친구에게 팔았다", "2093-01-01..2093-12-31 year relative none"),
@@ -106,6 +106,6 @@ extension SaidBaseTests {
         ("2080년에 지은 가게에서 3년 전 일을 시작했다", "2093-01-01..2093-12-31 year relative none"),
     ])
     func aThingFromYearsAgoIsNotATime(_ sentence: String, _ expect: String) {
-        #expect(reading(sentence) == expect, "\(sentence)")
+        #expect(told(sentence, context: .empty) == expect, "\(sentence)")
     }
 }

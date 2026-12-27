@@ -70,7 +70,7 @@ extension SpanReader {
             }
             meet(s, step, &walk, now: now, context)
             // 사이에 풀이말이 없는 두 거리(「사흘 뒤인가 열흘 뒤」 · 「일주일 뒤, 아니 사흘 뒤」)는 이어 센 것이 아니다 — 앞의 것과 함께 그대로 둔다
-            let joined = walk.left.map { !$0.loose && !s[$0.spot.upperBound..<step.spot.lowerBound].split(separator: " ").contains { closes($0) } } ?? false
+            let joined = walk.left.map { !$0.loose && !closes(in: s[$0.spot.upperBound..<step.spot.lowerBound]) } ?? false
             guard let at = walk.origin else {
                 // 되짚을 때를 말하지 않았다 — 뒤에 선 작은 때(「그해 여름」)도 어느 해의 것인지 모른다
                 if step.pointing, step.calendar {
@@ -199,7 +199,7 @@ extension SpanReader {
         // 앞일의 글에서도 지난 꼴의 말에 붙은 때(「2월에 주문한」)는 지난 때다
         let coming = (at.first ?? d(now)) > d(now) && !(direction == .future && at.base.said?.bare == true && (deed != nil || saysPast(between)))
         return Gap(whole: whole, between: between, rest: rest, today: d(now), first: at.first, happens: direction == .past && saysPast(after: rest), coming: coming,
-                   deed: deed, closed: between.split(separator: " ").contains { closes($0) } || Rx.has(between, p.stepInstead))
+                   deed: deed, closed: closes(in: between) || Rx.has(between, p.stepInstead))
     }
 
     /// `beside` = 셀 자리보다 앞에 다른 때를 말했는가.
@@ -319,7 +319,7 @@ extension SpanReader {
     /// 때와 거리 사이에 일이 있는가 — 풀이말 · 이름씨를 꾸미는 말(「2087년에 빌린 돈을 4년 만에」) · 쉼표나 마침표로 맺은 이름씨(「3월 입학. 3년 만에」).
     private func acts(_ between: String) -> Bool {
         let said = SpanReader.afterParticle(between).map(String.init)
-        return said.indices.contains { k in closes(said[k]) || Rx.has(said[k], p.clauseEnd) || Rx.has(said[k], p.openVerb) || adnominal(said, k, timed: true) != nil }
+        return closes(in: said.joined(separator: " ")) || said.indices.contains { k in Rx.has(said[k], p.clauseEnd) || Rx.has(said[k], p.openVerb) || adnominal(said, k, timed: true) != nil }
     }
     /// 셀 자리를 말하지 않은 지난 일의 거리인가(「차를 샀는데 일주일 뒤에 팔았다」 · 「그 사흘 전에 만났다」) — 지금에서 세면 그 일의 날이 아니다.
     ///   제 때를 지닌 지금 꼴의 마디(「일주일 뒤가 시험인데 공부를 안 했다」)와 옮긴 끝(「한 달 뒤로 미뤘다」)은 지금에서 센 앞날이고, 「결혼부터 두 달 뒤에」는 그 사건의 날을 묻는다.

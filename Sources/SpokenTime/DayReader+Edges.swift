@@ -11,11 +11,17 @@ extension DayReader {
     static func edged(_ text: String, _ words: Words) -> String {
         let p = words.patterns
         var s = text
-        for (name, pattern) in [("unitEdge", p.unitEdge), ("dayEdge", p.dayEdge)] where words.may(name, s) { s = Rx.replacing(s, pattern, with: SpanReader.gap) }
+        for (name, pattern) in [("unitEdge", p.unitEdge), ("dayEdge", p.dayEdge), ("deedEdge", p.deedEdge)] where words.may(name, s) { s = Rx.replacing(s, pattern, with: SpanReader.gap) }
         // 「판 다음 5월에」의 다음은 「뒤」다 — 달 · 계절에 붙은 말이 아니다
-        for r in words.may("afterDeed", s) ? Rx.all(s, p.afterDeed).reversed() : [] {
-            let deed = String(s[r].prefix { $0 != " " })
-            if Rx.has(deed, p.doneWord) || Rx.has(deed, p.timedWord) { s.insert(contentsOf: SpanReader.gap, at: r.upperBound) }
+        if words.may("afterDeed", s) {
+            var out = "", from = s.startIndex
+            for r in Rx.all(s, p.afterDeed) {
+                let deed = String(s[r].prefix { $0 != " " })
+                guard Rx.has(deed, p.doneWord) || Rx.has(deed, p.timedWord) else { continue }
+                out += s[from..<r.upperBound] + SpanReader.gap
+                from = r.upperBound
+            }
+            s = out + s[from...]
         }
         return words.may("countEdge", s) ? Rx.replacing(s, p.countEdge, with: "$1" + SpanReader.gap) : s
     }

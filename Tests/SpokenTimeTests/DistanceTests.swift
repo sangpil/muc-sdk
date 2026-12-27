@@ -11,10 +11,10 @@ private func span(_ sentence: String, now: String, anchor: String? = nil, direct
     return s
 }
 
-/// 수를 낱말로 말하는 꼴 — 때가 아닌 짝은 내지 않는다(「이 일」 · 「세 일」 · 「쉰 날 · 주 · 달」 · 「한 날 · 열 날」).
+/// 수를 낱말로 말하는 꼴 — 때가 아닌 짝은 내지 않는다(「이 일」 · 「세 일」 · 「쉰 날 · 쉰 달」 · 「한 날 · 열 날」).
 private func inWords(_ n: Int, _ unit: String) -> [String] {
     var out: [String] = []
-    let rested = n == 50 && !["년", "해"].contains(unit)
+    let rested = n == 50 && !["주", "년", "해"].contains(unit)
     if !rested, !(unit == "일" && n < 5), !(unit == "날" && (n == 1 || n == 10)) { out.append(SpelledNumbers.native(n)) }
     if ["일", "주", "주일", "개월", "년"].contains(unit), !(unit == "일" && n < 3) { out.append(SpelledNumbers.sino(n)) }
     return out

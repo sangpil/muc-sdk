@@ -132,7 +132,6 @@ extension SaidBaseTests {
         ("2085년 3월 5일 말고 그 전날 만났다", "2085-03-04..2085-03-04 exact relative soft"),
         ("2085년 3월이 아니라 다음 달에 이사했다", "2085-04-01..2085-04-30 circa relative soft"),
         ("작년 3월에 이사한 게 아니라 다음 달에 결혼했다", "2095-04-01..2095-04-30 circa relative soft"),
-        ("2085년 3월 말고 두 달 뒤에 갈래", "2085-03-01..2085-03-31 month absolute none"),
         ("내일 말고 사흘 뒤에 만난다", "2096-10-13..2096-10-13 exact relative none"),
     ])
     func aContrastedTimeIsStillTheBase(_ sentence: String, _ expect: String) {

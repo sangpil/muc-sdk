@@ -41,8 +41,8 @@ import SpokenBase
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 440)
-        #expect(w.gates.count == 35 && w.rewordings.count == 39 && w.lunarDays.count == 3)
+        #expect(patterns == 448)
+        #expect(w.gates.count == 36 && w.rewordings.count == 42 && w.lunarDays.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 14)
         #expect(lists == [3, 11, 9, 6])
@@ -50,6 +50,17 @@ import SpokenBase
         #expect(offsets == [15, 6, 7, 6, 13])
         #expect(seasons == [6, 6, 5, 21, 2, 2])
         #expect(shifts == [3, 3, 5, 5])
+    }
+
+    /// 자원의 때 낱말은 하나도 빠짐없이 이름씨를 꾸미는 때로도 읽힌다 — 풀이말의 때(「오늘」)에 진다.
+    @Test func everyTimeWordCanDescribeANoun() {
+        let w = Words.shared
+        var words = (w.yearOffset + w.monthOffset + w.dayOffset).map(\.word) + w.weekOffset.keys.map { $0 + " 주" }
+        words += w.nativeDays.map { $0.word + " 전" } + ["세 달 전", "2년 전", "2033년", "5월", "지난 금요일", "작년 봄", "20일"]
+        for word in words {
+            let got = said("\(word)에 산 책을 오늘 읽었다")
+            #expect(got == "2040-10-10..2040-10-10 exact relative none", "\(word) → \(got)")
+        }
     }
 
     /// 사건 등록부 — 키는 한 번씩 · 행마다 「뒤」 꼴이 있고 「때」 꼴이 없는 행은 대학뿐(학교의 때를 읽는 꼴이 맡는다). 어림수 꼴의 낱말 = 값 표의 낱말.

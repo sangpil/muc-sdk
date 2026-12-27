@@ -137,12 +137,17 @@ extension SpanReader {
             let after = Rx.has(lead, p.pastLinkTail) ? linkedTail(s[past...]) : .past
             // 「…하면」은 셀 날을 알 때만 이 셈이다 · 「작년에 결혼 30주년」의 작년은 돌이 든 때라 말한 때 그대로 읽는다
             let known = front.said != nil || front.school || !Rx.has(lead, p.ifLink) || !base(front.event, said: nil, context).days.isEmpty
+            // 「이사했고, 퇴사하고 한 달 뒤에」 — 맞닿은 사건의 날을 모르면 그 앞의 기록에서 세지 않는다. 말한 때가 있으면 `countFromSaid` 가 그 때에서 센다
+            if front.said == nil, front.event == nil, !front.school, after == .past, let at = strangeEvent(s[start..<front.head]), !saysTime(before: s[start..<at], now: now, context, own: false) {
+                swap(at..<past, SpanReader.unknownMark)
+                continue
+            }
             // 아직 오지 않은 돌(「결혼 10주년을 준비했다」)은 이 글의 때가 아니다
             if found.yearly && (front.told || Rx.has(String(s[found.lead.upperBound...].prefix(SpanReader.tailReach)), p.yearsAhead)) || front.said == nil && !front.school && front.event == nil && after == .past || !known {
                 start = past
                 continue
             }
-            if after == .past || after == .ahead, found.way == .after, !found.yearly, !Rx.has(String(s[past...].prefix(8)), p.stepEnd), leaves(s, front, from: start, passed: passed == start, now: now, context) {
+            if after == .past || after == .ahead, found.way == .after, !found.yearly, !Rx.has(String(s[past...].prefix(8)), p.stepEnd), leaves(s, front, from: start, after: out.last.flatMap { $0.unicodeScalars.contains(where: SpanReader.isMark) ? ($0, kept) : nil }, passed: passed == start, now: now, context) {
                 start = past
                 passed = past
                 continue
@@ -183,11 +188,18 @@ extension SpanReader {
 
     /// 이 토막을 앞에 말한 때에서 세게 둘 것인가(`countFromSaid`) — 사건의 날도 거기 맞닿은 때도 모르는데 그 앞에 말한 때가 있거나(「작년 3월에 작은 집으로 이사하고 두 달 뒤」)
     ///   그렇게 둔 거리에 이어 센 것이다(`passed` — 「… 두 달 뒤에 취직하고 한 달 뒤에」) · 사건의 때가 앞의 때에서 간 것이면(「… 이사했다. 두 달 뒤에 · 이듬해에 취직하고 1년 뒤에」) 그 걸음부터 센다.
-    private func leaves(_ s: String, _ front: Front, from start: String.Index, passed: Bool, now: Date, _ context: SpokenReading.Context) -> Bool {
+    ///   앞에 센 토막(`last` = 그 자리표와 끝) 뒤의 거리에 이은 것(「결혼하고 한 달 뒤에 바빠서 쉬고 두 달 뒤에 떠나고 한 달 뒤에」)도 그 토막부터 센다.
+    ///   그 토막에 열린 채 이어진 사건(「한 달 뒤에 직장을 바꿔서 이사하고」)의 기록이 그 때보다 이르면 그 기록은 이 사건이 아니다 — 앞의 때부터 센다.
+    private func leaves(_ s: String, _ front: Front, from start: String.Index, after last: (mark: Character, end: String.Index)?, passed: Bool, now: Date, _ context: SpokenReading.Context) -> Bool {
         if front.stepped { return true }
-        if let said = front.said { return front.told && (Rx.has(said.phrase, p.stepAfter) || Rx.has(said.phrase, p.stepNamed)) && saysTime(before: s[..<front.start], now: now, context, own: false) }
-        let before = s[start..<front.start]
-        guard !front.school, base(front.event, said: nil, context).days.isEmpty || steps(before) else { return false }
+        let last = last.flatMap { s.index($0.end, offsetBy: SpanReader.originReach, limitedBy: front.start) == nil ? $0 : nil }
+        if let said = front.said {
+            guard front.told, Rx.has(said.phrase, p.stepAfter) || Rx.has(said.phrase, p.stepNamed) else { return false }
+            return last != nil || saysTime(before: s[..<front.start], now: now, context, own: false)
+        }
+        let before = s[start..<front.start], days = base(front.event, said: nil, context).days
+        if let last, let time = answered(last.mark), isEarlier(days, than: time, between: s[last.end..<front.start]) { return true }
+        guard !front.school, days.isEmpty || steps(before) else { return false }
         return saysTime(before: before, now: now, context) || passed && !passes(before)
     }
 
@@ -218,9 +230,10 @@ extension SpanReader {
         // 문장이 아주 길면 사건에 맞닿은 때가 든 끝의 토막만 본다
         let far = wordStart(segment, max(0, at - SpanReader.originReach)), lead = String(segment.prefix(at).dropFirst(far)), near = s.index(open, offsetBy: far)
         var told = saidTime(lead, now: now) ?? (event == nil ? nil : lifeTime(lead, context)), stepped = told?.time.parts.last.map { steps(lead.dropFirst($0.upperBound)) } ?? false
-        if let x = told, x.time.bare {
-            // 해 없이 말한 때의 해는 앞 문장의 때를 잇는다(「3월에 이사했다. 5월에 취직했고 …」) · 바로 앞이 걸음이면(「이듬해 5월에 …」) 그 걸음이 닿은 해다
-            if steps(lead.prefix(x.at)) { stepped = true } else if let year = earlier(s, before: near, &seen, now: now, context) { told = saidTime(lead, now: now, after: year) }
+        if let x = told {
+            // 바로 앞이 걸음인 작은 때(「그해 5월에 · 이듬해 5월에」)는 그 걸음이 닿은 때 안의 것이다 · 그 밖의 해 없이 말한 때의 해는 앞 문장의 때를 잇는다(「3월에 이사했다. 5월에 취직했고 …」)
+            let own = String(lead.dropFirst(x.at)), small = x.time.bare || [p.stepNarrow, p.stepDay, p.stepWeekday].contains { Rx.has(own, $0) }
+            if small, steps(lead.prefix(x.at)) { stepped = true } else if x.time.bare, let year = earlier(s, before: near, &seen, now: now, context) { told = saidTime(lead, now: now, after: year) }
         }
         let first = told.map { s.index(near, offsetBy: $0.at) } ?? s.index(open, offsetBy: school.flatMap { $0.time == nil ? nil : $0.at } ?? at)
         return Front(start: first, head: head, event: event, said: told?.time ?? school?.time, saidEnd: told?.time.parts.last.map { s.index(near, offsetBy: $0.upperBound) }, told: told != nil, school: school != nil, stated: stated != nil, stepped: stepped)
@@ -295,8 +308,24 @@ extension SpanReader {
         let text = String(s)
         return Rx.all(text, p.stepNamed).last.map { !passes(text[$0.upperBound...]) } ?? false
     }
+    /// 거리에 맞닿은 사건이 기록에 없는 것이고 그 앞에서 다른 일이 끝났으면(「이사했고, 퇴사하고」) 그 사건 낱말의 처음 — `before` = 그 거리 앞의 글. 열린 채 이은 것(「아파서 입원하고」)은 앞의 일부터 한 흐름이다.
+    private func strangeEvent(_ before: Substring) -> String.Index? {
+        let near = String(before.suffix(SpanReader.near)), t = Rx.strip(near)
+        guard let x = Rx.first(t, p.strangeEvent) else { return nil }
+        let left = near.distance(from: SpanReader.unstripped(near, x.range, in: t).lowerBound, to: near.endIndex), at = before.index(before.endIndex, offsetBy: -left)
+        return ends(before[..<at]) ? at : nil
+    }
+    /// 글에서 일 하나가 끝났는가 — 지난 꼴로 맺었거나(「이사했고」) 문장이 끝났다.
+    private func ends(_ s: Substring) -> Bool { s.split(separator: " ").contains { SpanReader.pastPredicate($0.trimmingCharacters(in: .punctuationCharacters)) } || Rx.has(String(s), p.sentenceEnd) }
+    /// 때 `time` 에서 열린 채 이어진 사건(`between` = 그 사이의 글)인데 기록의 날 `days` 가 모두 그 때보다 이른가.
+    func isEarlier(_ days: [D], than time: S, between: Substring) -> Bool { !days.isEmpty && days.allSatisfy { $0 < time.from } && !ends(between) }
+    /// 자리표 글자에 든 센 답의 구간.
+    private func answered(_ mark: Character) -> S? {
+        guard let i = mark.unicodeScalars.first.map({ Int($0.value) - Int(SpanReader.markBase) }), counted.indices.contains(i), case .span(let x) = counted[i].answer else { return nil }
+        return x
+    }
     /// 글이 다른 일이나 다른 문장을 지나는가.
-    func passes(_ s: Substring) -> Bool { s.split(separator: " ").contains { closes($0) } || Rx.has(String(s), p.sentenceEnd) }
+    func passes(_ s: Substring) -> Bool { closes(in: s) || Rx.has(String(s), p.sentenceEnd) }
 
     /// 말한 때에서 센 날이 오늘 뒤인가.
     private func reaches(_ found: Found, from said: S, now: Date) -> Bool {

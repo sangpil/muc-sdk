@@ -5,7 +5,7 @@ import Testing
 // 연대와 학년 · 달력 물결 · 범위 끝의 고침 · 「지난 · 오는 + 달」.
 
 extension SaidTimesTests {
-    /// 이름씨에 딸린 연대(「70년대 노래를 · 70년대에 나온 노래를」)와 앞의 일의 연대는 학년에 진다(학년에 때 표지가 설 때) — 한 풀이말에 함께 걸리면 연대다.
+    /// 이름씨에 딸린 연대(「70년대 노래를 · 70년대에 나온 노래를」)는 학년에 진다(학년에 때 표지가 설 때) — 한 풀이말에 함께 걸리면 연대고, 앞의 일의 연대는 뒤의 일의 때가 더 옛날이면 묻는다.
     @Test(arguments: [
         Said("70년대 노래를 고3 때 들었다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
         Said("70년대 말 노래를 동무랑 고3 때 들었다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
@@ -21,13 +21,15 @@ extension SaidTimesTests {
         Said("70년대에 고3 때 6월에 들었다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
         Said("70년대에 고3 때 놀았다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
         Said("70년대 고3 때 놀았다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
-        Said("70년대 섬에 살았고 고3 때 옮겼다", "2068-03-01..2069-02-28 year grade none", in: "born", now: later),
+        Said("70년대 섬에 살았고 고3 때 옮겼다", "ask:conflict", ["2070-01-01..2079-12-31", "2068-03-01..2069-02-28"], in: "born", now: later),   // 뒤의 일이 더 옛날이다
+        Said("80년대에 섬에 살았고 70년대에 옮겼다", "ask:conflict", ["2080-01-01..2089-12-31", "2070-01-01..2079-12-31"], now: later),
+        Said("70년대에 섬에 살았고 80년대에 옮겼다", "2080-01-01..2089-12-31 period absolute soft", now: later),
         Said("70년대 노래를 고3 형이 불렀다", "2070-01-01..2079-12-31 period absolute soft", in: "born", now: later),
         Said("70년대 노래를 고등학교 때 들었다", "2066-03-01..2069-02-28 period schoolStage soft", in: "born", now: later),
     ])
     func decadeYieldsToGrade(_ r: Said) { r.check() }
 
-    /// 달력 물결은 「부터 … 까지」다 — 양쪽이 년 · 월 · 일 꼴이고 뒤가 「전 · 후 · 뒤 · 동안 · 걸리-」가 아니고 문장의 때가 그 시작일 때만. 구간으로 읽지 못한 물결은 앞의 때다.
+    /// 달력 물결은 「부터 … 까지」다 — 양쪽이 년 · 월 · 일 꼴이거나 뒤가 날 낱말(「오늘 · 그저께」)이고 뒤가 「전 · 후 · 뒤 · 동안 · 걸리-」가 아니고 문장의 때가 그 시작일 때만. 구간으로 읽지 못한 물결은 앞의 때다.
     @Test(arguments: [
         Said("5월 3일~8일에 섬에 갔다", "2040-05-03..2040-05-08 month absolute none"),
         Said("5월 3~8일에 섬에 갔다", "2040-05-03..2040-05-08 month absolute none"),
@@ -59,7 +61,9 @@ extension SaidTimesTests {
         Said("2031년~5월에 쉬었다", "2031-01-01..2031-12-31 year absolute none"),
         Said("그저께 5월 3일~8일 뱃길을 잡았다", "2040-10-08..2040-10-08 exact relative none"),
         Said("그저께~ 쉬었다", "2040-10-08..2040-10-08 exact relative none"),
-        Said("5월~그저께", "2040-05-01..2040-05-31 month absolute none"),
+        Said("5월~그저께", "2040-05-01..2040-10-08 year absolute none"),
+        Said("3월 2일~오늘 배를 고쳤다", "2040-03-02..2040-10-10 year absolute none"),
+        Said("5월부터 그저께까지 배를 고쳤다", "2040-05-01..2040-10-08 year absolute none"),
         Said("2034년~2031년에 섬에 살았다", "2034-01-01..2034-12-31 year absolute none"),
     ])
     func calendarTilde(_ r: Said) { r.check() }
@@ -79,7 +83,7 @@ extension SaidTimesTests {
         Said("작년 봄이었나 재작년 봄이었나 4년 전이었나 심었다", "ask:conflict", ["2039-03-01..2039-05-31", "2038-03-01..2038-05-31", "2036-01-01..2036-12-31"]),
         Said("작년 1월이었나 재작년 12월이었나 심었다", "2038-12-01..2039-01-31 circa relative soft"),
         Said("작년 봄이었나 재작년 봄에 4년 전 그림을 봤다", "ask:conflict", ["2039-03-01..2039-05-31", "2038-03-01..2038-05-31"]),   // 이름씨의 때(「4년 전 그림」)는 후보가 아니다
-        Said("3월이었나 작년 5월이었나 4년 전 7월이었나 심었다", "ask:conflict", ["2039-03-01..2039-03-31", "2036-07-01..2036-07-31"]),
+        Said("3월이었나 작년 5월이었나 4년 전 7월이었나 심었다", "ask:conflict", ["2040-03-01..2040-03-31", "2039-05-01..2039-05-31", "2036-07-01..2036-07-31"]),
         Said("작년이었나 재작년이었나 심었다", "2038-01-01..2039-12-31 period relative soft"),
         Said("5월 3일이나 4일에 심었다", "2040-05-03..2040-05-04 circa absolute soft"),
         Said("5월 3일이나 8일 동안 쉬었다", "2040-05-03..2040-05-03 exact absolute none"),

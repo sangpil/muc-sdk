@@ -17,8 +17,12 @@ extension SpanReader {
         let t = Rx.strip(raw)
         let chars = Array(raw)
         let solid = chars.indices.filter { chars[$0] != " " }   // 빈칸 뺀 글의 자리 → 원문 자리
-        let ends = Rx.all(raw, p.sentenceEnd).map { raw.distance(from: raw.startIndex, to: $0.upperBound) }
-        let sentence = { (i: Int) -> Range<Int> in (ends.last { $0 <= i } ?? 0)..<(ends.first { $0 > i } ?? chars.count) }
+        var ends = SpanReader.ends(raw, Rx.all(raw, p.sentenceEnd))[...], opened = 0
+        // 낱말은 앞에서부터 오니 지난 문장은 다시 보지 않는다
+        let sentence = { (i: Int) -> Range<Int> in
+            while let end = ends.first, end <= i { opened = end; ends = ends.dropFirst() }
+            return opened..<(ends.first ?? chars.count)
+        }
         var hidden: [Range<Int>] = [], spoken: [Range<Int>] = [], loose = false
         var at = t.startIndex, seen = 0   // 앞 낱말부터 이어 센다
         for r in Rx.all(t, p.recurringWhen) {

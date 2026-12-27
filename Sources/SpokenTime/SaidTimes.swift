@@ -26,9 +26,10 @@ extension SpanReader {
         var merged = false
         /// 앞에 말한 때 뒤에서만 때가 되는 말(「9일에 · 연말에 · 가을에」)이 되돌아오는 차례.
         var turn: Turn?
-        /// 때의 출처 — 말한 그대로 · 앞의 일에서 센 때(`carried` = 그 일의 때를 이 글에 말했다) · 날을 모르는 센 토막.
-        enum Source: Equatable { case said, counted(carried: Bool), lost }
-        var isCounted: Bool { source != .said && source != .lost }
+        /// 때의 출처 — 말한 그대로 · 앞의 일에서 센 때(`carried` = 그 일의 때를 이 글에 말했다) · 날을 모르는 센 토막 · 풀이말이 된 길이(「판 지 두 해 됐다」).
+        enum Source: Equatable { case said, counted(carried: Bool), lost, length }
+        var isCounted: Bool { if case .counted = source { true } else { false } }
+        var isLost: Bool { source == .lost || source == .length }
         /// 기록의 사건에서 센 때인가(「결혼하고 · 수능 끝나고」).
         var isEvent: Bool { life && s?.rule == "lifeEvent" }
         var lo: Int { parts.first!.lowerBound }
@@ -155,10 +156,12 @@ extension SpanReader {
 
     /// 흩어진 토막 사이에 다른 때가 끼면(「작년 … 올해 3월」) 그 자리에서 갈라 따로 뽑는다.
     func separated(_ ms: [Mention], _ raw: String, now: Date, context: SpokenReading.Context, depth: Int = 0) -> [Mention] {
-        guard let cut = seam(ms, raw), depth < 2 else { return ms.sorted { $0.lo < $1.lo } }
-        return [SpanReader.gapped(raw, [cut..<raw.count]), SpanReader.gapped(raw, [0..<cut])].flatMap { half in
+        guard let cut = seam(ms.filter { $0.s != nil }, raw), depth < 2 else { return ms.sorted { $0.lo < $1.lo } }
+        let found = [SpanReader.gapped(raw, [cut..<raw.count]), SpanReader.gapped(raw, [0..<cut])].flatMap { half in
             separated(mentions(half, now: now, context: context).filter { $0.s != nil }, half, now: now, context: context, depth: depth + 1)
         }
+        // 날을 모르는 때(「며칠 전에」)도 그 일의 때로 남는다
+        return (found + ms.filter { m in m.s == nil && !found.contains { $0.mask.contains { $0.overlaps(m.mask[0]) } } }).sorted { $0.lo < $1.lo }
     }
     /// 한 때로 뽑혔지만 두 때인 것의 사이 — 뒤의 때가 시작하는 자리.
     private func seam(_ ms: [Mention], _ raw: String) -> Int? {
@@ -204,7 +207,8 @@ extension SpanReader {
     /// 때가 둘일 때의 답 — nil 이면 읽는 차례(`pick`)가 하나를 읽는다. `chosen` = 이미 고르고 나머지를 가린 글이다.
     func twoTimes(_ raw: String, _ drawn: Drawn, now: Date, context: SpokenReading.Context, chosen isChosen: Bool = false) -> SpokenReading? {
         // 기준 사건을 몰라 값이 없는 때(「이사하고 · 결혼한 뒤」)는 그 일의 풀이말로만 본다
-        let valued = drawn.list.filter { $0.s != nil }, said = drawn.list.filter { $0.s != nil || $0.needsBirth || $0.isCounted } + unread(raw, besides: drawn.list)
+        let valued = drawn.list.filter { $0.s != nil }
+        var said = drawn.list.filter { $0.s != nil || $0.needsBirth || $0.isCounted } + unread(raw, besides: drawn.list)
         guard said.count < SpanReader.most else { return nil }   // 때가 여섯 넘게 선 글은 가르지 않는다(길이에 비례하는 만큼만 일한다)
         // 기준 사건을 몰라 고르는 데 들지 않는 말의 자리
         let unknown = drawn.list.filter { $0.s == nil && !$0.needsBirth && !$0.isCounted }.flatMap(\.mask)
@@ -214,8 +218,13 @@ extension SpanReader {
         // 흩어진 토막이 있거나 계절이 선 글만 고름 말에서 갈라 본다
         let pair = valued.contains { $0.parts.count > 1 } || Rx.has(raw, p.seasonWord) ? chosen(raw, now: now, context: context) : nil
         if valued.count == 1, pair == nil {
-            if let x = ahead(first, raw, now: now) { return x.s.map { .span(finish($0)) } }
-            if let x = choiceApart(first, raw, now: now) { return x }
+            if let x = ahead(first, raw, now: now) {
+                // 날을 모르는 때가 함께 서면(「월요일 아니면 화요일에 산 책을 며칠 전에 받았다」) 그것과 견준다
+                guard said.count > 1, let i = said.firstIndex(where: { $0.lo == first.lo }) else { return x.s.map { .span(finish($0)) } }
+                said[i] = x
+            } else if said.count == 1, let x = choiceApart(first, raw, now: now) {
+                return x
+            }
         }
         if let pair, pair.count > 2, !zip(pair, pair.dropFirst()).contains(where: { a, b in SpanReader.touch(a.s!, b.s!) }) { return conflict(pair, pair, raw, now: now) }
         let ms = merged(pair ?? separated(said, raw, now: now, context: context), raw, now: now, context: context)
@@ -242,19 +251,21 @@ extension SpanReader {
             if free(at) { out.append(Mention(s: s, parts: s.parts, mask: s.parts, life: false, turn: .year(s.from, s.to))) }
             body = SpanReader.gapped(body, s.parts)
         }
-        // 날짜와 연말은 앞에 말한 때에서 놓은 날을 든다 — 놓지 못하면 때가 아니다
+        // 날짜와 연말은 앞에 말한 때에서 놓은 날을 든다 — 놓지 못하면 때가 아니다. 지난 일인데 놓은 날이 아직 오지 않았으면 고르는 손이 묻는다
         for x in smallDates(body, now: now) where free(x.at) {
-            guard let known = ms.last(where: { $0.hi <= x.at && !$0.life })?.s, let s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)), direction == .future || s.from <= d(now) else { continue }
+            guard let known = ms.last(where: { $0.hi <= x.at && !$0.life })?.s, let s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
             out.append(Mention(s: s, parts: s.parts, mask: s.parts, life: false, merged: true, turn: x.turn))
         }
         return out
     }
 
-    /// 해 없는 때의 값 — 지난 일을 읽는데 아직 오지 않은 것이면 한 해 앞의 것이다(12월에 읽는 「가을에 버렸다」).
-    private func lately(_ m: Mention, now: Date) -> S? {
-        guard direction == .past, let s = m.s, let turn = m.turn, s.from > d(now) else { return m.s }
+    /// 지난 일을 읽는데 아직 오지 않은 자리에 놓인 해 없는 때(「8일에 받았다 · 12월에 옮겼다」) — 지금 앞의 마지막 그때다. 그런 때가 아니면 nil.
+    func lately(_ m: Mention, now: Date) -> S? {
+        guard direction == .past, let s = m.s, s.from > d(now), m.turn != nil || s.bare else { return nil }
+        let turn = m.turn ?? yearly(s)
         var known = s
-        (known.from, known.to) = (d(now).adding(.year, -1), d(now).adding(.year, -1))
+        known.from = if case .month = turn { d(now).adding(.month, -1) } else { d(now).adding(.year, -1) }
+        known.to = known.from
         return SpanReader.next(s, turn, after: known)
     }
     /// 앞일이 뒤따르는 때 — 앞에 말한 때가 이미 지났으면(「지난달에 신청했고 3일에 간다」) 오늘이다.
@@ -269,9 +280,9 @@ extension SpanReader {
     private func unread(_ raw: String, besides ms: [Mention]) -> [Mention] {
         let ago = Rx.all(raw, p.agoUnread).prefix(SpanReader.most).filter { !Rx.has(String(raw[$0.upperBound...].prefix(SpanReader.tailReach)), p.agoThing) }.map { r in
             // 풀이말로 끝난 것은 그 낱말의 끝까지다
-            raw[r].hasSuffix(words.before) ? (r, Mention.Source.said) : (r.lowerBound..<(raw[r.upperBound...].firstIndex { !$0.isLetter } ?? raw.endIndex), .lost)
+            raw[r].hasSuffix(words.before) ? (r, Mention.Source.said) : (r.lowerBound..<(raw[r.upperBound...].firstIndex { !$0.isLetter } ?? raw.endIndex), .length)
         }
-        let found = ago + Rx.all(raw, SpanReader.lost).map { ($0, .lost) }
+        let found = ago + Rx.all(raw, SpanReader.lost).prefix(SpanReader.most).map { ($0, .lost) }
         return found.map { (SpanReader.offsets(raw, $0), $1) }.filter { r, _ in !ms.contains { $0.mask.contains { $0.overlaps(r) } } }
             .map { Mention(s: nil, parts: [$0], mask: [$0], life: false, source: $1) }
     }
@@ -303,15 +314,16 @@ extension SpanReader {
         guard let s = m.s, s.rule == "ageBand", !m.merged else { return true }
         return Rx.has(s.phrase, p.bandPart) || Rx.has(SpanReader.slice(raw, m.hi..<raw.count), p.bandTime)
     }
-    /// 묻기 — 후보는 문장에 나온 차례 · 저마다 다른 때를 가리고 다시 읽은 것.
+    /// 묻기 — 후보는 문장에 나온 차례 · 저마다 다른 때를 가리고 다시 읽은 것. 둘이 못 되면 후보를 내지 않는다(하나뿐인 후보는 답처럼 보인다).
     func conflict(_ ms: [Mention], _ all: [Mention], _ raw: String, now: Date) -> SpokenReading {
         let spans = ms.sorted { $0.lo < $1.lo }.compactMap { m -> SpokenReading.Span? in
+            if let s = lately(m, now: now) { return finish(s) }
             if m.merged || m.life { return m.s.map(finish) }
             let others = all.filter { $0.lo != m.lo }.flatMap(\.mask)
-            return (absRel(SpanReader.gapped(raw, others), now: now) ?? lately(m, now: now)).map(finish)
+            return (absRel(SpanReader.gapped(raw, others), now: now) ?? m.s).map(finish)
         }
         let once = spans.enumerated().filter { i, s in !spans[..<i].contains { $0.from == s.from && $0.to == s.to } }.map(\.element)
-        return .ask(SpokenReading.Ask(reason: .conflict, anchorKey: nil, rule: "conflict", candidates: once))
+        return .ask(SpokenReading.Ask(reason: .conflict, anchorKey: nil, rule: "conflict", candidates: once.count > 1 ? once : []))
     }
 
     /// 낱말 끝 글자의 받침 자리(ㄴ = 4 · ㄹ = 8 · 없음 = 0) — 한글 음절이 아니면 nil.

@@ -38,16 +38,32 @@ extension SpanReader {
         let noun = nounEnd(m.said, m.k)
         return Rx.has(noun, p.occasionAt) || Rx.has(m.said[m.k], p.visitWord) && Rx.has(noun, p.whereTail)
     }
-    /// 때에 걸린 첫 꾸밈말 — 낱말들 · 그 번호 · 꼴. 지금 꼴(「사는」)은 때 바로 뒤에 섰을 때만 그 때에 걸린다(「6년 전에 옆집 사는 분이 …」).
-    ///   오래 한 일 · 옛일(「3월에 10년 다닌 회사를 · 예전에 산 옷을 …」)은 그 때에 일어난 일이 아니다 — 그 때는 뒤의 일의 것이다(「2080년부터 10년 다닌 회사」의 때는 꾸밈말의 것이다).
+    /// 때에 걸린 첫 꾸밈말 — 낱말들 · 그 번호 · 꼴. 셀 자리를 볼 때의 것이라 그 때부터 하던 일(「3월에 쓰던 차를 팔았다」)과 「…한 게 아니라」는 꾸밈말로 치지 않는다(`modifies` 는 친다).
     func modifier(_ after: String) -> (said: [String], k: Int, kind: Adnominal)? {
         let said = SpanReader.afterParticle(after).map { $0.trimmingCharacters(in: .punctuationCharacters) }
         for k in said.indices {
-            if let kind = adnominal(said, k, timed: true), kind != .going || k == 0 {
-                return !after.hasPrefix(words.from) && Rx.has(said[..<k].joined(separator: " "), p.ownWhen) ? nil : (said, k, kind)
-            }
+            if let kind = linked(adnominal(said, k, timed: true), said, k, from: 0, since: after.hasPrefix(words.from)) { return (said, k, kind) }
             if closes(said[k]) { return nil }
         }
         return nil
+    }
+    /// 낱말 `k` 가 때 뒤에서 이름씨를 꾸미면 그 꼴 — `from` = 때 뒤의 첫 낱말 · `since` = 「부터」가 붙은 때.
+    func modifies(_ said: [String], _ k: Int, from: Int, since: Bool) -> Adnominal? {
+        guard k + 1 < said.count else { return nil }
+        let word = said[k], next = said[k + 1]
+        if Rx.has(word, p.gluedThing) || k > from && Rx.has(said[k - 1] + " " + word, p.haltedWord) { return .done }
+        if Rx.has(word, p.notWord), k + 2 < said.count, !Rx.has(said[k + 2], p.notThing), let kind = ending(next) { return kind }
+        if Rx.has(next, p.thingNoun), k + 2 < said.count, let kind = ending(word) { return kind }
+        return linked(usedTo(said, k) ? .done : adnominal(said, k, timed: true), said, k, from: from, since: since)
+    }
+    /// 꾸밈말의 꼴 `kind` 가 앞의 때에 걸렸으면 그 꼴 — 지금 꼴(「사는」)은 때 바로 뒤에 섰을 때만이고(「6년 전에 옆집 사는 분이 …」), 오래 한 일 · 옛일(「3월에 10년 다닌 회사를 · 예전에 산 옷을」)은 그 때의 일이 아니다(「2080년부터 10년 다닌 회사」는 그 때의 것이다).
+    private func linked(_ kind: Adnominal?, _ said: [String], _ k: Int, from: Int, since: Bool) -> Adnominal? {
+        guard let kind, kind != .going || k == from else { return nil }
+        return !since && Rx.has(said[max(from, k - SpanReader.most)..<k].joined(separator: " "), p.ownWhen) ? nil : kind
+    }
+    /// 꾸밈꼴의 말끝(「-ㄴ · -던 · -ㄹ · -는」).
+    func ending(_ word: String) -> Adnominal? {
+        if Rx.has(word, p.presentModifier) { return .going }
+        return switch SpanReader.coda(word[...]) { case 4: .done; case 8: .coming; default: Rx.has(word, p.backModifier) ? .done : nil }
     }
 }

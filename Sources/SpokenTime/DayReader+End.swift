@@ -62,11 +62,12 @@ extension DayReader {
         return make(noon(y, r.month, r.day), r.precision)
     }
 
-    /// 끝의 홀로 선 요일(「다음 주 월요일부터 수요일까지」) — 날까지 선 시작 뒤로 처음 오는 그 요일이다.
+    /// 끝의 홀로 선 요일(「다음 주 월요일부터 수요일까지」) — 날까지 선 시작 뒤로 처음 오는 그 요일이다. 하루의 때를 말한 같은 요일(「월요일 아침부터 월요일 저녁까지」)은 그 날이고,
+    ///   날짜를 함께 말했으면(「금요일인 10월 19일까지」) 요일은 그 날짜를 꾸밀 뿐이다.
     func weekdayEnd(_ b: String, from a: SpanReader.D) -> SpanReader.D? {
-        guard let k = Rx.groups(b, p.endWeekday)?.first.flatMap({ words.weekday[$0] }) else { return nil }
+        guard let m = Rx.first(b, p.endWeekday), let k = words.weekday[m.g[0]], !Rx.has(b, p.endWeekdayDate) else { return nil }
         let here = a.weekStart.adding(.day, (k + 5) % 7)
-        return a < here ? here : here.adding(.day, 7)
+        return a < here || a == here && Rx.has(String(b[m.range.upperBound...]), p.endDayPart) ? here : here.adding(.day, 7)
     }
 
     /// 그 밖의 끝 — 끝 쪽 제 꼴(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날). 시작보다 앞서 끝나는 때는 끝이 아니다(구간을 읽는 손과 같은 판정).

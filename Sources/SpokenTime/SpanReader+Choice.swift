@@ -69,7 +69,7 @@ extension SpanReader {
     private func weekday(beside a: S, _ said: String) -> (S, Int)? {
         guard a.from == a.to, a.rule == "relative", let m = Rx.first(said, p.endWeekday), let k = words.weekday[m.g[0]] else { return nil }
         var x = a.from.weekStart.adding(.day, (k + 5) % 7)
-        if ![p.weekDay, p.thisWeekday].contains(where: { Rx.has(a.phrase, $0) }) {
+        if ![p.weekDay, p.thisWeekday, p.lastWeekday].contains(where: { Rx.has(a.phrase, $0) }) {
             if direction == .future, x <= a.from { x = x.adding(.day, 7) }
             if direction == .past, x >= a.from { x = x.adding(.day, -7) }
         }
@@ -95,11 +95,14 @@ extension SpanReader {
         for i in 0...cuts.count {
             let own = (i == 0 ? 0 : cuts[i - 1].upperBound)..<(i == cuts.count ? raw.count : cuts[i].lowerBound)
             let said = mentions(SpanReader.slice(raw, own), now: now, context: context)
-            guard said.count == 1, var m = said.first, var s = m.s, !m.life, !s.bare, !s.decade, !s.bound else { return nil }
+            guard said.count == 1, var m = said.first, var s = m.s, !m.life, i == 0 || !s.bare, !s.decade, !s.bound else { return nil }
             m.parts = m.parts.map { ($0.lowerBound + own.lowerBound)..<($0.upperBound + own.lowerBound) }
             m.mask = m.parts
             s.parts = m.parts
             m.s = s
+            // 해를 말하지 않은 첫 때(「3월이었나 작년 5월이었나」)는 기준 해의 것이다
+            if s.bare { (m.s, m.merged) = (lately(m, now: now) ?? s, true) }
+            m.s?.bare = false
             // 해에 붙지 않은 계절(「3년 전 봄이었나」)은 그 때의 자리다
             if let w = Rx.first(SpanReader.slice(raw, m.hi..<own.upperBound), "^\\s*" + p.seasonWord) {
                 m.parts.append(m.hi..<(m.hi + SpanReader.offsets(SpanReader.slice(raw, m.hi..<own.upperBound), w.range).upperBound))

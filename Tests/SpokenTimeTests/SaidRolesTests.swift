@@ -130,14 +130,14 @@ import Testing
         Said("2033년 3월에 심었고 2034년에 옮겼고 5월에 거뒀다", "2034-05-01..2034-05-31 month absolute none"),
         Said("2033년 10월에 심고, 3월에 옮기고, 5월에 거뒀다", "2034-05-01..2034-05-31 month absolute none"),
         Said("80년대에 심었고 5월에 거뒀다", "ask:conflict", ["1980-01-01..1989-12-31", "2040-05-01..2040-05-31"]),
-        Said("이번 달에 심었고 11월에 거뒀다", "ask:conflict", ["2040-10-01..2040-10-31", "2040-11-01..2040-11-30"]),
+        Said("이번 달에 심었고 11월에 거뒀다", "ask:conflict", ["2040-10-01..2040-10-31", "2039-11-01..2039-11-30"]),
         Said("내년 가을에 심고 5월에 거둔다", "2042-05-01..2042-05-31 month relative none", direction: .future),
         Said("3월에 심고 12월에 거둔다", "2041-12-01..2041-12-31 month absolute none", direction: .future),
         Said("작년 3월에 심었고 12월에 거둔다", "2040-12-01..2040-12-31 month absolute none", direction: .future),
         Said("작년에는 못 갔으니까 5월에는 꼭 섬에 간다", "2041-05-01..2041-05-31 month absolute none", direction: .future),
         Said("2033년에 배를 판 다음 5월에 집을 샀다", "2033-05-01..2033-05-31 month absolute none"),
         Said("2033년 3월에 배를 팔고 다음 5월에 집을 샀다", "2033-05-01..2033-05-31 month absolute none"),
-        Said("2033년에 배를 팔고 다음 5월에 집을 샀다", "2034-05-01..2034-05-31 month absolute none"),
+        Said("2033년에 배를 팔고 다음 5월에 집을 샀다", "ask:conflict", ["2033-05-01..2033-05-31", "2034-05-01..2034-05-31"]),   // 배를 판 달을 모른다
         Said("4년 전에, 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
         Said("4년 전에 동무랑 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
         Said("4년 전 어느 5월에 우물을 팠다", "2036-05-01..2036-05-31 month relative none"),
@@ -168,7 +168,7 @@ import Testing
         Said("작년에 심고 올봄에 거뒀다", "2040-03-01..2040-05-31 circa relative+season soft"),
         Said("작년에 산 배를 지난 봄에 팔았다", "2040-03-01..2040-05-31 circa relative+season soft"),
         Said("작년에는 못 갔으니까 올가을에는 꼭 섬에 간다", "2040-09-01..2040-11-30 circa relative+season soft", direction: .future),
-        Said("스무 살에 떠났고 다음 봄에 돌아왔다", "ask:conflict", ["2069-01-01..2070-12-31"], in: "born", now: later),
+        Said("스무 살에 떠났고 다음 봄에 돌아왔다", "ask:conflict", in: "born", now: later),
         Said("작년 봄에 산 옷을 가을에 버렸다", "ask:conflict", ["2039-03-01..2039-05-31", "2040-09-01..2040-11-30"]),
         Said("가을에 거뒀다", "ask:noExpression"),
         Said("어제 가을에 찍은 그림을 봤다", "2040-10-09..2040-10-09 exact relative soft"),
@@ -270,7 +270,7 @@ import Testing
     func astrayTimesAreNotRead(_ x: Said) { x.check() }
 
     /// 때가 되풀이되는 긴 글도 길이만큼만 — 400 번에 0.5 초 안.
-    @Test(arguments: ["며칠 전에 ", "어제 산 배를 ", "그저께 온 ", "5년 전에 3월에 ", "작년 사진을 3월에 ", "어제 본 연극은 작년에 "])
+    @Test(arguments: ["며칠 전에 ", "어제 산 배를 ", "그저께 온 ", "5년 전에 3월에 ", "작년 사진을 3월에 ", "어제 본 연극은 작년에 ", "그해 여름에 떠났다. ", "그해에 돌아왔다. "])
     func repeatedTimesAreBounded(_ unit: String) {
         let start = spent()
         _ = said(String(repeating: unit, count: 400) + "봤다")

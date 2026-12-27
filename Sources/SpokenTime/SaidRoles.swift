@@ -24,8 +24,8 @@ extension SpanReader {
         var tense = Tense.open
         /// 걸린 말이 뒤의 일과 함께 일어난 일인가(「청소하다가 · 걸으면서 · 밥 먹을 때」).
         var beside = false
-        /// 들은 지난 일인가(「지었대요」).
-        var heard = false
+        /// 들은 지난 일인가(「지었대요」) · 하지 못한 일인가(「못 갔다 · 가지 않았다」).
+        var heard = false, isUndone = false
         /// 꾸민 이름씨가 글의 화제인가(「어제 본 영화는」).
         var isTopic = false
         /// 다른 때와 이어 말했는가(「재작년 그리고 올해」).
@@ -105,6 +105,8 @@ extension SpanReader {
             let word = c.word(x.verb)
             x.beside = x.isDeed && (Rx.has(word, p.besideLink) || Rx.has(c.word(x.verb + 1), p.whenNext)) && !c.after(m).hasPrefix(words.from)
             x.heard = x.isDeed && Rx.has(word, p.heardPast) && SpanReader.pastPredicate(word)
+            // 앞의 때 안에서 자리를 찾는 때(「작년에 심었는데 3월에 못 거뒀다」)는 그 일의 때로 남는다
+            x.isUndone = x.isDeed && x.time.turn == nil && !(x.time.s?.bare ?? false) && Rx.has(c.word(x.verb - 1) + " " + word, p.notDone)
             x.isTopic = x.isDone && x.verb >= 0 && Rx.has(nounEnd(c.said, x.verb), p.topicEnd)
             out.insert(x, at: 0)
         }
@@ -231,22 +233,6 @@ extension SpanReader {
         return words.dayOffset.contains { $0.word == said }
     }
 
-    /// 낱말 `k` 가 때 뒤에서 이름씨를 꾸미면 그 꼴 — `from` = 때 뒤의 첫 낱말 · `since` = 「부터」가 붙은 때.
-    ///   지금 꼴(「사는」)은 때 바로 뒤에 섰을 때만 그 때의 것이고, 오래 한 일 · 옛일을 꾸미는 말(「3월에 10년 다닌 회사를」)은 그 때의 것이 아니다.
-    private func modifies(_ said: [String], _ k: Int, from: Int, since: Bool) -> Adnominal? {
-        guard k + 1 < said.count else { return nil }
-        let word = said[k], next = said[k + 1]
-        if Rx.has(word, p.gluedThing) || k > from && Rx.has(said[k - 1] + " " + word, p.haltedWord) { return .done }
-        if Rx.has(word, p.notWord), k + 2 < said.count, !Rx.has(said[k + 2], p.notThing), let kind = ending(next) { return kind }
-        if Rx.has(next, p.thingNoun), k + 2 < said.count, let kind = ending(word) { return kind }
-        guard let kind = usedTo(said, k) ? .done : adnominal(said, k, timed: true), kind != .going || k == from else { return nil }
-        return !since && Rx.has(said[from..<k].joined(separator: " "), p.ownWhen) ? nil : kind
-    }
-    /// 꾸밈꼴의 말끝(「-ㄴ · -던 · -ㄹ · -는」).
-    private func ending(_ word: String) -> Adnominal? {
-        if Rx.has(word, p.presentModifier) { return .going }
-        return switch SpanReader.coda(word[...]) { case 4: .done; case 8: .coming; default: Rx.has(word, p.backModifier) ? .done : nil }
-    }
     /// 낱말 `k` 가 옮긴 말이나 하려는 일인가 — 그 말을 한 때의 느낌(「보고 싶다고 전화가 왔다」)은 아니다.
     private func tells(_ said: [String], _ k: Int) -> Bool {
         let word = said[k], next = k + 1 < said.count ? said[k + 1] : ""

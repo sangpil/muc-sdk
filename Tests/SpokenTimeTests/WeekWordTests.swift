@@ -15,6 +15,10 @@ extension CountedFromEventTests {
     ])
     func tourAndMigrationAreNotWeeks(_ s: String) { #expect(told(s, context: .empty) == "ask:noExpression", "\(s)") }
 
+    /// 지난 일의 「일주 뒤」는 셀 자리를 말하지 않으면 묻는다 — 지금에서 센 앞날이 아니다.
+    @Test(arguments: ["딱 일주 뒤에 연락했다", "힘들었지만 일주 뒤에 나았다"])
+    func aWeekLaterFromAnUnsaidDay(_ s: String) { #expect(told(s, context: .empty) == "ask:noExpression", "\(s)") }
+
     /// 그대로 때인 「일주 · 이주」.
     @Test(arguments: [
         ("지난 일주 전에 만났다", "2096-10-03..2096-10-03 exact relative none"),

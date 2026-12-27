@@ -51,7 +51,10 @@ extension Words {
     func distance(_ said: String, nth: Bool = false) -> Distance? {
         let terms = terms(said)
         guard !terms.isEmpty, var n = sum(terms[start(terms, in: said, head: "")...]) else { return nil }
-        if nth, n.unit == .day, !n.approximate { n.add(-1, -1, .day) }
+        if nth, n.unit == .day {
+            guard n.lo != (0, 0) else { return nil }
+            n.add(-1, -1, .day)
+        }
         return n
     }
 

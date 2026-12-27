@@ -77,8 +77,23 @@ struct SpanReader: Sendable {
     }
     func finish(_ s: S) -> SpokenReading.Span {
         let said = counted.enumerated().reduce(s.phrase) { $0.replacingOccurrences(of: SpanReader.mark($1.offset), with: $1.element.phrase) }
-        let phrase = renamed.reduce(said.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: SpanReader.lost, with: "")) { $0.replacingOccurrences(of: $1.read, with: $1.said) }
+        let phrase = spelled(said.replacingOccurrences(of: SpanReader.gap, with: "").replacingOccurrences(of: SpanReader.lost, with: ""))
         return day.span(s.from, s.to, rule: s.rule, soft: s.soft, phrase: phrase)
+    }
+    /// 바꾼 낱말을 말한 글자로 되돌린 글 — 앞에서부터 한 번 훑고, 한 자리에 여럿이 맞으면 긴 것이다(「십이월」의 「12월」 속에서 「2월」을 찾지 않는다).
+    private func spelled(_ text: String) -> String {
+        guard renamed.contains(where: { text.contains($0.read) }) else { return text }
+        var out = "", rest = text[...]
+        while let c = rest.first {
+            guard let x = renamed.filter({ rest.hasPrefix($0.read) }).max(by: { $0.read.count < $1.read.count }) else {
+                out.append(c)
+                rest = rest.dropFirst()
+                continue
+            }
+            out += x.said
+            rest = rest.dropFirst(x.read.count)
+        }
+        return out
     }
     func ask(_ reason: SpokenReading.Ask.Reason, _ key: String?, _ rule: String, candidates: [SpokenReading.Span] = [], direction: SpokenReading.Direction? = nil) -> SpokenReading {
         .ask(SpokenReading.Ask(reason: reason, anchorKey: key, rule: rule, candidates: candidates, direction: direction))
@@ -96,9 +111,14 @@ struct SpanReader: Sendable {
         // 지난 꼴 = 한 번 일어난 일 — 과거 선어말(받침 ㅆ — 있 · 겠 밖) · 「-ㄴ 적」. 낱말 목록이 아니라 꼴로 잡으니 자모로 푼 글에서 본다 ·
         // 앞에 꾸밈 · 이음(는 — 대이름씨에 붙은 토씨 「나는」 밖 · 는데 · 지만 · 면서) · 지난 버릇(어간에 붙은 곤 하다 · 번씩)이 서면 거기서 끊는다(빈도).
         // 빈도 토막 바로 뒤가 「-던」 + 이름씨(「런던」 밖 · 받침 ㄴ · ㄹ 관형과 「는」은 이름씨 · 토씨와 꼴로 갈리지 않아 보지 않는다 · 「61년에 한 번 열리던 축제에 갔다」)면 빈도는 이름씨를 꾸민 것 — 사건의 때도 되풀이도 아니니 가리고 둘레를 읽는다
-        while words.may("frequency", raw), let m = Rx.first(raw, p.frequency), Rx.hasDecomposed(SpanReader.lead(raw[m.range.upperBound...]), p.frequencyModifies) {
-            raw.replaceSubrange(m.range, with: " ")
-            raw = clear(raw)
+        for _ in 0..<SpanReader.most where words.may("frequency", raw) {
+            var body = "", from = raw.startIndex
+            for r in Rx.all(raw, p.frequency) where Rx.hasDecomposed(SpanReader.lead(raw[r.upperBound...]), p.frequencyModifies) {
+                body += raw[from..<r.lowerBound] + " "
+                from = r.upperBound
+            }
+            guard from > raw.startIndex else { break }
+            raw = clear(body + raw[from...])
         }
         let t = Rx.strip(raw)
         let frequency = (words.may("frequency", raw) ? Rx.first(raw, p.frequency) : nil).flatMap { m in Rx.hasDecomposed(String(raw[m.range.upperBound...]), p.pastAfter) ? nil : m.range }

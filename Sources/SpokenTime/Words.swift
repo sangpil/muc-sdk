@@ -19,7 +19,7 @@ struct Words: Decodable, Sendable {
         let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others, othersPerson, possessive, familyShared, personOwned, selfSaid: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
-        let range, endMonthDay, countTail, endDay, endWeekday, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext, endYearCounted, endSince, endAgo, endNthDay, startLead, startTail, startRange, startOtherWord, startSoft: String
+        let range, endMonthDay, countTail, endDay, endWeekday, endWeekdayDate, endDayPart, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext, endYearCounted, endSince, endAgo, endNthDay, startLead, startTail, startRange, startOtherWord, startSoft: String
         let pastLink, pastLinkTail, unsureTail, futureTail, futureAfterRieul, presentTail, adnominalPast: String
         let decade, decadeAsTime, twoDigitYear, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
         let monthEarlySpaced, monthMidSpaced, monthLateSpaced, yearEarlySpaced: String
@@ -33,7 +33,7 @@ struct Words: Decodable, Sendable {
         let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, duePair, twinWord, numberOnly, verbTail, nounIs, whereTail, occasion, occasionAt, presentModifier, notThing, objectWord, presentEnd, nounLast: String
         let stepAfter, stepBefore, stepNamed, statedMark, statedBase, statedCompare, comparedBase, statedToday, statedTime, statedVague, keepsAhead, eventFrom, wholeTime, ownTense, reachSeason, namedStep, stepWordEnd, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, distanceLead, correctedNext, stepNarrow, stepDay, partTail, stepWeekday, reunion, firstMeeting, clauseEnd, openVerb, pastPlace, withinDay, nounTime, madeIn, agoThing, agoUnread, thatDay, smallTime, seasonEvent, timeCompound, habitTime, yearlyDay, vagueStep, vagueDays, lifeSign, restates, thatIs, changed, stepInstead: String
         let comparedWith, comparedTail, comparedVague, ownYearMonth: String
-        let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, hourBase, hourCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, stepNth: String
+        let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, hourBase, hourCount, minuteCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, notDeed, stepNth, notDone, strangeEvent, exceptTime, deedEdge: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
         let correctionFiller, correctionWord, correction, correctionBound, correctionNoun, correctionAfter, afterTime, inheritMonth, inheritDay: String
@@ -89,7 +89,7 @@ struct Words: Decodable, Sendable {
             return out
         }
     }
-    struct Shift: Decodable, Sendable { let past: [String]; let future: [String]; let twoBack: String }
+    struct Shift: Decodable, Sendable { let past, future, present: [String]; let twoBack: String }
     struct Season: Decodable, Sendable { let word: String; let first: Int; let months: Int }
     /// 양력으로 정해진 날(「어린이날 · 한글날」) — `word` 는 꼴이다.
     struct FixedDay: Decodable, Sendable { let word: String; let month: Int; let day: Int }
@@ -97,12 +97,12 @@ struct Words: Decodable, Sendable {
     struct LunarDay: Decodable, Sendable { let word: String; let first: [Int]; let last: [Int] }
     /// 다르게 적은 때 한 줄 — `holds` 가운데 하나라도 든 글에서 `pattern` 에 맞은 토막을 `read` 로 바꾼다(`$n` = 묶음의 글 · `#n` = 묶음의 수). `by` 가 있으면 그 손이 바꿀 글을 낸다.
     struct Rewording: Decodable, Sendable {
-        enum Hand: String, Decodable, Sendable { case fixedDay, lunarDay, lastDay, part, hours }
+        enum Hand: String, Decodable, Sendable { case fixedDay, lunarDay, lastDay, part, hours, nextYear }
         let holds: [String]
         let pattern: String
         let read: String?
         let by: Hand?
-        /// 수를 말하지 않은 시각의 거리(「조금 전 · 아까」)가 닿는 가장 먼 분.
+        /// 수를 말하지 않은 시각의 거리(「조금 전 · 아까」)가 닿는 가장 먼 분 — 앞으로 가면(「이따가」) 음수다.
         let most: Int?
     }
 

@@ -35,10 +35,11 @@ extension SaidTimesTests {
     ])
     func monthBelongsToYearsAgo(_ r: Said) { r.check() }
 
-    /// 해 없는 달 · 날은 앞에 맞닿은 한 해짜리 학년의 것이다(1 · 2월은 이듬해) — 여러 해에 걸친 때(「중학교 때 6월」)면 어느 해의 그달인지 몰라 그 때 전체다.
+    /// 해 없는 달 · 날은 앞에 맞닿은 한 해짜리 학년의 것이다(「고3 때 1월」은 이듬해 — 「때」 없이 말한 「고3 1월」은 두 1월을 묻는다) — 여러 해에 걸친 때(「중학교 때 6월」)면 어느 해의 그달인지 몰라 그 때 전체다.
     @Test(arguments: [
         Said("고3 때 6월 잔치에 갔다", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
         Said("고3 6월에", "2068-06-01..2068-06-30 month grade none", in: "born", now: later),
+        Said("고3 1월에 배를 탔다", "ask:conflict", ["2068-01-01..2068-01-31", "2069-01-01..2069-01-31"], in: "born", now: later),
         Said("고3 때 6월 3일에 배를 탔다", "2068-06-03..2068-06-03 exact grade none", in: "born", now: later),
         Said("고3 때 6월 말에 배를 탔다", "2068-06-21..2068-06-30 circa grade soft", in: "born", now: later),
         Said("고3 때 6월쯤 배를 탔다", "2068-06-01..2068-06-30 circa grade soft", in: "born", now: later),
