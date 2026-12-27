@@ -69,6 +69,9 @@ import SpokenFacts
         "여울이가 택시 타고 가라고 2만 원 쥐여줬어",
         "누나가 늦었으니까 택시 타라고 2만 원 쥐여줬어",
         "까먹지 말라고 했더니 나윤이가 장본 거 2만 원 입금해 줬음",
+        // 뒤 마디의 「내가」는 앞 마디의 임자를 바꾸지 않는다
+        "누나가 타고 가라고 2만 원 쥐여줬길래 내가 와인을 샀어",
+        "누나가 타고 가라고 2만 원 입금해 줬길래 내가 와인을 샀어",
     ]) func handedToMe(_ s: String) {
         #expect(SpokenMoney.amount(s) == 20_000 && SpokenMoney.direction(s) == .incoming && SpokenMoney.isMine(s), "\(s)")
     }
