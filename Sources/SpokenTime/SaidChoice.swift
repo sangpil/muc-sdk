@@ -203,7 +203,7 @@ extension SpanReader {
         // 여러 해에 걸친 때(「서른 살에 결혼하고 5월에 이사했다」) 뒤면 어느 해의 그달인지 모른다
         if a.to >= a.from.adding(.month, 13) { return .ask(Rx.has(s.phrase, p.nextNamed) ? [known] : [known, x.time]) }
         guard let next = next(x.time, after: known) else { return nil }
-        // 앞으로 할 일(「작년엔 못 갔으니까 5월엔 갈래」)은 지난 일 뒤에 놓지 않는다
+        // 앞일(「작년엔 못 갔으니까 5월엔 갈래」)은 지난 일 뒤에 놓지 않는다
         if direction == .future, x.tense != .past, next.to < today { return nil }
         return direction == .past && a.from <= today && next.from > today ? .ask([known, x.time]) : .set(next)
     }

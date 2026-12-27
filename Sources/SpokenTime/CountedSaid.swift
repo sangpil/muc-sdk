@@ -227,7 +227,7 @@ extension SpanReader {
         }
         // 「사흘 동안 일했고 이틀 뒤」는 그 동안이 끝난 날에서 센다 — 그 날을 말하지 않았다(「10년 동안 다닌 회사를 그만뒀고」의 동안은 그 회사의 것이다)
         if Rx.all(gap.between, p.stepLength).contains(where: { !belongsToNoun(String(gap.between[$0.upperBound...])) }) { return .said }
-        return decided(s, step, at, gap, beside: beside, context)
+        return countedFrom(s, step, at, gap, beside: beside, context)
     }
 
     /// 밝혀 말한 셀 자리면 그 가름 — 「A로부터 · A에서 · A 기준으로 · A보다」 바로 뒤의 거리는 A 에서 센다. A 가 오늘이면 「지금으로부터」와 같고,
@@ -254,7 +254,7 @@ extension SpanReader {
     }
 
     /// 이 글에서 일어난 일(이나 앞일)의 거리를 무엇에서 세는가.
-    private func decided(_ s: String, _ step: Step, _ at: Origin, _ gap: Gap, beside: Bool, _ context: SpokenReading.Context) -> Verdict {
+    private func countedFrom(_ s: String, _ step: Step, _ at: Origin, _ gap: Gap, beside: Bool, _ context: SpokenReading.Context) -> Verdict {
         if step.same { return .count }
         let (between, rest, coming) = (gap.between, gap.rest, gap.coming)
         // 말한 때의 「A부터 N 뒤」는 읽는 차례(`sinceStart`)가 센다 — 고름으로 이은 것과 A 가 이미 센 때나 묻는 때인 것(「두 달 뒤부터 사흘 뒤에」)만 여기서 센다

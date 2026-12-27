@@ -63,10 +63,10 @@ extension SpanReader {
         return out
     }
 
-    /// 글 끝의 날이 그 달에 있는가 — 「2월 30일」이 될 글(「이월 삼십일 · 2025/2/30」)은 날로 바꾸지 않는다.
+    /// 글 끝의 날이 그 달에 있는가 — 「2월 30일」이 될 글(「이월 삼십일 · 2085/2/30」)은 날로 바꾸지 않는다. 해를 말하지 않은 2월은 29일까지다.
     private func standsInMonth(_ text: String) -> Bool {
-        guard let g = Rx.groups(text, p.dayOfMonth), let m = Int(g[1]), let day = Int(g[2]) else { return true }
-        return DayReader.isMonthDay(m, day) && day <= D.last(Int(g[0]) ?? 2000, m).d
+        guard let g = Rx.groups(text, p.writtenDay), let m = Int(g[1]), let day = Int(g[2]) else { return true }
+        return DayReader.isMonthDay(m, day) && day <= D.last(Int(g[0]) ?? 2096, m).d
     }
 
     // ── 정한 날

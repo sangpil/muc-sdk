@@ -256,7 +256,7 @@ extension SpanReader {
         (known.from, known.to) = (d(now).adding(.year, -1), d(now).adding(.year, -1))
         return SpanReader.next(s, turn, after: known)
     }
-    /// 앞으로 할 일이 뒤따르는 때 — 앞에 말한 때가 이미 지났으면(「지난달에 신청했고 3일에 간다」) 오늘이다.
+    /// 앞일이 뒤따르는 때 — 앞에 말한 때가 이미 지났으면(「지난달에 신청했고 3일에 간다」) 오늘이다.
     func onward(_ known: S, now: Date) -> S {
         guard direction == .future, case let today = d(now), known.to < today else { return known }
         var x = known
