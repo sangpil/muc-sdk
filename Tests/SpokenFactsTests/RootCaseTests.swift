@@ -69,4 +69,11 @@ import SpokenFacts
     @Test(arguments: [
         "커피 한 잔에 5천 원인데 누리가 두 잔 샀고 나는 안 샀어", "지수가 나 대신 6천 원 내 줬어", "동생이 나 대신 택시비 만 원 냈어", "형이 6천 원 내 줬어", "나는 구경만 하고 형이 3만 원짜리 샀다",
     ]) func theirs(_ s: String) { #expect(!SpokenMoney.isMine(s) && SpokenMoney.direction(s) == .unknown, "\(s)") }
+
+    /// 부르는 말이 붙은 이름은 이름으로 읽고, 부르는 말만 있으면 그 말이 사람이다.
+    @Test(arguments: [
+        ("여울 선배가 냈다", ["여울"]), ("새론 선배랑 밥 먹음", ["새론"]), ("도담 팀장님이 커피 사심", ["도담"]), ("새론 과장님하고 점심 먹음", ["새론"]), ("누리 언니랑 놀았다", ["누리"]),
+        ("선배가 냈다", ["선배"]), ("회사 선배가 샀다", ["선배"]), ("영업 팀장님이 사심", ["팀장님"]), ("지원 팀장님이 오셨다", ["팀장님"]),
+        ("노을이 예뻤다", []), ("마루에 앉았다", []),
+    ] as [(String, [String])]) func called(_ s: String, _ names: [String]) { #expect(SpokenPeople.names(s) == names, "\(s)") }
 }
