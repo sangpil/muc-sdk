@@ -100,26 +100,6 @@ struct DoerReader {
         return text.wordsBefore(d.at).contains { $0.text.contains(him) && !Rx.has($0.text, p.toWhom) }
     }
 
-    /// 아직 하지 않은 일인가(「내기 전에 · 갚으려고 · 받았어야 했는데 · 내야 되는데 · 내는 걸 깜빡」).
-    private func isUnreal(_ d: Deed) -> Bool {
-        let after = text.after(d.range.upperBound)
-        guard d.act != .idle else { return false }
-        return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || Rx.has(text.after(d.at), p.mustDo) || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
-    }
-
-    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다」) — 움직였는지 갈린다. 까닭 · 자리를 모르는 말(「왜 샀는지」)은 아니다.
-    private func isAsked(_ d: Deed) -> Bool {
-        guard d.act.moves else { return false }
-        let after = text.after(d.at)
-        return Rx.has(after, p.questioned) || Rx.has(after, p.wondering) && !Rx.has(before(d), p.askedWhy)
-    }
-
-    /// 그 일 앞의 같은 문장.
-    private func before(_ d: Deed) -> String {
-        let from = text.sentence(d.range.lowerBound).lowerBound
-        return text[max(from, d.range.lowerBound - MoneyText.reach)..<d.range.lowerBound]
-    }
-
     /// 그 자리에서 뜻을 정하는 일 — 하지 않은 일(「사려다」)은 건너뛰고, 때를 말한 일(「월급 들어오자마자 돌려줌」)과 마음만 먹은 일(「고민하다가 샀다 · 안 사려다 샀다」)은 다른 일이 없을 때만 본다.
     func deed(in area: Range<Int>) -> Deed? {
         var aside: Deed?, asked: Deed?, wavered: Deed?
@@ -155,16 +135,6 @@ struct DoerReader {
         }
         return aside ?? asked ?? wavered
     }
-
-    /// `d` 를 돌려받은 일이나 돌려받지 못하고 있다는 말(「환불 신청했어」)인가. 값을 치렀다고 뚜렷이 말한 것(「5만 원 주고 산」)은 돌려받기 전까지 치른 값이다.
-    private func isReturn(_ next: Deed, of d: Deed) -> Bool {
-        if next.act == .regain { return true }
-        let bought = text[max(0, d.range.upperBound - MoneyText.reach)..<d.range.upperBound]
-        return next.act == .idle && Rx.has(text[next.range], p.returnAsked) && !Rx.has(bought, p.boughtAt)
-    }
-
-    /// 이름씨를 꾸미는 꼴의 풀이말인가(「산 운동화 · 결제된 돈 · 환불받은 돈」).
-    private func isModifying(_ d: Deed) -> Bool { Rx.has(text.word(d.at).text, p.modifying) }
 
     /// 바로 뒤의 일을 하려고 치른 값인가(「10만 원 주고 샀대」) — 사이에 딴 임자가 섰거나 번 돈이면(「5만 원 벌고 옷 샀다」) 아니다.
     private func isMeans(_ d: Deed, to next: Deed) -> Bool {
