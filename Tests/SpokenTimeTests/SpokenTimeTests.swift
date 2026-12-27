@@ -117,7 +117,7 @@ import Testing
         ("3년 전에 시작했다", "2037-01-01..2037-12-31 year relative none"),
         ("그저께 만났다", "2040-10-08..2040-10-08 exact relative none"),
         ("모레 떠난다", "2040-10-12..2040-10-12 exact relative none"),
-        ("다다음달 3일에 만난다", "2040-11-03..2040-11-03 exact relative none"),
+        ("다다음달 3일에 만난다", "2040-12-03..2040-12-03 exact relative none"),
     ])
     func absoluteAndRelative(_ s: String, _ expect: String) { #expect(said(s) == expect, "\(s)") }
 

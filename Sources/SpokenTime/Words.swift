@@ -15,18 +15,18 @@ struct Words: Decodable, Sendable {
         let fullDate, yearMonth, year, monthDay, month, shiftedMonth, dayAfterWord, partAfterWord: String
         let countWord, countUnit, compoundTen, compoundOne, roundTens, compoundNumber, farCompound, vagueNumber, vagueUnit, splitTens, splitSino, splitGlued, joinNative, joinSino, topicHead, metAfter, numberStart, monthCountWord, numberWord, notThisUnit, notThisWeek, notOneWeek, notFewDays, weekNoun, withinTail, durationLead, thisWithin: String
         let distCount, distTerm, distLink, distChain, distParts, fromNow, withinNow, agoMonth, periodLead, rateLink, spacedUnit: String
-        let weekDay, thisWeekday, lastWeekday, dayWordGuard, dayHead: String
+        let weekDay, thisWeekday, lastWeekday, dayHead: String
         let fromUntil, nights, spanWords, length, lengthLead, lengthDateLead, lengthNumber, lengthNative, lengthVague: String
         let native, nativeAge, nativeAgeEo, recent, vague, vagueFuture, vaguePast, futureWord, pastWord, frequency, frequencyModifies, pastAfter, recurringWhen, childhood, schoolDays, stage, others, othersPerson, possessive, familyShared, personOwned, selfSaid: String
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
-        let range, endMonthDay, endDay, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext, endYearCounted, endSince, endAgo, endNthDay, startLead, startTail, startRange, startOtherWord, startSoft: String
+        let range, endMonthDay, countTail, endDay, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext, endYearCounted, endSince, endAgo, endNthDay, startLead, startTail, startRange, startOtherWord, startSoft: String
         let pastLink, pastLinkTail, unsureTail, futureTail, futureAfterRieul, presentTail, adnominalPast: String
         let decade, decadeAsTime, twoDigitYear, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
         let monthEarlySpaced, monthMidSpaced, monthLateSpaced, yearEarlySpaced: String
         let gradePre, gradePost, gradeSpaced, universityGrade, seasonAfter: String
         let ageExact, firstBirthday, sixtieth, age, bandMark, bandTime, bandPart, counted, ageBand: String
         let bornYear, bornDay, school, examDay, gapYear: String
-        let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, olInside, yearPart, gradeMonth, bornInMonth, daysTogether, afterWord, agoUnit, agoWord, approxCount, countedTerm, nFinal, countedSpan, eventNoun, actionNoun, anchorEnd, anchorGap, anchoredOffset, anchoredBefore, lightVerb, farCount, anchoredNoun, anchoredFar, thenNext: String
+        let ageUnit, ageStill, ageStillAfter, ageSaid, ageApart, ageEach, ageEachAge, ageEachKin, ageWhen, yearBefore, yearPart, gradeMonth, bornInMonth, daysTogether, agoUnit, wordTail, openHead, unitOther, unitEdge, dayEdge, afterOther, countEdge, approxCount, countedTerm, nFinal, countedSpan, eventNoun, actionNoun, anchorEnd, anchorGap, anchoredOffset, anchoredBefore, lightVerb, farCount, anchoredNoun, anchoredFar, thenNext: String
         let countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedMark, countedTight, countedMarker, countedAgain, chainVerb, chainNext, chainPredicate, chainAdnominal, chainMarker, weekTouching, weekKeeps: String
         let stepOn, countedYears, countedYearsWay, yearsAhead, schoolName, schoolStep, fromWord, ifLink, beforeVerb, sinceLead, timedWord, timedPair, undoing, undone, adverbWord, visitWord, goneSince, anyBefore, knownBefore: String
         let ofNoun, regretEnd, regretNext, regretWord, regretTold, wordCame, unknownNext, unthought, supposed, wished, asPlanned, scheduled, toldEnd, toldShort, toldOf, toldNow, toldLast, callsNext, plainMark, feltNow, toldState, toldNoun, toldPlan, planNoun, thingAs, haveThing: String
@@ -106,8 +106,6 @@ struct Words: Decodable, Sendable {
     let monthUnits, weekUnits: [String]
     /// 「…부터 지금까지」의 끝 낱말 — 끝이 기준 시각의 날이다.
     let nowWords: [String]
-    /// 끝 글에서 이웃한 두 낱말에 걸쳐 서면(「내 일」) 빈칸을 빼지 않고 원문을 읽는 날 낱말.
-    let joinedDays: [String]
     /// 「안에」 앞의 「이 달 · 이 주 · 이 해」가 뜻하는 낱말 — 열쇠는 단위 글자.
     let thisWords: [String: String]
     /// 꼴마다 반드시 드는 낱말 — 하나도 없는 글에는 그 꼴을 맞추지 않는다(답은 같다).

@@ -195,7 +195,7 @@ extension SaidTimesTests {
         Said("4일후출발한다", "2040-10-14..2040-10-14 exact relative none"),
         Said("4년 후부터 짓는다", "2044-01-01..2044-12-31 year relative none"),
         Said("4년 전 후배를 만났다", "2036-01-01..2036-12-31 year relative none"),
-        Said("이틀 후배를 만났다", "2040-10-12..2040-10-12 exact relative none"),
+        Said("이틀 후배를 만났다", "ask:noExpression"),
     ])
     func afterIsNotAWord(_ r: Said) { r.check() }
 

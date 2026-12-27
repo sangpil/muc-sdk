@@ -22,40 +22,52 @@ extension DayReader {
         if let s = start, !DayReader.inCalendar(s) { return nil }
         let reader = counted ?? SpanReader(zone: zone, words: words, direction: future ? .future : .past)
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
-        let before = { (e: SpokenReading.Day, s: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
-        let until = Rx.groups(t, p.fromUntil)?.first.map { g -> String in
-            let said = Rx.groups(spaced, p.fromUntil)?.first ?? g, bare = reader.bareEnd(said)
-            return bare == said ? joined(g, said) : apart(bare)
-        }
+        let until = (Rx.groups(spaced, p.fromUntil) ?? Rx.groups(t, p.fromUntil))?.first.map(reader.bareEnd)
         if let end = until ?? reader.tilde(SpanReader.plainSpaces(reader.compared(spaced, now: now)), now: now)?.until {
-            var b = end.replacingOccurrences(of: SpanReader.gap, with: "")
-            if let s = start, let named = reader.fromStartYear(end, s.year) { b = apart(named.text).replacingOccurrences(of: SpanReader.gap, with: "") }
-            if let s = start, let r = reader.distanceEnd(b, from: SpanReader.D(s.year, s.month, s.day), through: reader.startLast(spaced, from: SpanReader.D(s.year, s.month, s.day), exact: s.precision == .exact, now: now), now: now, context: .empty) {
-                guard case .span(let x) = r else { return nil }
-                return (make(x.anchor, x.precision), false)
+            // 달력의 수는 빈칸을 뺀 글에서 · 그 밖은 띄어 쓴 글에서 읽는다 — 「올해 말 우리 모임」의 말은 빈칸이 있어야 말이다
+            let said = start.flatMap { reader.fromStartYear(end, $0.year)?.text } ?? end
+            if let s = start {
+                let from = SpanReader.D(s.year, s.month, s.day), last = reader.startLast(spaced, from: from, exact: s.precision == .exact, now: now)
+                if let r = reader.distanceEnd(said, from: from, through: last, now: now, context: .empty) {
+                    guard case .span(let x) = r else { return nil }
+                    return (make(x.anchor, x.precision), false)
+                }
+                if let e = calendarEnd(said, from: s, now: now, future: future) { return (e, false) }
             }
-            if let s = start, let v = Rx.ints(b, p.endDay), v.count == 1, DayReader.isMonthDay(s.month, v[0]) {
-                var e = make(noon(s.year, s.month, v[0]), .exact)
-                if before(e, s) { e = make(noon(s.year, s.month + 1, v[0]), .exact) }
-                return (e, false)
-            }
-            if let s = start, let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
-                var e = make(noon(s.year, v[0], v[1]), .exact)
-                if before(e, s) { e = make(noon(s.year + 1, v[0], v[1]), .exact) }
-                return (e, false)
-            }
-            // 해 없는 달만(「M월」 · 달 안의 때 표지는 붙어도 된다) — 해는 시작에서 잇고, 이은 끝의 달이 시작의 달보다 앞이면 한 해 올린다(방향과 상관없이)
-            if let s = start, let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]),
-               let r = resolve(b, now: now, future: future), r.month == v[0] {
-                let last = SpanReader.monthPart(s.year, v[0], in: b, p).1
-                let y = (last.y, last.m, last.d) < (s.year, s.month, s.day) ? s.year + 1 : s.year
-                return (make(noon(y, r.month, r.day), r.precision), false)
-            }
-            // 그 밖의 끝은 끝 쪽 제 꼴 — 날 하나 읽기와 같은 읽음(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날)
-            return reader.storedDay(b, now: now).map { ($0, false) }
+            return plainEnd(said, from: start, now: now, by: reader).map { ($0, false) }
         }
         if let s = start, s.precision == .exact, let v = Rx.ints(t, p.nights), v.count == 1 {
             return cal.date(byAdding: .day, value: v[0], to: noon(s.year, s.month, s.day)).map { (make($0, .exact), true) }
+        }
+        return nil
+    }
+
+    /// 끝 「D일」 · 「M월 D일」 · 「M월」 — 빠진 해 · 달을 시작에서 잇고 이은 끝이 시작보다 앞이면 한 칸 올린다(방향과 상관없이).
+    private func calendarEnd(_ said: String, from s: SpokenReading.Day, now: Date, future: Bool) -> SpokenReading.Day? {
+        let b = SpanReader.ungapped(Rx.strip(said))
+        let before = { (e: SpokenReading.Day) in (e.year, e.month, e.day) < (s.year, s.month, s.day) }
+        if let v = Rx.ints(b, p.endDay), v.count == 1, DayReader.isMonthDay(s.month, v[0]) {
+            let e = make(noon(s.year, s.month, v[0]), .exact)
+            return before(e) ? make(noon(s.year, s.month + 1, v[0]), .exact) : e
+        }
+        if let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
+            let e = make(noon(s.year, v[0], v[1]), .exact)
+            return before(e) ? make(noon(s.year + 1, v[0], v[1]), .exact) : e
+        }
+        // 해 없는 달만(달 안의 때 표지는 붙어도 된다)
+        guard let v = Rx.ints(b, p.endMonth), v.count == 1, (1...12).contains(v[0]), let r = resolve(said, now: now, future: future), r.month == v[0] else { return nil }
+        let last = SpanReader.monthPart(s.year, v[0], in: said, p).1
+        let y = (last.y, last.m, last.d) < (s.year, s.month, s.day) ? s.year + 1 : s.year
+        return make(noon(y, r.month, r.day), r.precision)
+    }
+
+    /// 그 밖의 끝 — 끝 쪽 제 꼴(두 자리 해 · 연대 포함 · 연대 끝은 그 연대 첫 날). 시작보다 앞서 끝나는 때는 끝이 아니다(구간을 읽는 손과 같은 판정).
+    ///   띄어 써서 못 읽는 해(「98 년에」)는 빈칸을 뺀 글에서 읽는다.
+    private func plainEnd(_ said: String, from start: SpokenReading.Day?, now: Date, by reader: SpanReader) -> SpokenReading.Day? {
+        for text in [said, SpanReader.ungapped(Rx.strip(said))] {
+            guard case .span(let x) = reader.read(text, now: now, context: .empty, rangeStart: true) else { continue }
+            if let s = start, reader.d(x.to) < SpanReader.D(s.year, s.month, s.day) { return nil }
+            return make(x.anchor, x.precision)
         }
         return nil
     }
@@ -80,7 +92,7 @@ extension DayReader {
 extension SpanReader {
     /// 끝 「M월 D일」 · 「D일」 · 「M월」(해 · 상대 낱말 없음) — 시작의 해 · 달을 잇고, 이은 끝이 시작보다 앞이면 한 칸 올린다.
     func inheritEnd(_ bRaw: String, from a: D) -> S? {
-        let said = bareEnd(bRaw), b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
+        let said = bareEnd(bRaw), b = SpanReader.ungapped(Rx.strip(said))
         let matched = { (pattern: String) -> String in Rx.first(b, pattern).map { String(b[$0.range]) } ?? b }
         if let v = Rx.ints(b, p.endMonthDay), v.count == 2, DayReader.isMonthDay(v[0], v[1]) {
             // 그 달에 없는 날은 굴린 뒤의 날로 시작과 견준다 — `end` 와 같은 판정
@@ -100,16 +112,16 @@ extension SpanReader {
         }
         return nil
     }
-    /// 끝이 거리뿐인 말이면 그 읽음(달의 날이 아니다) — 「N 뒤」는 시작(`a` … `last`)에서 세고 시작이 말한 폭보다 곱게 내지 않는다 ·
+    /// 끝이 거리로 연 말이면 그 읽음(달의 날이 아니다) — 「N 뒤(의 모임)」는 시작(`a` … `last`)에서 세고 시작이 말한 폭보다 곱게 내지 않는다 ·
     /// 「N일째」는 날까지 선 시작에서 · 「N 전」은 지금에서 센다. 거리뿐인 말이 아니면 nil.
     func distanceEnd(_ said: String, from a: D, through last: D?, now: Date, context: SpokenReading.Context) -> SpokenReading? {
-        let b = Rx.strip(said).replacingOccurrences(of: SpanReader.gap, with: "")
+        let b = SpanReader.ungapped(Rx.strip(said))
         let unit = last.flatMap { SpanReader.unit(a, $0) }
         if unit == .day, let g = Rx.groups(b, p.endNthDay), let n = words.distance(g[0]), n.unit == .day {
             let nth = a.adding(.day, n.hi.days - 1)
             return .span(finish(S(from: nth, to: nth, rule: "absolute", soft: false, phrase: b)))
         }
-        let since = Rx.has(b, p.endSince)
+        let since = Rx.has(SpanReader.plainSpaces(SpanReader.ungapped(said)), p.endSince)
         guard since || Rx.has(b, p.endAgo) else { return nil }
         let counted = { (at: D) in self.readOne(said, now: self.day.noon(at.y, at.m, at.d), context: context) }
         guard since else { return readOne(said, now: now, context: context) }
