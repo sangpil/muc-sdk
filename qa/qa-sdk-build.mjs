@@ -82,9 +82,13 @@ const fail = (msg) => { console.error(`✗ ${msg}`); console.log(`=== qa-sdk-bui
 if (process.platform !== "darwin") fail("macOS 에서만 돈다(런타임 갈래 · SwiftUI)");
 if (!existsSync(join(ROOT, "Package.swift"))) fail(`패키지 없음: ${ROOT}/Package.swift`);
 const scope = residueScope("qa-sdk-build");
+// 검사는 색인(편집기 찾아보기용)을 쓰지 않아 만들지 않는다 — 짓는 명령에만 붙인다.
+const indexOff = (args) => args[0] === "swift" && ["build", "test"].includes(args[1]) ? [...args, "--disable-index-store"]
+  : args[0] === "xcodebuild" && args.includes("build") ? [...args, "COMPILER_INDEX_STORE_ENABLE=NO"] : args;
 const run = (args) => {
   const t0 = Date.now();
-  const r = spawnSync(args[0], args.slice(1), { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, env: scope.env });
+  const [command, ...rest] = indexOff(args);
+  const r = spawnSync(command, rest, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20, env: scope.env });
   return { ok: r.status === 0, out: (r.stdout || "") + (r.stderr || ""), sec: Math.round((Date.now() - t0) / 1000) };
 };
 const explain = (out) => { for (const l of out.split("\n").filter((l) => /error:|failed/.test(l)).slice(0, 30)) console.error(`  ${l.trim()}`); };
