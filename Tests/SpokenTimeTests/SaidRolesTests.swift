@@ -270,11 +270,15 @@ import Testing
     ])
     func astrayTimesAreNotRead(_ x: Said) { x.check() }
 
-    /// 때가 되풀이되는 긴 글도 길이만큼만 — 400 번에 CPU 2 초 안. 길이만큼이면 0.2 초 안팎이고 느린 코어에 실리면 몇 배가 된다 · 길이의 제곱으로 늘면 몇 초를 넘는다.
-    @Test(arguments: ["며칠 전에 ", "어제 산 배를 ", "그저께 온 ", "5년 전에 3월에 ", "작년 사진을 3월에 ", "어제 본 연극은 작년에 ", "그해 여름에 떠났다. ", "그해에 돌아왔다. "])
+    /// 때가 되풀이되는 긴 글도 길이만큼만 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배). 절대 시간은 재지 않는다.
+    @Test(.timeLimit(.minutes(1)), arguments: ["며칠 전에 ", "어제 산 배를 ", "그저께 온 ", "5년 전에 3월에 ", "작년 사진을 3월에 ", "어제 본 연극은 작년에 ", "그해 여름에 떠났다. ", "그해에 돌아왔다. "])
     func repeatedTimesAreBounded(_ unit: String) {
-        let start = spent()
-        _ = said(String(repeating: unit, count: 400) + "봤다")
-        #expect(spent() - start < 2, "\(unit)")
+        let took = { (n: Int) -> Double in
+            let start = spent()
+            _ = said(String(repeating: unit, count: n) + "봤다")
+            return spent() - start
+        }
+        let limit = (0..<3).map { _ in took(50) }.min()! * 32
+        #expect((0..<3).lazy.map { _ in took(400) }.contains { $0 < limit }, "\(unit): 50 번의 32배(\(limit)초)를 넘는다")
     }
 }
