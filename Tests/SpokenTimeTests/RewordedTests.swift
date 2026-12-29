@@ -194,12 +194,6 @@ import Testing
     /// 바꿀 말 · 앞의 때가 있어야 때인 말 · 되풀이 낱말이 거듭 서도 읽는 시간은 글 길이의 제곱이 아니다 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배).
     @Test(.timeLimit(.minutes(1)), arguments: ["어젯밤에 왔다 ", "내일모레 간다 ", "담주에 간다 ", "두 시간 전에 먹었다 ", "5일에 갔고 가을에 왔다 ", "해마다 섬에 갔다 ", "그해에 돌아왔다. ", "4년 전이었다. ", "배를 판 다음 5월에 이사했다. ", "퇴사하고 한 달 뒤에 갔다. "])
     func repeatedWordsAreReadInTime(_ unit: String) {
-        let took = { (n: Int) -> Double in
-            let start = spent()
-            _ = said(String(repeating: unit, count: n) + "어제 잤다")
-            return spent() - start
-        }
-        let limit = (0..<3).map { _ in took(40) }.min()! * 32
-        #expect((0..<3).lazy.map { _ in took(320) }.contains { $0 < limit }, "40 마디의 32배(\(limit)초)를 넘는다")
+        expectGrowsWithLength(40, 320, times: 32, unit) { _ = said(String(repeating: unit, count: $0) + "어제 잤다") }
     }
 }

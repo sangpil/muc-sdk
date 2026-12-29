@@ -20,6 +20,18 @@ func spent() -> Double {
     return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9
 }
 
+/// 길이를 따라 드는 시간인가 — `long` 번의 CPU 시간이 `short` 번의 `times` 배 안이다(길이만큼이면 길이의 배수 안팎 · 제곱이면 배수의 제곱 안팎). 절대 시간은 재지 않는다.
+/// 짧은 것은 세 번 가운데 가장 짧은 값으로 보고, 긴 것은 세 번 가운데 하나가 문턱 안이면 된다(한 번 튄 값은 제곱이 아니다).
+func expectGrowsWithLength(_ short: Int, _ long: Int, times: Double, _ what: String, sourceLocation: SourceLocation = #_sourceLocation, read: @escaping (Int) -> Void) {
+    let took = { (n: Int) -> Double in
+        let start = spent()
+        read(n)
+        return spent() - start
+    }
+    let limit = (0..<3).map { _ in took(short) }.min()! * times
+    #expect((0..<3).lazy.map { _ in took(long) }.contains { $0 < limit }, "\(what): \(short) 번의 \(Int(times))배(\(limit)초)를 넘는다", sourceLocation: sourceLocation)
+}
+
 /// 문장 하나와 기대 — 맥락 · 기준 날 · 방향 · 묻기의 후보.
 struct Said: Sendable, CustomTestStringConvertible {
     let s: String, expect: String, candidates: [String], context: String, now: String, direction: SpokenReading.Direction

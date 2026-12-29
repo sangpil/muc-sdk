@@ -106,13 +106,7 @@ extension SaidBaseTests {
         ("", "2085년에 구경했고 여름에 산책했고 ", "이사했고 두 달 뒤에 취직했다."),
     ])
     func longSentencesAreReadInTime(_ head: String, _ unit: String, _ tail: String) {
-        let took = { (n: Int) -> Double in
-            let start = spent()
-            _ = reading(head + String(repeating: unit, count: n) + tail)
-            return spent() - start
-        }
-        let limit = (0..<3).map { _ in took(120) }.min()! * 32
-        #expect((0..<3).lazy.map { _ in took(960) }.contains { $0 < limit }, "120 마디의 32배(\(limit)초)를 넘는다")
+        expectGrowsWithLength(120, 960, times: 32, unit) { _ = reading(head + String(repeating: unit, count: $0) + tail) }
     }
 
     /// 해 없는 때가 거듭 서는 긴 글도 작은 스택(512 KB — 뒤에서 도는 일의 스레드)에서 읽는다.

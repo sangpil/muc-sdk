@@ -295,13 +295,9 @@ extension EnglishReadingTests {
         "We have been here since May. ", "The goats' pen isn't far. ",
     ])
     func longTextsAreRead(_ unit: String) {
-        let took = { (n: Int) -> Double in
-            let start = spent()
+        expectGrowsWithLength(40, 160, times: 10, unit) { n in
             let read = english(String(repeating: unit, count: n) + "Yesterday.")
             if unit.hasPrefix("We walked") { #expect(read == exactly("2040-10-09"), "\(n) 마디") }
-            return spent() - start
         }
-        let limit = (0..<3).map { _ in took(40) }.min()! * 10
-        #expect((0..<3).lazy.map { _ in took(160) }.contains { $0 < limit }, "40 마디의 열 배(\(limit)초)를 넘는다")
     }
 }

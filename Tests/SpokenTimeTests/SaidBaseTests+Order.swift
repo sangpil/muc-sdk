@@ -234,12 +234,6 @@ extension SaidBaseTests {
     /// 거리가 되풀이돼도 읽는 시간은 글 길이의 제곱이 아니다 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배).
     @Test(.timeLimit(.minutes(1)), arguments: ["작년에 산 차를 씻었다. 두 달 뒤에 갈 걸 그랬다. ", "비가 왔다. 두 달 뒤에 눈이 왔다. ", "2080년 5월에 만났다. 몇 달 뒤에 헤어졌다. "])
     func longStoriesAreReadInTime(_ unit: String) {
-        let took = { (n: Int) -> Double in
-            let start = spent()
-            _ = told(String(repeating: unit, count: n), context: .empty)
-            return spent() - start
-        }
-        let limit = (0..<3).map { _ in took(120) }.min()! * 32
-        #expect((0..<3).lazy.map { _ in took(960) }.contains { $0 < limit }, "120 마디의 32배(\(limit)초)를 넘는다")
+        expectGrowsWithLength(120, 960, times: 32, unit) { _ = told(String(repeating: unit, count: $0), context: .empty) }
     }
 }
