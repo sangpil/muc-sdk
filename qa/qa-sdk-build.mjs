@@ -83,8 +83,15 @@ if (process.platform !== "darwin") fail("macOS 에서만 돈다(런타임 갈래
 if (!existsSync(join(ROOT, "Package.swift"))) fail(`패키지 없음: ${ROOT}/Package.swift`);
 const scope = residueScope("qa-sdk-build");
 // 검사는 색인(편집기 찾아보기용)을 쓰지 않아 만들지 않는다 — 짓는 명령에만 붙인다.
-const indexOff = (args) => args[0] === "swift" && ["build", "test"].includes(args[1]) ? [...args, "--disable-index-store"]
-  : args[0] === "xcodebuild" && args.includes("build") ? [...args, "COMPILER_INDEX_STORE_ENABLE=NO"] : args;
+const indexOff = (args) => {
+  const [command, verb, subverb] = args;
+  if (command === "xcodebuild" && args.includes("build")) return [...args, "COMPILER_INDEX_STORE_ENABLE=NO"];
+  if (command !== "swift") return args;
+  if (verb === "build" || verb === "test") return [...args, "--disable-index-store"];
+  // `swift package` 는 이 깃발을 부명령 앞에서만 받는다 — 그 가운데 짓는 것은 깨짐 진단이다
+  if (subverb === "diagnose-api-breaking-changes") return [command, verb, "--disable-index-store", ...args.slice(2)];
+  return args;
+};
 const run = (args) => {
   const t0 = Date.now();
   const [command, ...rest] = indexOff(args);
