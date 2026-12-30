@@ -79,7 +79,7 @@ extension SpanReader {
                     continue
                 }
                 // 말한 때가 있는데 가장 가까운 앞 일의 날을 모르면 지난 일의 거리를 지금에서 읽지 않는다
-                let rest = s[step.spot.upperBound...], hides = walk.lost && !walk.times.isEmpty && linkedTail(rest) == .past || waits(step, s[..<step.spot.lowerBound]) || direction == .past && (strays(step, s[..<step.spot.lowerBound], rest) || saysPastTime(after: rest, now: now))
+                let rest = s[step.spot.upperBound...], hides = walk.lost && !walk.times.isEmpty && linkedTail(rest) == .past || waits(step, s[..<step.spot.lowerBound]) || direction == .past && (strays(step, s[..<step.spot.lowerBound], rest) || !Rx.has(String(rest.prefix(12)), p.ownDay) && saysPastTime(after: rest, now: now))
                 walk.left = hides ? nil : step
                 if hides { walk.edits.append((step.spot, SpanReader.hole)) }
                 continue
@@ -324,7 +324,7 @@ extension SpanReader {
     /// 셀 자리를 말하지 않은 지난 일의 거리인가(「차를 샀는데 일주일 뒤에 팔았다」 · 「그 사흘 전에 만났다」) — 지금에서 세면 그 일의 날이 아니다.
     ///   제 때를 지닌 지금 꼴의 마디(「일주일 뒤가 시험인데 공부를 안 했다」)와 옮긴 끝(「한 달 뒤로 미뤘다」)은 지금에서 센 앞날이고, 「결혼부터 두 달 뒤에」는 그 사건의 날을 묻는다.
     private func strays(_ step: Step, _ head: Substring, _ rest: Substring) -> Bool {
-        guard step.total != nil, !step.calendar, !step.again, !Rx.has(String(rest.prefix(12)), p.keepsAhead), ![p.eventFrom, p.stepNow].contains(where: { Rx.has(String(head.suffix(SpanReader.near)), $0) }),
+        guard step.total != nil, !step.calendar, !step.again, ![p.movedTo, p.ownDay].contains(where: { Rx.has(String(rest.prefix(12)), $0) }), ![p.eventFrom, p.stepNow].contains(where: { Rx.has(String(head.suffix(SpanReader.near)), $0) }),
               linkedTail(rest) == .past, saysPast(after: rest), aside(rest) == nil else { return false }
         let first = SpanReader.afterParticle(tail(rest).text).map { $0.trimmingCharacters(in: .punctuationCharacters) }.first { closes($0) || Rx.has($0, p.ownTense) }
         return first.map { SpanReader.pastPredicate($0) || !Rx.has($0, p.ownTense) } ?? true

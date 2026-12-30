@@ -33,6 +33,8 @@ extension SpanReader {
         // 일의 때를 또렷이 말한 문장이 따로 있으면 그렇지 않은 문장은 물러난다
         let ranks = left.map { $0.map { rank($0, today: today) }.min() ?? 3 }, least = open.isEmpty ? ranks.min() ?? 0 : 0
         for (kept, rank) in zip(left, ranks) where rank == 3 && least < 3 || rank == 2 && least == 0 { gone += kept.flatMap(\.mask) }
+        // 고른 때가 모두 말끝과 어긋나면(「내일 산에 갔고 모레 바다에 갔다」) 그 문장에는 이 글의 때가 없다
+        for kept in left where kept.allSatisfy({ isAstray($0, today: today) }) { gone += kept.flatMap(\.mask) }
         // 읽는 차례가 먼저 볼 때가 든 문장의 답이 이 글의 답이다
         let head = front(all.filter { m in !gone.contains { $0.overlaps(m.mask[0]) } }, order: order)
         if let head, let x = open.first(where: { $0.times.contains { $0.lo == head.lo } }) {
@@ -140,7 +142,7 @@ extension SpanReader {
     }
     /// 말끝과 어긋난 때인가 — 지난 풀이말에 앞날이, 앞일에 지난 때가 걸렸다. 연대는 방향이 세기를 정하니 어긋나지 않는다.
     private func strays(_ x: Stand, today: D) -> Bool {
-        guard let s = x.time.s, !s.bare, !s.decade, !x.paired else { return false }
+        guard let s = x.time.s, !s.bare, !s.decade else { return false }
         return switch x.tense {
         case .past: s.from > today && !isSpelled(x)
         case .ahead, .present: s.to < today
@@ -250,7 +252,7 @@ extension SpanReader {
         for verb in Set(stands.lazy.filter(\.isDeed).map(\.verb)) {
             let g = stands.indices.filter { stands[$0].isDeed && stands[$0].verb == verb }
             guard g.count > 1 else { continue }
-            let fit = g.filter { !strays(stands[$0], today: today) }
+            let fit = g.filter { stands[$0].paired || !strays(stands[$0], today: today) }
             if !fit.isEmpty { for i in g where !fit.contains(i) { out[i].duty = .noun(stands[i].tense == .past ? .coming : .done) } }
             // 날 낱말은 앞에 다른 날이 섰을 때만 이름씨의 때로 본다
             let isDay = { (m: Mention) in m.s.map { $0.from == $0.to } ?? false }
@@ -288,12 +290,19 @@ extension SpanReader {
         return !SpanReader.meet(a, b) || a.from <= b.from && b.to <= a.to
     }
 
-    /// 때가 하나뿐인데 말끝과 어긋나 이 글의 일의 때가 아닌가 — 이름씨에 딸린 때만이다(「내일 먹을 빵을 샀다」 · 「작년에 산 등을 내놓을 거야」).
+    /// 때가 하나뿐인데 말끝과 어긋나 이 글의 일의 때가 아닌가.
     func isAstray(_ m: Mention, _ raw: String, now: Date) -> Bool {
         let today = d(now)
-        guard !m.life, let s = m.s, s.bare || misses(s, today: today),
-              let own = sentences(raw).first(where: { $0.contains(m.mask.last!.lowerBound) }),
+        guard mayStray(m, today: today), let own = sentences(raw).first(where: { $0.contains(m.mask.last!.lowerBound) }),
               let x = stands([m], in: Clause(Array(raw), own, times: [m])).first else { return false }
-        return x.isNoun && isLoose(x, today: today) || (x.isNoun || x.isDeed && x.clear < 3) && strays(x, today: today)
+        return isAstray(x, today: today)
     }
+    /// 말끝과 어긋나 이 글의 일의 때가 아닌가 — 이름씨에 딸린 때(「내일 먹을 빵을 샀다」 · 「작년에 산 등을 내놓을 거야」)도, 풀이말에 바로 걸린 때(「내일 이사했다」 · 「지난주에 이사할 거다」)도,
+    ///   말에 오른 때(「내일을 위해 일찍 잤다」)도 같다. 옮긴 말과 하려는 일의 때는 말한 그대로다.
+    private func isAstray(_ x: Stand, today: D) -> Bool {
+        guard mayStray(x.time, today: today), !x.isTold else { return false }
+        return x.isNoun && isLoose(x, today: today) || (x.isNoun || !x.isFree || x.isDeed && x.clear < 3) && strays(x, today: today)
+    }
+    /// 말끝과 견줄 때인가 — 읽는 방향에 어긋났거나 해를 채웠다.
+    private func mayStray(_ m: Mention, today: D) -> Bool { !m.life && m.s.map { $0.bare || misses($0, today: today) } ?? false }
 }

@@ -16,7 +16,7 @@ extension SaidTimesTests {
         ("사흘 안에 배를 사고 싶다", "2040-10-13..2040-10-13 exact relative soft"),
         ("12일 안에 배를 사고 싶다", "2040-10-22..2040-10-22 exact relative soft"),
         ("올해 안에 4년 전에 빌린 배를 돌려준다", "2040-01-01..2040-12-31 year relative none"),
-        ("4년 전에, 6년 안에 떠난다", "2036-01-01..2036-12-31 year relative none"),
+        ("4년 전에, 6년 안에 떠난다", "ask:noExpression"),
         ("4년 전에 빌린 배를 6년 안에 돌려준다", "2046-01-01..2046-12-31 circa relative soft"),
         ("5년 안에 결혼하고 싶다", "2045-01-01..2045-12-31 circa relative soft"),
         ("2년 안에 5월에 떠난다", "2041-05-01..2041-05-31 month absolute none"),

@@ -41,7 +41,7 @@ import SpokenBase
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 455)
+        #expect(patterns == 458)
         #expect(w.gates.count == 36 && w.rewordings.count == 42 && w.lunarDays.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 14)
@@ -60,7 +60,9 @@ import SpokenBase
         for word in words {
             let got = said("\(word)에 산 책을 오늘 읽었다")
             #expect(got == "2040-10-10..2040-10-10 exact relative none", "\(word) → \(got)")
-            #expect(word == "20일" || said("\(word)에 책을 읽었다") != "ask:noExpression", "\(word) — 홀로 서면 때로 읽지 않는 낱말이다")   // 달 없이 말한 날은 앞의 일이 있어야 때다
+            // 앞날의 낱말은 앞일 풀이말과 함께라야 때다 · 달 없이 말한 날은 앞의 일이 있어야 때다
+            let alone = [said("\(word)에 책을 읽었다"), said("\(word)에 책을 읽을 거다", direction: .future)]
+            #expect(word == "20일" || alone.contains { $0 != "ask:noExpression" }, "\(word) — 홀로 서면 때로 읽지 않는 낱말이다")
         }
     }
 

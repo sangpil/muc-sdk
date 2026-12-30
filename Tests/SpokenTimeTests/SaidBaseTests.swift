@@ -35,7 +35,7 @@ import Testing
         ("결혼했고 두 달 뒤에 이사하기로 했어", "ask:noExpression"),
         ("이직했는데 1년 뒤에 다시 옮길 줄은 몰랐어", "ask:noExpression"),
         ("두 달 뒤에 이사할 거라고 했어", "2096-12-01..2096-12-31 month relative none"),
-        ("한 달 뒤에 갔으면 좋았을 텐데", "2096-11-01..2096-11-30 month relative none"),
+        ("한 달 뒤에 갔으면 좋았을 텐데", "ask:noExpression"),
         ("두 달 뒤에 본 걸 기억한다", "2096-12-01..2096-12-31 month relative none"),
         ("한 달 뒤에 간 곳", "2096-11-01..2096-11-30 month relative none"),
         ("한 달 뒤에 간 곳이 좋았다", "ask:noExpression"),
