@@ -37,7 +37,7 @@ extension RoleReader {
         guard let found = Rx.first(sentence, p.myCount), let n = found.g.dropFirst().first(where: { !$0.isEmpty }).flatMap(Self.count),
               !Rx.has(String(sentence[found.range.upperBound...]), p.handedOver), isOthersPurchase(String(sentence[..<found.range.lowerBound])) else { return nil }
         // 「커피 한 잔에 5천 원인데 … 나는 물 세 잔 샀어」 — 값을 매긴 것과 다른 것을 샀다
-        if let name = thingName(k), words(found.g[0]).contains(where: { isOtherStock(name, than: $0) }) { return .unclear }
+        if isApart(words(found.g[0]), from: pricedGoods(k)) { return .unclear }
         return .bought(n)
     }
 

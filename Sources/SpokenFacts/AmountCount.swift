@@ -28,13 +28,13 @@ extension RoleReader {
         let each = Self.size(rate.g[0]) ?? 1, again = rounds(k)
         // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
         let from = around(k), at = said[k].amount.range.lowerBound
-        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)]
+        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)], priced = words(front).last.flatMap { Goods($0, words: text.words) }
         let others = front + " " + text[at..<max(at, from.upperBound)], told = front.count + 1 + said[k].amount.range.count
         let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String, isUsed: Bool)? in
             guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Self.size(g[0]) else { return nil }
             let rest = String(others[r.upperBound...]), before = String(others[..<r.lowerBound])
             let isUsed = again.map(Double.init) == n ? isUsed(rest, m) : Rx.has(rest, p.usedAfter)
-            return (n * m.size, m.family, isUsed && !isOtherStock(front, before.count < told ? before : String(before.dropFirst(told).drop(while: Hangul.isWord))))
+            return (n * m.size, m.family, isUsed && !isApart(words(before.count < told ? before : String(before.dropFirst(told).drop(while: Hangul.isWord))), from: priced))
         }
         let isShared = Rx.has(others, p.manyHands)
         // 「주차비 한 시간에 3천 원 냈어」 — 센 것이 없으면 「…에」의 값은 말한 그대로 치른 값일 수 있다
@@ -47,24 +47,6 @@ extension RoleReader {
 
     /// 잰 수 뒤의 말이 그만큼 사거나 썼다는 말인가 — 때는 사이에 낱말이 서도 된다(「세 시간 동안 차를 세워 뒀다」 — 「세 시간 동안 고민했다」는 아니다).
     func isUsed(_ rest: String, _ measure: FactWords.Measure?) -> Bool { Rx.has(rest, p.usedAfter) || measure?.wage != nil && Rx.has(rest, p.usedLong) }
-
-    /// 값을 매긴 것과 다른 것을 쟀나(「휘발유는 리터당 1,700원이고 경유 30리터 넣었어」) — `front` 는 값의 단위 앞의 글, `before` 는 잰 수 앞의 글이다(값보다 뒤에서 쟀으면 값과 그 수의 사이).
-    private func isOtherStock(_ front: String, _ before: String) -> Bool {
-        let near = words(before)
-        // 「휘발유를 평소처럼 30리터」 — 수 바로 앞이 잰 것의 이름이 아니면 「…을」로 댄 것을 본다
-        guard let name = words(front).last, let other = near.last(where: { stock($0) != nil && ($0 == near.last || Rx.has($0, p.stockTold)) }) else { return false }
-        return isOtherStock(name, than: other)
-    }
-
-    /// 이름을 아는 두 물건이 서로 딴것인가 — 모르는 말이 끼었으면 아니다. 갈래와 그 안의 것(「기름 · 휘발유」)은 같은 것일 수 있다.
-    func isOtherStock(_ one: String, than other: String) -> Bool {
-        guard let one = stock(one), let other = stock(other), one != other else { return false }
-        // 「방울토마토」는 「토마토」다 — 한 글자 이름은 끝이 같아도 딴것이다(「양파 · 파」)
-        return ![(one, other), (other, one)].contains { $1.count > 1 && $0.hasSuffix($1) || Rx.has($0 + " " + $1, p.sameStock) }
-    }
-
-    /// 물건의 이름으로 아는 낱말의 토씨를 뗀 말 — 모르는 말이면 nil.
-    private func stock(_ word: String) -> String? { Rx.groups(word, p.stockName)?.first }
 
     /// 금액을 말한 문장 — 긴 문장에서도 금액마다 드는 품이 같도록 금액에서 `reach` 의 두세 배 안만 본다.
     func around(_ k: Int) -> Range<Int> {

@@ -42,8 +42,6 @@ struct PieceReader {
         for j in said.indices.dropFirst(at + 1) where said[j] == thingName {
             guard let found = count(from: j + 1), found.at <= j + 2 else { continue }
             if j == at + 1, words.people.with.contains(where: said[at].hasSuffix) { return .unclear }
-            // 「두 잔 샀고 커피 한 잔 더 샀다」 — 더 산 것까지 합쳐야 한다(「커피 한 잔은 더 뜨거웠다」는 그 한 잔을 이르는 말이다)
-            if said.indices.contains(found.at + 1), Rx.has(said[found.at + 1], words.patterns.more), !Rx.has(said[found.at], words.patterns.pieceTold) { return .unclear }
             let isOthers = said[..<at].contains { PeopleReader.subjectWord($0, words.people) != nil }
             // 「나는 커피 한 잔 · 커피 한 잔은 내가」
             let isMine = said[max(0, j - 2)..<min(said.count, found.at + 3)].contains { Rx.has($0, words.patterns.meDoer) }
@@ -80,7 +78,6 @@ struct PieceReader {
     private func count(from: Int) -> (pieces: Pieces, at: Int)? {
         for k in from..<max(from, min(said.count, from + Self.reach + 2)) {
             if let head = pieceHead(said[k], k) {
-                if isOthers(k, head) { return (.unclear, k) }
                 let found = !head.isEmpty ? pieces(head, k) : k > 0 && !Rx.has(said[k - 1] + " " + said[k], words.patterns.notPiece) ? pieces(said[k - 1], k - 1) : .none
                 if found != .none { return isAt(k + 1, words.patterns.amongWord) ? chosen(k + 2) : (found, k) }
             }
@@ -97,14 +94,11 @@ struct PieceReader {
         return found
     }
 
-    /// 딴 물건을 센 수인가(「커피 한 잔에 5천 원인데 맥주 두 잔이랑 커피 한 잔」의 두 잔) — 값을 매긴 물건은 뒤에서 따로 셌다.
-    private func isOthers(_ k: Int, _ head: String) -> Bool {
-        guard let thingName, said[(k + 1)...].contains(where: { $0.hasPrefix(thingName) }) else { return false }
-        return said[..<max(0, head.isEmpty ? k - 1 : k)].contains { !isOwn($0) }
+    /// 값을 매긴 물건이거나(그 갈래의 하나이거나) 물건의 이름이 아닌가.
+    private func isOwn(_ word: String) -> Bool {
+        guard word != thingName, let goods = Goods(word, words: words) else { return true }
+        return thingName.flatMap { Goods($0, words: words) }.map { !goods.isApart(from: $0) } ?? false
     }
-
-    /// 값을 매긴 물건이나 값을 이르는 풀이말 · 수 · 때를 이르는 말 · 사람인가 — 딴 물건의 이름이 아니다.
-    private func isOwn(_ word: String) -> Bool { word == thingName || Rx.has(word, words.patterns.pieceLead) || Rx.has(word, words.patterns.pieceAside) || number(word) != nil || PeopleReader.isPerson(word, words.people) }
 
     private func isAt(_ k: Int, _ pattern: String) -> Bool { k < said.count && Rx.has(said[k], pattern) }
 
