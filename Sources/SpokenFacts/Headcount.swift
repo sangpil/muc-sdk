@@ -35,11 +35,15 @@ enum Headcount: Equatable {
         }
     }
 
-    /// 나를 넣어 센 수 — 글이 수를 하나만 말했을 때만이다(「우리 넷이 갔는데 둘이 나눠 냈다」는 nil).
+    /// 나를 넣어 센 수 — 글이 수를 하나만 말했고(「우리 넷이 갔는데 둘이 나눠 냈다」는 nil) 그 뒤에 함께한 사람을 따로 대지 않았을 때만이다(「우리 셋이 놀러 가서 민재랑 나눠 냈다」는 nil).
     static func ours(in part: String, words: FactWords) -> Int? {
         let all = Rx.all(part, words.patterns.headTold)
         guard let first = all.first, Set(all.map { count(String(part[$0]), words) }).count == 1, case .ours(let n)? = Headcount(endOf: String(part[..<first.upperBound]), words: words) else { return nil }
-        return n
+        let rest = PeopleReader(String(part[first.upperBound...]), words: words), names = rest.read().names
+        return rest.said.contains { word in
+            let (base, with) = { ($0.base, $0.with) }(PeopleReader.split(word.text, words.people))
+            return with != nil && (PeopleReader.personWord(base, words.people) != nil || names.contains(where: base.hasPrefix))
+        } ? nil : n
     }
 
     private static func count(_ told: String, _ words: FactWords) -> Int? { Rx.groups(told, words.patterns.headTold)?.first { !$0.isEmpty }.flatMap(RoleReader.count) }

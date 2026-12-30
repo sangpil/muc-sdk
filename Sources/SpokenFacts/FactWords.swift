@@ -35,8 +35,8 @@ final class FactWords: Decodable, Sendable {
         let me, heldByMe, meWords, meDoer, meAsDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kinHome, homeTopic, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let gave, allOf, upTo: String
-        let asks, carries, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, lifeEvent, goneEvent, jobEvent, needCause, favored, aroundEvent, eventTold, theirDay, newsEnd, jobEnd, ownsNews, reasonDay, afterDoer, onlyHim, overpaid, needing, came, cameFor, relative, doingMod, auxiliary, gone, states, occasion, bids, thanks, reasoned, earned, spends, linked: String
-        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, forMe, rateLead, sizeNumber, sinoNumber, packLead, perLead, quantity, quantityRange, usedAfter, usedLong, sameStock, goodsWord, goodsTail, notGoods, saidEnd, doerTail, nextCount, boughtCount, paidCount, moreBought, ateNext, paidRight, manyHands, leadCount, otherPack, partOfHeads, refunds, refundedFlat, bareBefore, returnAsked, modifying, boughtAt, asideTopic, otherTopic, sourced, mustDo, willDo, forgotTo, lapse, forgotten, lateFee, questioned, mustAsk, apiece, clauseDone, considering, wondering, askedWhy, askedWhen, askedEnd, clauseHead, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, passedOn, payerGap: String
+        let asks, carries, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, lifeEvent, goneEvent, jobEvent, needCause, favored, aroundEvent, eventTold, theirDay, newsEnd, jobEnd, ownsNews, reasonDay, afterDoer, onlyHim, overpaid, needing, came, cameFor, relative, doingMod, nowMod, whenNoun, quotedFor, apartFrom, auxiliary, gone, states, occasion, bids, thanks, reasoned, earned, spends, linked: String
+        let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, forMe, rateLead, sizeNumber, sinoNumber, packLead, perLead, quantity, quantityRange, usedAfter, usedLong, sameStock, goodsWord, goodsKind, goodsTail, notGoods, dayWords, saidEnd, doerTail, nextCount, boughtCount, paidCount, moreBought, gotMore, notReally, moreTold, ateNext, paidRight, manyHands, leadCount, otherPack, partOfHeads, refunds, refundedFlat, bareBefore, returnAsked, modifying, boughtAt, asideTopic, otherTopic, sourced, mustDo, mayDo, forgotTo, lapse, forgotten, lateFee, questioned, mustAsk, apiece, clauseDone, considering, wondering, askedWhy, askedWhen, askedEnd, clauseHead, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, passedOn, payerGap: String
         /// 남과 나란히 말한 내 것 · 여럿이 나눈 돈.
         let myCount, meNot, anyMoved, handedOver, theirPurchase, paidForMe, paidBack, backAfter, allMine, paidByMeForAll, halved, evenly, splitGap, moreThanTwo, theirPair, thosePair, crowd, crowdWith, headTold, headEnd, meCounted, shared: String
         /// 값을 내도 되는 조건 — 셈의 재료 · 내 돈이 아닌 말 · 남이 건넨 말.
@@ -127,6 +127,8 @@ final class FactWords: Decodable, Sendable {
     let slang: [String: String]
     /// 날을 세는 말의 수(「이틀」 = 2).
     let days: [String: Int]
+    /// 어찌말(「냉큼 · 아까 · 몽땅」) — 수 앞에 서도 물건의 이름이 아니다.
+    let adverbs: Set<String>
     let patterns: Patterns
     /// 돈이 움직인 일의 꼴 — 겹쳐 맞으면 앞선 갈래가 이긴다.
     let acts: [Acting]

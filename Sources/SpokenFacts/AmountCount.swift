@@ -45,6 +45,12 @@ extension RoleReader {
         return .times(one.amount / (each * per.size))
     }
 
+    /// 번 때를 말하지 않은 품삯인가(「일당 10만 원인데 사흘 못 벌었다 · 시급이 만 원인데 세 시간 놀았어」) — 따로 말했거나(「사흘 벌었고 이틀은 못 벌었다」) 이미 받은 돈이면(「일당 10만 원 받고 하루 쉬었다」) 아니다.
+    func isUnearned(_ k: Int) -> Bool {
+        let lead = lead(k), rest = text[said[k].rest]
+        return (Rx.has(lead, p.dayRate) && Rx.has(rest, p.missedDays) || isStated(k) && Rx.has(lead, p.wageLead) && Rx.has(rest, p.offWork)) && !Rx.has(rest, p.workedDays)
+    }
+
     /// 잰 수 뒤의 말이 그만큼 사거나 썼다는 말인가 — 때는 사이에 낱말이 서도 된다(「세 시간 동안 차를 세워 뒀다」 — 「세 시간 동안 고민했다」는 아니다).
     func isUsed(_ rest: String, _ measure: FactWords.Measure?) -> Bool { Rx.has(rest, p.usedAfter) || measure?.wage != nil && Rx.has(rest, p.usedLong) }
 

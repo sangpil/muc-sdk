@@ -6,12 +6,16 @@ struct Goods {
     /// 낱말 그대로와 토씨를 뗀 말 — 「떡볶이」처럼 끝이 토씨와 꼴이 같은 이름이 있어 둘 다 본다.
     private let names: [String]
     private let p: FactWords.Patterns
+    /// 표에 있는 물건의 이름인가.
+    let isKnown: Bool
+    /// 여러 물건을 묶어 이르는 말인가(「과일 · 음료」).
+    private var isKind: Bool { names.contains { Rx.has($0, p.goodsKind) } }
 
-    /// 물건의 이름으로 보이는 낱말만 — 풀이말 · 때 · 자리 · 사람이거나 무엇인지 말하지 않은 말(「거 · 걸로 · 빨간색」)이면 nil.
+    /// 물건의 이름으로 보이는 낱말만 — 풀이말 · 어찌말 · 때 · 자리 · 사람이거나 무엇인지 말하지 않은 말(「거 · 걸로 · 빨간색」)이면 nil.
     init?(_ word: String, words: FactWords) {
-        p = words.patterns
-        let isKnown = Rx.has(word, p.goodsWord)
-        guard isKnown || word.count > 1 && ![p.neutralWord, p.notGoods, p.pieceLead].contains(where: { [word] in Rx.has(word, $0) }) else { return nil }
+        (p, isKnown) = (words.patterns, Rx.has(word, words.patterns.goodsWord))
+        guard isKnown || word.count > 1 && !words.adverbs.contains(word) && !DoerReader.isLinked(word, words.patterns)
+                && ![p.neutralWord, p.notGoods, p.pieceLead, p.doingMod].contains(where: { [word] in Rx.has(word, $0) }) else { return nil }
         guard isKnown || RoleReader.size(word) == nil && !PeopleReader.isPerson(word, words.people) else { return nil }
         names = [word] + (Rx.groups(word, p.goodsTail) ?? [])
     }
@@ -28,8 +32,10 @@ struct Goods {
     }
 
     /// 딴 물건인가 — 한쪽이 다른 쪽으로 끝나거나(「토마토 · 방울토마토」) 갈래와 그 안의 것이면(「책 · 소설」) 같은 것일 수 있다. 한 글자 이름은 끝이 같아도 딴것이다(「파 · 양파」).
+    /// 갈래로 값을 매기고 표에 없는 이름을 세었으면(「커피 한 잔에 … 아인슈페너 두 잔」) 그 갈래의 것일 수 있다.
     func isApart(from other: Goods) -> Bool {
-        !names.contains { one in
+        if other.isKind, !isKnown { return false }
+        return !names.contains { one in
             other.names.contains { other in one == other || [(one, other), (other, one)].contains { $1.count > 1 && $0.hasSuffix($1) || Rx.has($0 + " " + $1, p.sameStock) } }
         }
     }
@@ -43,11 +49,11 @@ extension RoleReader {
         return Goods.named(before: said, words: text.words)?.isApart(from: priced) ?? false
     }
 
-    /// 단위 하나에 값을 매긴 물건(「공책 한 권에 · 공책은 권당 · 떡볶이 1인분에」) — 이름을 대지 않았으면 nil.
+    /// 단위 하나에 값을 매긴 물건(「공책 한 권에 · 공책은 권당 · 떡볶이 1인분에」) — 이름을 대지 않았으면 nil. 모르는 이름에 「은 · 는」이 붙은 것(「다온이네는 한 개에」)은 가게일 수도 있어 치지 않는다.
     func pricedGoods(_ k: Int) -> Goods? {
         let lead = lead(k)
-        guard let unit = Rx.first(lead, p.eachLead) ?? Rx.first(lead, p.onceLead), let name = words(String(lead[..<unit.range.lowerBound])).last else { return nil }
-        return Goods(name, words: text.words)
+        guard let unit = Rx.first(lead, p.eachLead) ?? Rx.first(lead, p.onceLead), let name = words(String(lead[..<unit.range.lowerBound])).last, let goods = Goods(name, words: text.words) else { return nil }
+        return goods.isKnown || !Rx.has(name, p.topic) ? goods : nil
     }
 
     /// 값을 매긴 것과 다른 것을 셌나(「공책 한 권에 3천 원인데 소설 세 권 샀어」) — 값의 단위로 다시 센 자리를 보고, 없으면 딴 단위로 세어 산 자리(「커피 한 잔에 5천 원인데 빵 두 개 샀어」)를 본다.
@@ -66,27 +72,37 @@ extension RoleReader {
         return Self.count(found[0])
     }
 
-    /// 먼저 센 것 뒤에 같은 것을 더 산 수(「세 개 샀고 하나 더 샀어」의 하나) — 더 사지 않았으면 0, 몇인지 · 같은 것인지 갈리면 nil.
+    /// 먼저 센 것 뒤에 같은 것을 더 산 수(「세 개 샀고 하나 더 샀어」의 하나) — 거듭 더 샀으면 모두 더한다. 더 사지 않았으면 0, 몇인지 · 같은 것인지 · 누가 샀는지 갈리면 nil.
     func boughtMore(_ k: Int) -> Int? {
         let rest = text[said[k].rest]
-        guard let more = Rx.first(rest, p.moreBought), let first = Rx.all(rest, p.nextCount).first, first.upperBound <= more.range.lowerBound else { return 0 }
+        guard let first = Rx.all(rest, p.nextCount).first else { return 0 }
+        let bought = Rx.all(rest, p.moreBought).filter { first.upperBound <= $0.lowerBound }
+        // 「커피 한 잔 더 뽑아 왔어」 — 같은 것을 다시 댔는데 샀는지 모르는 말이다
+        if let name = thingName(k), Rx.all(rest, p.moreTold).contains(where: { told in
+            first.upperBound <= told.lowerBound && words(String(rest[..<told.lowerBound])).last == name && !bought.contains { $0.overlaps(told) }
+        }) { return nil }
+        var sum = 0, from = first.upperBound
+        for at in bought {
+            guard let n = more(rest, at, after: from, first, k) else { return nil }
+            (sum, from) = (sum + n, at.upperBound)
+        }
+        return sum
+    }
+
+    /// 더 샀다고 말한 한 자리의 수 — `from` 은 앞에서 센 말의 끝, `first` 는 먼저 센 자리다.
+    private func more(_ rest: String, _ at: Range<String.Index>, after from: String.Index, _ first: Range<String.Index>, _ k: Int) -> Int? {
+        guard let said = Rx.groups(String(rest[at]), p.moreBought) else { return nil }
         // 「세 개 사서 하나 더 먹었어」 — 먹은 것은 앞에서도 먹은 수를 셌을 때만 더한다
-        if more.g[3].isEmpty, !Rx.has(String(rest[first.upperBound...]), p.ateNext) { return 0 }
-        let between = words(String(rest[first.upperBound..<more.range.lowerBound]))
-        // 「언니가 하나 더 샀어」 — 남이 더 샀다
-        if between.contains(where: { PeopleReader.subjectWord($0, text.words.people) != nil }) { return 0 }
+        if said[3].isEmpty, !Rx.has(String(rest[first.upperBound...]), p.ateNext) { return 0 }
+        let between = words(String(rest[from..<at.lowerBound]))
+        // 「언니가 하나 더 샀어」 — 남이 더 샀다 · 「언니가 부탁해서 하나 더 샀어」 — 누가 샀는지 갈린다
+        if let who = between.lastIndex(where: { PeopleReader.subjectWord($0, text.words.people) != nil }) { return between[who...].contains { Rx.has($0, p.saidEnd) } ? nil : 0 }
         let counted = Goods.named(before: words(String(rest[..<first.lowerBound])), words: text.words) ?? pricedGoods(k)
         if counted == nil ? Goods.named(before: between, words: text.words) != nil : isApart(between, from: counted) { return nil }
-        guard let n = [more.g[0], more.g[2]].first(where: { !$0.isEmpty }), more.g[1].isEmpty || Rx.groups(String(rest[first]), p.nextCount)?.last.map({ isSame($0, more.g[1]) }) ?? false else { return nil }
+        guard let n = [said[0], said[2]].first(where: { !$0.isEmpty }), said[1].isEmpty || Rx.groups(String(rest[first]), p.nextCount)?.last.map({ isSame($0, said[1]) }) ?? false else { return nil }
         return Self.count(n)
     }
 
     /// 같은 단위인가 — 「봉지 · 봉」처럼 바꿔 쓰는 단위도 같다.
     private func isSame(_ one: String, _ other: String) -> Bool { one == other || Rx.has(one + " " + other, p.sameUnit) }
-
-    /// 번 때를 말하지 않은 품삯인가(「일당 10만 원인데 사흘 못 벌었다 · 시급이 만 원인데 세 시간 놀았어」) — 따로 말했으면(「사흘 벌었고 이틀은 못 벌었다」) 아니다.
-    func isUnearned(_ k: Int) -> Bool {
-        let lead = lead(k), rest = text[said[k].rest]
-        return (Rx.has(lead, p.dayRate) && Rx.has(rest, p.missedDays) || Rx.has(lead, p.wageLead) && Rx.has(rest, p.offWork)) && !Rx.has(rest, p.workedDays)
-    }
 }

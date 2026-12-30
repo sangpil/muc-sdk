@@ -3,11 +3,11 @@ import SpokenBase
 
 /// 말한 일이 일어났는지 — 아직 안 한 것 · 묻는 것 · 돌려받아 뒤집힌 것.
 extension DoerReader {
-    /// 아직 하지 않은 일인가(「내기 전에 · 갚으려고 · 갚을게 · 받았어야 했는데 · 내야 되는데 · 내는 걸 깜빡 · 납부를 깜빡」).
+    /// 아직 하지 않은 일인가(「내기 전에 · 갚으려고 · 빌려줄까 말까 · 받았어야 했는데 · 내야 되는데 · 내는 걸 깜빡 · 납부를 깜빡」).
     func isUnreal(_ d: Deed) -> Bool {
         let after = text.after(d.range.upperBound)
         guard d.act != .idle else { return false }
-        return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || [p.mustDo, p.willDo].contains { Rx.has(text.after(d.at), $0) } || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
+        return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || [p.mustDo, p.mayDo].contains { Rx.has(text.after(d.at), $0) } || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
     }
 
     /// 그 자리에서 하기로 한 일을 잊었나(「3만 원 납부를 깜빡해서」) — 그 금액은 움직이지 않았다.

@@ -59,8 +59,10 @@ extension RoleReader {
         let rest = text[said[k].amount.range.upperBound..<whole.upperBound]
         // 「나눠 냈는데 내가 좀 더 냄」 — 똑같이 나누지 않았으면 내 몫은 말하지 않았다
         if Rx.has(rest, p.unevenly), Rx.has(sentence, p.split) { return .unclear }
-        let half = Rx.first(rest, p.halved), ours = Headcount.ours(in: sentence, words: text.words)
-        guard let found = half ?? Rx.first(rest, p.evenly) ?? (ours == nil ? nil : Rx.first(rest, p.shared)), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
+        let half = Rx.first(rest, p.halved), even = half ?? Rx.first(rest, p.evenly)
+        guard let found = even ?? Rx.first(rest, p.shared), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
+        let ours = Headcount.ours(in: text[whole.lowerBound..<said[k].amount.range.upperBound] + rest[..<found.range.lowerBound], words: text.words)
+        if even == nil, ours == nil { return nil }
         // 「반반 냈어야 했는데 내가 냈어」 — 나누지 않았다
         if Rx.has(String(rest[found.range.upperBound...]), p.unreal) { return nil }
         if let ours, half == nil || ours == 2 { return .among(ours) }
