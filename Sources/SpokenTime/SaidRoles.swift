@@ -157,7 +157,9 @@ extension SpanReader {
 
     /// 때 하나가 맡은 일 — `inner` = 그보다 뒤에 선 때들.
     private func stand(_ m: Mention, in c: Clause, inner: [Stand]) -> Stand {
-        let after = c.after(m), rest = Rx.first(after, p.timeRest)?.range.upperBound ?? after.startIndex, tail = String(after[rest...])
+        let after = c.after(m), said = Rx.first(after, p.timeRest)?.range.upperBound ?? after.startIndex
+        // 앞의 때를 「그날」로 되받으면(「작년 오늘, 그날처럼 어제 갔다」) 맡은 일은 되받은 말 뒤가 정한다
+        let echo = Rx.next(after, p.takenUp, from: said)?.range.upperBound, rest = echo ?? said, tail = String(after[rest...])
         if Rx.has(tail, p.ofNoun) || Rx.has(tail, p.madeIn) { return Stand(time: m, duty: .noun(Rx.has(tail, p.madeIn) ? .done : nil)) }
         if Rx.has(tail, p.likeTime) || Rx.has(tail, p.topicTime) || Rx.has(tail, p.asSaid) && !isDayWord(m) { return Stand(time: m, duty: .aside) }
         let from = m.mask.last!.upperBound + after.distance(from: after.startIndex, to: rest)
@@ -171,6 +173,7 @@ extension SpanReader {
         let owned = (Rx.has(tail, p.agoThing) || Rx.has(tail, p.thatThing)) && !isDayWord(m)
         var x = held(m, in: c, from: start, tail: tail, inner: inner, owned: owned)
         if x.isDeed, owned { x.clear = 0 }
+        if x.isDeed, echo != nil { x.clear = 3 }
         // 일이 일어난 자리를 꾸민 때(「어제 열린 대회에서 우승했다」)는 그 일의 때이기도 하다 — 그 일에 다른 때가 걸렸거나 다시 간 자리(「작년에 간 식당에서 또」)면 그것에 진다
         if x.isDeed, x.clear > 1, !Rx.has(tail, p.mainTime), let place = (start..<max(start, x.verb)).first(where: { k in modifies(c.said, k, from: start, since: false).map { isPlace((c.said, k, $0)) } ?? false }) {
             x.clear = c.said[place..<x.verb].contains { Rx.has($0, p.againWord) } ? 0 : 1

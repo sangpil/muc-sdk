@@ -66,7 +66,9 @@ extension SpanReader {
             if lo > last, body[lo - 1] != " " { lo = body[lo..<at.lowerBound].firstIndex(of: " ") ?? lo }
             last = at.upperBound
             let before = String(body[lo..<at.lowerBound])
-            guard let cut = Rx.first(before, p.comparedVague).map({ SpanReader.offsets(before, $0.range).lowerBound }) ?? touching(before, now: now, context: context) else { continue }
+            // 되받은 말(「작년 오늘, 그때보다 어제」)은 앞의 때까지 견주는 때다
+            let former = Rx.first(before, p.takenUpLast).flatMap { touching(String(before[..<$0.range.lowerBound]), now: now, context: context) }
+            guard let cut = former ?? Rx.first(before, p.comparedVague).map({ SpanReader.offsets(before, $0.range).lowerBound }) ?? touching(before, now: now, context: context) else { continue }
             let own = Mention(s: nil, parts: [(lo + cut)..<at.lowerBound], mask: [], life: false)
             // 바로 뒤가 작은 단위만이면 큰 단위를 잇는다(「2068년 3월보다 4월이」 = 2068년 4월 · 「3월 2일보다 3일 더」의 3일은 날수다)
             if let next = body[at.upperBound...].firstIndex(where: { $0 != " " }), !Rx.has(String(body[next...].prefix(16)), p.dayCount), let whole = inherited(own, at: next, String(body)) { body = Array(whole); continue }
