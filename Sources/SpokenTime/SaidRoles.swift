@@ -222,6 +222,8 @@ extension SpanReader {
             if k < c.last, Rx.has(c.said[k], p.asBefore), SpanReader.pastPredicate(c.said[k]), !main || Rx.has(tail, p.tooTime) { return Stand(time: m, duty: .aside, verb: k) }
             if let kind = modifies(c.said, k, from: start, since: tail.hasPrefix(words.from)) {
                 if main || isPlace((c.said, k, kind)) { continue }
+                // 요일을 바로 꾸민 때(「작년 눈 오던 토요일에 만났다」)는 그 요일과 한 때다
+                if let x = inner.first(where: { $0.time.isWeekday && $0.isDeed && c.covers($0.time, k + 1) }) { return Stand(time: m, verb: x.verb) }
                 return Stand(time: m, duty: [c.word(k + 1), nounEnd(c.said, k)].contains { Rx.has($0, p.thanEnd) } ? .aside : .noun(kind), verb: k)
             }
             if tells(c.said, k) {
@@ -243,7 +245,12 @@ extension SpanReader {
         guard start < k, !c.timed.contains(start), !Rx.has(c.said[start], p.adverbWord) else { return 3 }
         let phrase = (start..<k).prefix { !c.timed.contains($0) }, end = phrase.first { Rx.has(c.said[$0], p.withParticle) }
         // 때가 선 자리(「지난주 회의에서」)와 이름씨 + 하다(「지난달 이사를 했다」)는 풀이말의 때다
-        if let end, Rx.has(c.said[end], p.occasionAt) || Rx.has(c.said[end] + " " + c.word(end + 1), p.deedDone) { return 3 }
+        if let end {
+            let done = Rx.has(c.said[end] + " " + c.word(end + 1), p.deedDone)
+            // 요일은 그 요일의 자리(「토요일 결혼식에 입고 갔다」)와 바로 뒤의 일(「토요일 모임을 했다」)만이다 — 「주말 농장을 한다」의 주말은 이름의 앞말이다
+            if m.isWeekday { if case .week(_, days: 1)? = m.turn, Rx.has(c.said[end], p.atTail) || start == end && done { return 3 } }
+            else if Rx.has(c.said[end], p.occasionAt) || done { return 3 }
+        }
         return isDayWord(m) ? 2 : 1
     }
     /// 날 낱말(「어제 · 오늘 · 모레」)인가 — 본디 어찌말이라 이름씨 앞에 서도 풀이말의 때로 읽는다.

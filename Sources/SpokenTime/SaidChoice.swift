@@ -23,7 +23,7 @@ extension SpanReader {
             guard !times.isEmpty else { continue }
             let rivals = rivals(times, raw)
             // 때답지 않은 때(「어제오늘내일 바쁘다」)뿐이면 고르지 않는다 — 읽는 차례의 것이다
-            let choice = rivals.isEmpty ? .keep(times.map { Stand(time: $0, duty: .aside) }) : narrowed(choose(stands(rivals, in: Clause(chars, own, times: rivals)), today: today))
+            let choice = rivals.isEmpty ? .keep(times.map { Stand(time: $0, duty: .aside) }) : narrowed(choose(stands(rivals, in: Clause(chars, own, times: rivals)).map { faint($0, raw) }, today: today))
             guard case .keep(let kept) = choice else { open.append((times, choice)); continue }
             left.append(kept)
             // 표지 없는 나잇대는 다른 나잇대에 지지 않는다 — 읽는 차례의 것이다
@@ -47,6 +47,12 @@ extension SpanReader {
         if !gone.isEmpty { return readOne(SpanReader.gapped(raw, gone + unknown), now: now, context: context, chosen: true) }
         return head.flatMap { m in m.merged ? m.s.map { .span(finish($0)) } : nil }
     }
+    /// 다른 낱말에 붙은 때(「6월분 관리비」)는 풀이말의 때로 또렷하지 않다.
+    private func faint(_ x: Stand, _ raw: String) -> Stand {
+        var x = x
+        if x.isDeed, !solid(x.time, raw) { x.clear = 0 }
+        return x
+    }
     /// 읽는 차례(`order` — 뽑은 차례)가 먼저 볼 때.
     func front(_ times: [Mention], order: [Mention]) -> Mention? {
         let turn = { (m: Mention) in (m.life ? SpanReader.most : 0) + (order.firstIndex { $0.lo <= m.lo && m.lo < $0.hi } ?? SpanReader.most) }
@@ -54,13 +60,16 @@ extension SpanReader {
     }
     /// 견줄 때들 — 다툴 만하지 않은 때(「두 살 어린 사촌 · 20대는」)와 뺀 때(「어제 말고 · 3월은 아니고」)는 다른 때가 없거나 그것과 겹칠 때만 본다.
     private func rivals(_ times: [Mention], _ raw: String) -> [Mention] {
-        let solid = times.filter { m in
+        let left = times.filter { m in
             // 「대신」은 바로 뒤에 다른 때가 섰을 때만(「어제 대신 오늘」) 앞의 때를 뺀다
             let next = times.first { $0.lo >= m.hi }?.lo
-            return self.solid(m, raw) && !Rx.has(SpanReader.slice(raw, m.hi..<(next ?? raw.count)) + (next == nil ? "" : SpanReader.gap), p.exceptTime)
+            return !Rx.has(SpanReader.slice(raw, m.hi..<(next ?? raw.count)) + (next == nil ? "" : SpanReader.gap), p.exceptTime)
         }
+        let solid = left.filter { self.solid($0, raw) }
         // 앞의 때 뒤에서만 때가 되는 말(지난 일을 읽을 때의 「가을에」 · 「9일에」)만으로는 때가 아니다
-        guard solid.contains(where: { $0.turn == nil }) else { return [] }
+        guard solid.contains(where: { $0.turn == nil || $0.isWeekday }) else { return [] }
+        // 날을 모르는 요일만으로는 다른 때(「어제저녁 · 두 살 어린 사촌」)를 가리지 않는다 — 맡은 일로 가른다
+        if solid.allSatisfy(\.isWeekday) { return left }
         return times.filter { m in solid.contains { $0.lo == m.lo || marked(m, raw) && !(apart($0, m) ?? true) } }
     }
 
@@ -83,8 +92,10 @@ extension SpanReader {
     }
 
     /// 문장 하나의 때들에서 이 글의 일의 때를 고른다.
-    func choose(_ stands: [Stand], today: D) -> Choice {
+    func choose(_ given: [Stand], today: D) -> Choice {
         let off = { (x: Stand) in self.isOff(x, today: today) }
+        // 홀로 선 요일은 그 일의 자리에 또렷이 섰을 때만 본다(「주말 농장 · 토요일에 산 책」은 다른 때를 가리지 않는다)
+        let stands = given.filter { !$0.time.isWeekday || $0.isDeed && $0.clear > 1 }
         // 날을 모르는 센 토막은 뒤의 일의 때가 아니면 이름씨의 때만 이긴다
         let known = stands.filter { !$0.time.isLost }, end = known.lazy.filter(\.isDeed).map(\.verb).max() ?? -1
         let trails = direction == .past && stands.contains { $0.time.source == .lost && $0.isDeed && $0.verb > end }
@@ -110,9 +121,11 @@ extension SpanReader {
         return .keep(all)
     }
     /// 지난 일을 읽는데 풀이말의 때들이 모두 앞일(「오늘은 바쁘고 3일 뒤에 만나자」)인가 — 지난 일도, 해를 말한 지난 때도 없고 풀이말이 둘 이상이다.
+    ///   지금이 든 주를 함께 말했으면(「이번 주 내내 야근해서 주말엔 잘 거야」) 홀로 선 요일은 그 주의 것이라 뒤의 일이 따로 없다.
     private func isAhead(_ deeds: [Stand], today: D) -> Bool {
-        direction == .past && Set(deeds.map(\.verb)).count > 1 && deeds.allSatisfy { x in
-            switch x.tense { case .past, .open: false; default: x.time.s.map { $0.bare || $0.to >= today } ?? false }
+        let week = DateMath.whole(today, .week), thisWeek = deeds.contains { $0.time.s.map { ($0.from, $0.to) == week } ?? false }
+        return direction == .past && Set(deeds.map(\.verb)).count > 1 && deeds.allSatisfy { x in
+            switch x.tense { case .past, .open: false; default: x.time.s.map { $0.bare || $0.to >= today } ?? (x.time.isWeekday && !thisWeek) }
         }
     }
     /// 다른 문장의 때와 견줄 때의 차례 — 0 방향과 말끝이 맞는 일의 때 · 1 방향만 맞는 일의 때 · 2 방향에 어긋난 일의 때 · 3 들은 일 · 옮긴 말 · 이름씨의 때.
@@ -128,8 +141,11 @@ extension SpanReader {
         guard direction == .future else { return s.bare && x.isComing || isSeason(s) }
         return (s.bare || s.decade && s.from > today) && (x.isDone || x.isDeed && x.tense == .past)
     }
-    /// 방향에 어긋난 때인가 — 날을 낼 수 없는 거리(「며칠 전」)도 지난 때다.
+    /// 방향에 어긋난 때인가 — 날을 낼 수 없는 거리(「며칠 전」)도 지난 때다. 홀로 선 요일의 앞뒤는 말끝이 정한다.
     private func isOff(_ x: Stand, today: D) -> Bool {
+        if x.time.isWeekday {
+            return switch x.tense { case .past: direction == .future; case .open: false; default: direction == .past }
+        }
         guard let s = x.time.s else { return direction == .future && !x.time.needsBirth }
         return misses(s, today: today) && !isSpelled(x) && !x.paired
     }
@@ -188,7 +204,9 @@ extension SpanReader {
         return .ask([x.time, last.time].sorted { $0.lo < $1.lo })
     }
     /// 다투는 두 때인가 — 겹치지 않는다. 해를 채운 달 · 계절은 해가 선 때와, 연대와 상한(「N년 안에」)은 무엇과도 다투지 않는다. 앞에 말한 때에서 센 때는 그 앞의 때와 이어진 일이다.
+    ///   날 낱말은 그날이 아닌 요일(「어제 사진을 토요일에 봤다」)과 다툰다.
     private func disputes(_ a: Mention, _ b: Mention) -> Bool {
+        if let week = [a, b].first(where: \.isWeekday), let day = [a, b].first(where: isDayWord), case .week(let k, let days)? = week.turn { return !(k..<k + days).contains(day.s!.from.weekday) }
         guard let x = a.s, let y = b.s, a.lo != b.lo, (a.lo < b.lo ? b : a).source != .counted(carried: true) else { return false }
         return x.bare == y.bare && !x.decade && !y.decade && !x.bound && !y.bound && !SpanReader.meet(x, y)
     }
@@ -252,13 +270,13 @@ extension SpanReader {
         for verb in Set(stands.lazy.filter(\.isDeed).map(\.verb)) {
             let g = stands.indices.filter { stands[$0].isDeed && stands[$0].verb == verb }
             guard g.count > 1 else { continue }
-            let fit = g.filter { stands[$0].paired || !strays(stands[$0], today: today) }
+            let fit = g.filter { stands[$0].paired || stands[$0].isFree || !strays(stands[$0], today: today) }
             if !fit.isEmpty { for i in g where !fit.contains(i) { out[i].duty = .noun(stands[i].tense == .past ? .coming : .done) } }
             // 날 낱말은 앞에 다른 날이 섰을 때만 이름씨의 때로 본다
-            let isDay = { (m: Mention) in m.s.map { $0.from == $0.to } ?? false }
+            let isDay = { (m: Mention) in m.s.map { $0.from == $0.to } ?? m.isWeekday }
             for i in fit where stands[i].clear == 2 && !fit.contains(where: { $0 < i && isDay(stands[$0].time) }) { out[i].clear = 3 }
             guard let top = fit.max(by: { out[$0].clear < out[$1].clear }) else { continue }
-            for i in fit where out[i].clear < out[top].clear && yields(out[i].time, to: out[top].time) { out[i].duty = .noun(nil) }
+            for i in fit where out[i].clear < out[top].clear && yields(out[i], to: out[top].time) { out[i].duty = .noun(nil) }
         }
         return out
     }
@@ -284,9 +302,11 @@ extension SpanReader {
         }
         return out
     }
-    /// 이름씨 앞에 선 때 `m` 이 또렷한 때 `clear` 에 지는가 — 겹치지 않거나 그 안에 또렷한 때가 든다.
-    private func yields(_ m: Mention, to clear: Mention) -> Bool {
-        guard let a = m.s, let b = clear.s else { return true }
+    /// 이름씨 앞에 선 때 `x` 가 또렷한 때 `clear` 에 지는가 — 겹치지 않거나 그 안에 또렷한 때가 든다. 홀로 선 요일은 앞에 말한 큰 때 안의 날이라(「작년 결혼식을 토요일에 했다」)
+    ///   요일 뒤에 선 때(「토요일에 작년 여행 사진을 봤다」)와 때가 적힌 것의 때(「작년 사진을 토요일에 봤다」)만 진다.
+    private func yields(_ x: Stand, to clear: Mention) -> Bool {
+        if clear.isWeekday { return x.clear == 0 || clear.lo < x.time.lo }
+        guard let a = x.time.s, let b = clear.s else { return true }
         return !SpanReader.meet(a, b) || a.from <= b.from && b.to <= a.to
     }
 
