@@ -171,6 +171,8 @@ struct DirectionReader {
     func isNotMine(_ k: Int) -> Bool {
         if isDisowned(said[k].amount.range) { return true }
         if let part = roles.mine(k) { return part == .notBought }
+        // 「회비 3만 원 내는 걸 깜빡해서 연체료 2천 원 냈다」 — 앞의 돈은 아직 내지 않았다
+        if doers.isForgotten(in: roles.ground(k)) { return true }
         return (introduced(k) ?? doers.verdict(in: roles.ground(k)) ?? shared(k)) == .notMine
     }
 

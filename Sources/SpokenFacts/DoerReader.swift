@@ -103,7 +103,7 @@ struct DoerReader {
                 continue
             }
             // 「3만 원 납부하는 걸 잊어서 연체료 냈다」 — 낸 것은 말하지 않은 연체료다
-            if isUnreal(d) || d.act == .pay && Rx.has(text.lead(to: d.range.lowerBound, from: area.lowerBound), p.lateFee) { continue }
+            if isUnreal(d) || isLateFee(d, from: area.lowerBound) { continue }
             if isAsked(d) {
                 asked = asked ?? d
                 continue
