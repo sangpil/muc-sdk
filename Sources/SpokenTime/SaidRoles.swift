@@ -76,6 +76,8 @@ extension SpanReader {
         var last: Int { said.count - 1 }
         func text(_ r: Range<Int>) -> String { String(chars[r.clamped(to: own)]) }
         func after(_ m: Mention) -> String { text(min(m.mask.last!.upperBound, own.upperBound)..<own.upperBound) }
+        /// 때 `a` 와 그 뒤에 끝나는 때 `b` 사이의 글 — `b` 가 `a` 를 사이에 둔 흩어진 때면(「작년 [토요일에] 친구와 5월에」) `a` 뒤에 선 토막까지다.
+        func between(_ a: Mention, _ b: Mention) -> String { b.parts.first { $0.lowerBound >= a.hi }.map { text(a.hi..<$0.lowerBound) } ?? "" }
         func word(_ k: Int) -> String { said.indices.contains(k) ? said[k] : "" }
     }
 
@@ -202,8 +204,8 @@ extension SpanReader {
             // 안쪽 때가 걸린 말은 건너뛴다 — 그 때와 겹치면 함께 걸리고, 때가 적힌 것의 때(「작년 사진을 어제 친구를 만나 줬다」)와 맞닿은 때(「십 년 전에 어제 샀는데」)는 그 풀이말을 지나가지 않는다
             if let x = inner.first(where: { $0.verb == k && (!$0.isDeed || k < c.last) }) {
                 let stays = !main && x.isDeed && (owned || c.covers(x.time, start) || mayModify(c, from: start, to: x.time))
-                // 생년을 몰라 겹치는지 모르는 때는 맞닿았을 때만(「2010년 대학 때 만난」) 함께 걸린다
-                if (main || m.isCounted) && !x.isDeed || !stays && apart(m, x.time) ?? !Rx.strip(c.text(m.hi..<x.time.lo)).isEmpty { continue }
+                // 겹치는지 모르는 때는 맞닿았을 때만(「2010년 대학 때 만난」) 함께 걸린다 — 홀로 선 요일은 그 풀이말의 때와 늘 함께다(「작년 토요일에 친구와 5월에 만났고」)
+                if (main || m.isCounted) && !x.isDeed || !stays && apart(m, x.time) ?? !(m.isWeekday && x.isDeed || Rx.strip(c.between(m, x.time)).isEmpty) { continue }
                 return Stand(time: m, duty: x.duty, verb: k, clear: x.isDeed && bare ? clearness(m, c, start, k) : 3)
             }
             guard !c.timed.contains(k) else {

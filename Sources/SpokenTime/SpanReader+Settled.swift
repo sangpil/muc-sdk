@@ -66,8 +66,10 @@ extension SpanReader {
             if lo > last, body[lo - 1] != " " { lo = body[lo..<at.lowerBound].firstIndex(of: " ") ?? lo }
             last = at.upperBound
             let before = String(body[lo..<at.lowerBound])
-            // 되받은 말(「작년 오늘, 그때보다 어제」)은 앞의 때까지 견주는 때다
-            let former = Rx.first(before, p.takenUpLast).flatMap { touching(String(before[..<$0.range.lowerBound]), now: now, context: context) }
+            // 되받은 말(「작년 오늘, 그때보다 어제」)은 앞의 때까지 견주는 때다 — 쉼표도 없고 뒤에 다른 때도 없으면(「어제 그때보다 더 더웠다」) 앞의 때는 이 글의 때다
+            let former = Rx.first(before, p.takenUpLast).flatMap { m in
+                Rx.holds(String(before[m.range]), ",") || saysTimeNext(String(body[at.upperBound...]), now: now) ? touching(String(before[..<m.range.lowerBound]), now: now, context: context) : nil
+            }
             guard let cut = former ?? Rx.first(before, p.comparedVague).map({ SpanReader.offsets(before, $0.range).lowerBound }) ?? touching(before, now: now, context: context) else { continue }
             let own = Mention(s: nil, parts: [(lo + cut)..<at.lowerBound], mask: [], life: false)
             // 바로 뒤가 작은 단위만이면 큰 단위를 잇는다(「2068년 3월보다 4월이」 = 2068년 4월 · 「3월 2일보다 3일 더」의 3일은 날수다)
@@ -76,6 +78,10 @@ extension SpanReader {
             body[lo + cut] = Character(SpanReader.gap)
         }
         return String(body)
+    }
+    /// 견줌 뒤의 첫 풀이말까지 다른 때를 말했는가(「그날보다 [어제] 더 더웠다」).
+    private func saysTimeNext(_ rest: String, now: Date) -> Bool {
+        absRel(rest.prefix(SpanReader.originReach).split(separator: " ").prefix { !closes($0) }.joined(separator: " "), now: now) != nil
     }
     /// 글 끝에 닿은 때의 첫 자리 — 흩어진 토막이면 끝에 닿은 쪽만 · 없으면 nil.
     func touching(_ s: String, now: Date, context: SpokenReading.Context) -> Int? {

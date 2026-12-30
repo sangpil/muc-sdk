@@ -257,11 +257,16 @@ extension SpanReader {
         }
         // 날짜와 연말은 앞에 말한 때에서 놓은 날을 든다 — 놓지 못하면 때가 아니다. 지난 일인데 놓은 날이 아직 오지 않았으면 고르는 손이 묻는다
         for x in smallDates(body, now: now) where free(x.at) {
-            guard let front = ms.last(where: { $0.hi <= x.at && !$0.life }), let known = front.s, let s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
-            // 뺀 날보다 이른 날(「8월 28일 말고 5일에」)은 그 달의 것인지 다음 달의 것인지, 달을 뺐으면(「8월 말고 21일에」) 어느 달의 것인지 모른다
-            if isExcepted(front, before: x.at, raw), s.from.m != known.from.m || known.from != known.to {
-                out.append(Mention(s: nil, parts: s.parts, mask: s.parts, life: false, source: .lost))
-                continue
+            guard let front = ms.last(where: { $0.hi <= x.at && !$0.life }), let known = front.s, var s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
+            if isExcepted(front, before: x.at, raw) {
+                // 해 없이 뺀 날이면 「8월 21일에」를 말한 것과 같다 — 뺀 날이 지났어도 남은 날은 올해의 것일 수 있다
+                let own = known.bare ? absRel("\(known.from.m)" + words.monthUnit + " \(s.from.d)" + words.dayUnit, now: now) : s
+                // 뺀 날보다 이른 날(「8월 28일 말고 5일에」)은 그 달의 것인지 다음 달의 것인지, 달을 뺐으면(「8월 말고 21일에」) 어느 달의 것인지, 지난 일인데 아직 오지 않은 날이면 어느 해의 것인지 모른다
+                guard s.from.m == known.from.m, known.from == known.to, let own, direction == .future || own.from <= d(now) || !saysPast(SpanReader.slice(raw, (x.time.parts.last?.upperBound ?? x.at)..<raw.count)) else {
+                    out.append(Mention(s: nil, parts: s.parts, mask: s.parts, life: false, source: .lost))
+                    continue
+                }
+                (s.from, s.to) = (own.from, own.to)
             }
             out.append(Mention(s: s, parts: s.parts, mask: s.parts, life: false, merged: true, turn: x.turn))
         }

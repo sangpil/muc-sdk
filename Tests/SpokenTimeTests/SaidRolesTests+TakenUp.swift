@@ -35,4 +35,14 @@ extension SaidRolesTests {
         Said("작년 오늘, 어제 떡을 쪘다", "ask:conflict", ["2039-10-10..2039-10-10", "2040-10-09..2040-10-09"]),
     ])
     func takenUpToSay(_ x: Said) { x.check() }
+
+    /// 쉼표도 없고 뒤에 다른 때도 없으면 「그때보다」는 말하지 않은 때에 견준 말이다 — 앞의 때가 이 글의 때다.
+    @Test(arguments: [
+        Said("어제 그때보다 더 더웠다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제는 그날보다 더 더웠다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 그때처럼 비가 왔다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("작년 오늘 그날보다 어제 더 더웠다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("작년 오늘, 그날보다 어제가 더 더웠다", "2040-10-09..2040-10-09 exact relative none"),
+    ])
+    func comparedWithAnUnsaidTime(_ x: Said) { x.check() }
 }

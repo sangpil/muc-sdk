@@ -9,6 +9,8 @@ extension SaidRolesTests {
         Said("11월 14일 말고 21일에 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
         Said("11월 14일 대신 21일에 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
         Said("11월 14일 말고 21일쯤 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
+        Said("11월 14일 제외하고 21일쯤 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
+        Said("11월 14일이 아닌 21일쯤 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
         Said("9월 14일 말고 21일에 만났다", "2040-09-21..2040-09-21 exact relative none"),
         Said("11월 28일 말고 5일에 만나자", "ask:noExpression", direction: .future),
         Said("11월 말고 21일에 만나자", "ask:noExpression", direction: .future),
@@ -18,6 +20,16 @@ extension SaidRolesTests {
         Said("8월에 입원해서 20일쯤 있었다", "2040-08-01..2040-08-31 circa absolute soft"),
     ])
     func aDayAfterAnExceptedDay(_ x: Said) { x.check() }
+
+    /// 해 없이 뺀 날의 달을 이은 날은 「8월 21일에」를 말한 것과 같다 — 뺀 날이 지났어도 남은 날은 올해의 것이고, 지난 일인데 아직 오지 않은 날이면 어느 해인지 몰라 묻는다.
+    @Test(arguments: [
+        Said("8월 14일 말고 21일에 만나자", "2040-08-21..2040-08-21 exact relative none", now: "2040-08-16", direction: .future),
+        Said("8월 14일 말고 21일에 만나자", "2041-08-21..2041-08-21 exact relative none", now: "2040-08-22", direction: .future),
+        Said("12월 14일 말고 25일에 만나자", "2040-12-25..2040-12-25 exact relative none", now: "2040-12-20", direction: .future),
+        Said("8월 14일 말고 21일에 만났다", "2040-08-21..2040-08-21 exact relative none", now: "2040-08-25"),
+        Said("8월 14일 말고 21일에 만났다", "ask:noExpression", now: "2040-08-16"),
+    ])
+    func theYearOfADayAfterAnExceptedDay(_ x: Said) { x.check() }
 
     /// 꾸밈말인지 모르는 말 뒤의 때는 뒤의 때를 거느린 이음꼴을 지나 끝 풀이말에 걸리지 않는다 — 두 때가 한 풀이말을 다투니 묻는다.
     @Test(arguments: [

@@ -18,6 +18,7 @@ extension SaidRolesTests {
         Said("내일 산에 갔고 모레 바다에 갔다", "ask:noExpression"),
         Said("내일 구울 떡과 모레 구울 떡을 샀다", "ask:noExpression"),
         Said("내일을 위해 일찍 잤다", "ask:noExpression"),
+        Said("내일 끈을 이어서 연을 띄웠다", "ask:noExpression"),
         Said("한 달 뒤에 갔으면 좋았을 텐데", "ask:noExpression"),
         Said("지난주에 섬으로 옮길 거다", "ask:noExpression", direction: .future),
         Said("3일 전에 배를 탈 거다", "ask:noExpression", direction: .future),
@@ -48,8 +49,19 @@ extension SaidRolesTests {
         Said("잔치를 다음 달로 미뤘다", "2040-11-01..2040-11-30 month relative none"),
         Said("다음 주에 잔치가 있어서 떡을 못 쪘다", "2040-10-15..2040-10-21 month relative none"),
         Said("내일이 시험이라 떡을 쪘다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 휴일이어서 미리 장을 봤다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 휴가여서 미리 장을 봤다", "2040-10-11..2040-10-11 exact relative none"),
         Said("내일이 잔치인데 떡을 못 쪘다", "2040-10-11..2040-10-11 exact relative none"),
         Said("작년부터 배를 탄다", "2039-01-01..2039-12-31 year relative none", direction: .future),
     ])
     func aTimeOnItsOwnIsReadAsSaid(_ x: Said) { x.check() }
+
+    /// 말에 올린 때(「토요일에 대해 · 작년에 관한」)는 그 말을 한 때가 아니다.
+    @Test(arguments: [
+        Said("어제 토요일에 대해 토론했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 작년에 대해서 이야기했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 다음 주에 대한 글을 썼다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 작년에 관한 글을 읽었다", "2040-10-09..2040-10-09 exact relative none"),
+    ])
+    func aTimeTalkedAbout(_ x: Said) { x.check() }
 }

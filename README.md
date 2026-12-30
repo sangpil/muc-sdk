@@ -301,8 +301,8 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
 - **SDK 8.4.2 corrects more Korean sentences whose time `SpokenTime` wrote down wrongly without asking.** Each line below is one kind of answer that changes; the examples are read on October 10, 2096, a Wednesday, as past unless the line says otherwise.
   - **A time taken up again as 「그날 · 그때」 is weighed by what follows that word.** 「작년 오늘, 그날처럼 어제 케이크를 먹었다」 is yesterday (8.4.1: a year ago today).
   - **A time still ahead with a verb in the past asks**, and so does a past time with a plan: 「내년 오늘 결혼했다」, 「내일은 추웠다」, 「다음 달 오늘 부산에 갔다」 (8.4.1: next year, tomorrow, today), and ahead 「지난주에 이사할 거다」. A year named in full stays as said (「2098년에 옮겼다」).
-  - **A weekday or a weekend whose week was not said is not replaced by another time in the text.** 「올해 초에 맡긴 시계를 금요일에 찾았다」 asks (8.4.1: the start of this year), and so does 「오늘은 장을 보고 토요일에 김치를 담글 거다」 ahead (8.4.1: today). When the weekday only describes a noun the deed keeps its own time: 「월요일에 산 책을 어제 읽었다」 is yesterday.
-  - **「N 먼저 · N 앞서」 is counted back from the day named before it.** 「마감이 9월 30일이었는데 3일 먼저 냈다」 is September 27 (8.4.1: September 30).
+  - **A weekday or a weekend whose week was not said is not replaced by another time in the text.** 「올해 초에 맡긴 시계를 금요일에 찾았다」 asks (8.4.1: the start of this year), and so does 「오늘은 장을 보고 토요일에 김치를 담글 거다」 ahead (8.4.1: today). When the weekday only describes a noun, or falls inside the time said with it, that time stays: 「월요일에 산 책을 어제 읽었다」 is yesterday and 「작년 잔치를 토요일에 했다」 last year.
+  - **「N 먼저 · N 앞서」 is counted back from the day named before it.** 「마감이 9월 30일이었는데 3일 먼저 냈다」 is September 27 (8.4.1: September 30). It asks when the text does not say what the deed came before: 「지난달에 이사했는데 두 달 먼저 계약했다」 (8.4.1: last month).
   - **A day after an excluded one is a day of the same month.** Ahead, 「11월 14일 말고 21일에 하자」 is November 21 and 「11월 14일 말고 다른 날에 하자」 asks (8.4.1: November 14 for both).
   - **A distance counted from an event whose day was not said asks.** Ahead, 「개강하고 일주일 뒤에 이사할 거다」 (8.4.1: a week from now) and 「구입 이틀 뒤에 바꿀 거다」 (8.4.1: two days from now).
   - **An event is no longer read out of letters two neighbouring words happen to form.** 「어제 대회 끝나고 잤다」 is yesterday: 8.4.1 read 「제대」 in it, so it asked for the day of discharge, and with that day in the context it answered from there. Ahead, 「시험이 사흘 뒤에 있다」 is October 13 (8.4.1 asked for the day of a move, 「이사」).
@@ -312,8 +312,8 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   SDK 8.4.2 는 `SpokenTime` 이 묻지 않고 틀린 때를 적던 한국어 문장을 더 바로잡는다. 아래 한 줄이 답이 달라지는 한 갈래다(보기는 2096년 10월 10일 수요일에 읽었고, 따로 적지 않으면 지난 일로 읽는다).
   - **「그날 · 그때」로 되받은 때는 되받은 말 뒤를 보고 정한다.** 「작년 오늘, 그날처럼 어제 케이크를 먹었다」 = 어제(8.4.1 은 작년 오늘).
   - **앞날의 때에 지난 풀이말이 걸리면 묻는다.** 지난 때에 앞일이 걸린 것도 같다 — 「내년 오늘 결혼했다」 · 「내일은 추웠다」 · 「다음 달 오늘 부산에 갔다」(8.4.1 은 내년 · 내일 · 오늘), 앞일의 「지난주에 이사할 거다」. 네 자리로 말한 해는 말한 그대로다(「2098년에 옮겼다」).
-  - **어느 주인지 말하지 않은 요일 · 주말을 글 속의 다른 때로 대신하지 않는다.** 「올해 초에 맡긴 시계를 금요일에 찾았다」는 묻고(8.4.1 은 올해 초), 앞일의 「오늘은 장을 보고 토요일에 김치를 담글 거다」도 묻는다(8.4.1 은 오늘). 요일이 이름씨만 꾸미면 그 일의 때 그대로다 — 「월요일에 산 책을 어제 읽었다」 = 어제.
-  - **「N 먼저 · N 앞서」는 앞에 말한 날에서 거꾸로 센다.** 「마감이 9월 30일이었는데 3일 먼저 냈다」 = 9월 27일(8.4.1 은 9월 30일).
+  - **어느 주인지 말하지 않은 요일 · 주말을 글 속의 다른 때로 대신하지 않는다.** 「올해 초에 맡긴 시계를 금요일에 찾았다」는 묻고(8.4.1 은 올해 초), 앞일의 「오늘은 장을 보고 토요일에 김치를 담글 거다」도 묻는다(8.4.1 은 오늘). 요일이 이름씨만 꾸미거나 함께 말한 때 안의 것이면 그 때 그대로다 — 「월요일에 산 책을 어제 읽었다」 = 어제 · 「작년 잔치를 토요일에 했다」 = 작년.
+  - **「N 먼저 · N 앞서」는 앞에 말한 날에서 거꾸로 센다.** 「마감이 9월 30일이었는데 3일 먼저 냈다」 = 9월 27일(8.4.1 은 9월 30일). 무엇보다 먼저인지 말하지 않았으면 묻는다 — 「지난달에 이사했는데 두 달 먼저 계약했다」(8.4.1 은 지난달).
   - **뺀 날 뒤의 날은 같은 달의 날이다.** 앞일의 「11월 14일 말고 21일에 하자」 = 11월 21일이고, 「11월 14일 말고 다른 날에 하자」는 묻는다(8.4.1 은 둘 다 11월 14일).
   - **날을 말하지 않은 일에서 센 거리는 묻는다.** 앞일의 「개강하고 일주일 뒤에 이사할 거다」(8.4.1 은 지금에서 일주일 뒤) · 「구입 이틀 뒤에 바꿀 거다」(8.4.1 은 지금에서 이틀 뒤).
   - **이웃 두 낱말에 걸쳐 생긴 글자를 사건으로 읽지 않는다.** 「어제 대회 끝나고 잤다」 = 어제 — 8.4.1 은 그 안의 「제대」를 읽어 전역한 날을 물었고, 맥락에 그 날이 있으면 거기서 답했다. 앞일의 「시험이 사흘 뒤에 있다」 = 10월 13일(8.4.1 은 「이사」한 날을 물었다).
@@ -324,14 +324,16 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **What has not happened is `unknown`**: asked (「언제 3만 원 보냈지?」), forgotten (「3만 원 납부 깜빡했어」) or not decided (「3만 원 빌려줄까 말까」). A promise keeps its side as before (「다음 달에 3만 원 갚을게」 is `outgoing`). Of a payment forgotten and then fined (「3만 원 납부를 깜빡해서 연체료 냈어」) the amount is nil, since the fee was not said.
   - **How many paid**: 「우리 셋이 9만 원 나눠 냈다」 is 30,000 and 「민재랑 여울이 둘이 만 원씩 줬어」 20,000. Where the text does not say how many it was split between (「친구랑 6만 원 나눠 냈다」) the amount stays as said.
   - **A unit price multiplies only what it prices**: 「공책 한 권에 3천 원인데 소설 세 권 샀어」 and 「시급이 만 원인데 세 시간 놀았어」 are nil (8.4.1: 9,000 and 30,000). 「사과 한 개에 천 원인데 세 개 샀고 하나 더 샀어」 is 4,000.
-  - **Whose money**: `isMine` is false when a household, a full name or a called name paid (「이모네는 3만 원 냈다」, 「이현미는 3만 원 냈다」, 「준이가 3만 원 썼다」). 「이모네는 3만 원 보냈다」 is `unknown`: it may have been sent to them. Someone named only inside a describing clause did not pay: 「엄마가 하는 식당에서 3만 원 냈다」 is mine.
+  - **Whose money**: `isMine` is false when a household, a full name, a called name or another group paid (「이모네는 3만 원 냈다」, 「이현미는 3만 원 냈다」, 「준이가 3만 원 썼다」, 「다른 셋이 9만 원 냈다」). 「이모네는 3만 원 보냈다」 is `unknown`: it may have been sent to them. Someone named only inside a describing clause did not pay: 「엄마가 하는 식당에서 3만 원 냈다」 is mine.
+  - **Two spaces between words read as one**: 「빵  한  개에  2천  원인데  세  개  샀어」 is 6,000 (8.4.1: 2,000).
 
   SDK 8.4.2 는 `SpokenFacts` 가 읽는 값도 바꾼다. 말이 정하지 않은 금액과 쪽은 정하지 않은 채로 둔다.
   - **움직인 쪽** — 준 사람과 풀이말 사이에 낀 마디가 누구의 것인지 본다. 「엄마가 나한테 필요한 3만 원 줬어」 · 「엄마가 내 졸업이라 바빠서 못 오고 5만 원 보냈어」는 `incoming`(8.4.1 은 `outgoing`). 어느 쪽으로도 읽히면 `unknown` 이다 — 「지수가 결혼한다고 선물 사라고 3만 원 줬어」 · 「아들이 이사 가고 보태라고 2만 원 줬어」 · 「엄마가 바빠서 3만 원 보냈다」.
   - **일어나지 않은 일은 `unknown`** — 물은 일(「언제 3만 원 보냈지?」) · 잊은 일(「3만 원 납부 깜빡했어」) · 할지 말지 정하지 않은 일(「3만 원 빌려줄까 말까」). 약속한 돈은 전처럼 그 쪽이다(「다음 달에 3만 원 갚을게」 = `outgoing`). 잊어서 연체료를 낸 글(「3만 원 납부를 깜빡해서 연체료 냈어」)은 연체료가 얼마인지 말하지 않았으니 금액이 nil 이다.
   - **여럿이 낸 돈** — 「우리 셋이 9만 원 나눠 냈다」 = 30,000 · 「민재랑 여울이 둘이 만 원씩 줬어」 = 20,000. 몇이서 나눴는지 말하지 않았으면(「친구랑 6만 원 나눠 냈다」) 말한 금액 그대로다.
   - **낱값은 값을 매긴 것에만 곱한다** — 「공책 한 권에 3천 원인데 소설 세 권 샀어」 · 「시급이 만 원인데 세 시간 놀았어」 = nil(8.4.1 은 9,000 · 30,000). 「사과 한 개에 천 원인데 세 개 샀고 하나 더 샀어」 = 4,000.
-  - **누구의 돈인가** — 집으로 부르거나 성까지 부르거나 「이」를 붙여 부른 사람이 낸 돈(「이모네는 3만 원 냈다」 · 「이현미는 3만 원 냈다」 · 「준이가 3만 원 썼다」)은 `isMine` 이 false 다. 「이모네는 3만 원 보냈다」는 그 집에 보낸 것일 수도 있어 `unknown` 이다. 꾸미는 마디의 임자는 낸 사람이 아니다 — 「엄마가 하는 식당에서 3만 원 냈다」는 내 돈이다.
+  - **누구의 돈인가** — 집으로 부르거나 성까지 부르거나 「이」를 붙여 부른 사람이 낸 돈(「이모네는 3만 원 냈다」 · 「이현미는 3만 원 냈다」 · 「준이가 3만 원 썼다」)과 딴 무리가 낸 돈(「다른 셋이 9만 원 냈다」)은 `isMine` 이 false 다. 「이모네는 3만 원 보냈다」는 그 집에 보낸 것일 수도 있어 `unknown` 이다. 꾸미는 마디의 임자는 낸 사람이 아니다 — 「엄마가 하는 식당에서 3만 원 냈다」는 내 돈이다.
+  - **두 칸 띄어 쓴 글도 같게 읽는다** — 「빵  한  개에  2천  원인데  세  개  샀어」 = 6,000(8.4.1 은 2,000).
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
   형식은 칸 더하기로 자란다 — 모르는 키는 보존해 되쓰고, 열린 낱말은 모르는 낱말도 그대로 든다 · 어느 폼팩터도 필수가 아니다(맥 전용 · iPad 전용 · TV 전용도 형식으로는 선다 — 짓지 못하는 조합(TV 전용 같은)은 프로젝트 도구가 거절할 수 있다).
 - **A major version freezes the contract**: the public surface a project uses keeps compiling across 8.x (source · file · wire compatibility — the gate diagnoses API breakage against the previous tag). Breaking changes only in the next major version; additions (new types · methods · fields with defaults that do not touch the wire) bump the minor — a new field in a message raises the protocol version, and raising a format version makes the reader refuse files the previous version wrote (a model-words table of the previous version still reads, but SDKs already released refuse the new one): both are major versions; fixes bump the patch.

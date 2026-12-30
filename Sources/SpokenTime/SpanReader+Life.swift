@@ -275,10 +275,12 @@ extension SpanReader {
 
     /// 사건 낱말이 처음 선 자리 — 빈칸을 뺀 글에서 이웃 두 낱말에 걸쳐 생긴 것(「시험[이 사]흘 뒤에 · 어[제 대]회 때」)은 그 낱말이 아니다.
     private func event(_ pattern: String, in t: String, raw: String) -> Range<String.Index>? {
-        var at = t.startIndex
+        // 이미 본 데의 끝을 두 글에서 함께 들고 가 글을 한 번만 지난다
+        var at = t.startIndex, seen = raw.startIndex
         while let r = Rx.next(t, pattern, from: at)?.range {
-            guard Rx.has(String(raw[SpanReader.unstripped(raw, r, in: t)]), p.acrossWords) else { return r }
-            at = r.upperBound
+            let spot = SpanReader.unstripped(raw[seen...], t.distance(from: at, to: r.lowerBound), t.distance(from: r.lowerBound, to: r.upperBound))
+            guard Rx.has(String(raw[spot]), p.acrossWords) else { return r }
+            (at, seen) = (r.upperBound, spot.upperBound)
         }
         return nil
     }

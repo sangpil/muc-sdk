@@ -4,39 +4,6 @@ import SpokenBase
 // 임자를 찾는 걷기 — 풀이말 앞의 낱말을 가까운 것부터 본다. 건네거나 사 온 일의 임자도 여기서 함께 읽는다.
 
 extension DoerReader {
-    /// 풀이말에서 임자까지 거슬러 오며 지난 말.
-    struct Passed {
-        /// 이름씨를 꾸미는 일(「엄마가 준 용돈으로 샀다」의 준) · 달라고 한 말(「달라고」)은 하지 않은 일이다.
-        var via: Act?
-        /// 옮겨 말한 말(「생일이라고」) · 온 말(「놀러 와서」) · 이은 말(「사 주고」) · 까닭(「취직해서 · 친절해」).
-        var isQuoted = false, hasCome = false, isCarried = false, isCaused = false
-        /// 내가 빌려준 돈이라고 꾸민 말을 지났다(「지훈이가 내가 빌려준 3만 원 갚았다」).
-        var isLent = false
-        /// 고마운 까닭을 지났다(「밥 사 줘서 고맙다고」) · 쓸 곳을 시킨 말을 지났다(「책 사라며」).
-        var isThanked = false, isBid = false
-        /// 풀이말까지 사이에 금액과 꾸밈말만 섰다 · 그렇게 선 「…라고」를 지났다(「타고 가라고 2만 원 줬어」) — 건네며 한 말이다.
-        var isPlain = true, isSent = false
-        /// 사람이 하는 일로 꾸민 말(「하는 · 이사 간 · 먹을」)을 지났고 그 임자를 아직 만나지 않았다 — 자리나 때(「백화점에서 입을 옷」)를 지나면 그친다.
-        var isDoing = false
-        /// 마디를 잇는 말을 지났다 · 쉼표나 남의 말을 듣고 한 까닭(「배고프다고 해서 · 춥다니까」)을 지났다 — 그 너머의 임자는 건넨 사람이 아니다.
-        var isJoined = false, isCut = false
-        /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …데 · …지만」 · 「끝나고 · 졸업하고」 · 「서」 없이 이은 말. 「고마워서 · 미안해서」는 치지 않는다.
-        var isSince = false, isSighted = false, isLoose = false
-        /// 돈을 받을 만한 그 사람의 일이나(「생일인데 · 결혼하는데 · 아프니까」) 그들끼리 하라는 말을(「지들끼리 먹으라고」) 지났다 — 그 일의 임자는 받는 쪽이다.
-        var isNews = false
-        /// 그 사람의 일을 때로 댄 마디(「군대 가기 전에 · 이사 간 뒤에 · 이사 가고」)를 지났다 — 손아래 사람의 것이면 그때 내가 줬는지 갈린다.
-        var isAround = false
-        /// 내가 듣거나 본 까닭(「급하다고 해서 · 조르길래」)을 지났다 — 그 까닭의 임자에게 내가 줬다.
-        var isHeard = false
-        var isClaused: Bool { isSince || isSighted || isLoose }
-        /// 바로 지난 낱말 · 풀이말까지 사이에 선, 임자를 앞에 둔 꾸미는 말(「부탁한 · 사 온」).
-        var next = "", modifier: String?
-    }
-    /// 남이 임자이면 그가 내게 건네거나 사 온 것으로 읽는 풀이말 — 「쥐여줬어」 · 「줬어」 · 「사 왔더라」.
-    struct Handing {
-        var isHandOver = false, isGiven = false, isBrought = false
-    }
-
     /// 이름씨를 꾸미는 풀이말의 받침(「준 · 빌려간 · 꿨던」의 ㄴ).
     private static let adnominal = 4
     /// 풀이말의 꼴을 보는 둘레 — 낱말 앞(「사 가지고 왔」)과 뒤의 글자 수.
@@ -62,16 +29,13 @@ extension DoerReader {
     /// `start` 는 그 일의 꼴이 시작한 자리다 — 꼴 안의 이음말(「3만 원 주고 신발 샀다」)은 마디를 끊지 않는다.
     func doer(_ act: Act, before i: Int, from start: Int? = nil, isHumble: Bool = false, handing: Handing = Handing()) -> Who? {
         let isHonored = Rx.has(text.word(i).text, p.honored), told = text[min(start ?? i, i)..<i + 1], whom = receiver(before: i), before = text.wordsBefore(i), inner = isHumble ? nil : inner(before, act)
-        if let who = inner?.doer { return who }
-        var passed = Passed(), next = "", rows = NameRows()
+        if let who = inner?.doer { return who == .me && whom == .me ? .other : who }
+        var passed = Passed(), rows = NameRows()
         // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다 · 「민재, 여울이, 지훈이한테」의 여울이는 받는 이다
         for (k, w) in before.enumerated() where !rows.at.contains(k) && inner?.words.contains(k) != true && !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
-            defer {
-                note(w, isNext: k == 0, handing, &passed)
-                next = w.text
-            }
+            defer { note(w, isNext: k == 0, handing, &passed) }
             gather(&rows, at: k, of: before, until: i)
-            let isMe = isMyself(k, of: before), isModified = Rx.has(next, p.relative) && !Rx.has(next, p.plainLook) || passed.isDoing && [.pay, .buy].contains(act) && Rx.has(w.text, p.subjectTail)
+            let next = passed.next, isMe = isMyself(k, of: before), isModified = Rx.has(next, p.relative) && !Rx.has(next, p.plainLook) || passed.isDoing && [.pay, .buy].contains(act) && Rx.has(w.text, p.subjectTail)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다 · 「내가 취직해서 나한테 3만 원 줬다」 — 받은 사람이 나면 까닭의 임자인 나는 준 사람이 아니다
             if isMe, passed.via == nil, !isModified { return passed.isThanked || whom == .me && [.give, .repay, .lend].contains(act) && isReason(before.prefix(k)) ? .other : .me }
             if let who = giver(w, after: before.dropFirst(k + 1), handing, passed, whom) { return who }
@@ -82,8 +46,11 @@ extension DoerReader {
             // 「학원에서 5만 원 돌려줬다」 — 돈을 돌려준 곳은 남이다(「모임에서 갚았다」의 모임은 일이 있던 자리다)
             if act == .repay, passed.via == nil || passed.via == .pay, whom == nil, Rx.has(w.text, p.placeWord), Rx.has(told, p.returns) { return !isAdnominal(next) || Rx.has(next, p.overpaid) ? .other : passed.via == nil ? nil : .unclear }
             if passed.via == nil, !isHumble, let isNamed = isNamedCount(w) {
-                // 「친구 둘이 3만 원씩 냈고」 — 나를 넣어 세었는지 갈린다 · 「다은이, 시현이, 준우 셋이 놀러 와서 떡볶이 시켜 줬다」 — 놀러 온 이들에게 내가 했다
-                return !isNamed && act == .pay ? .unclear : passed.hasCome ? nil : passed.isCaused ? .unclear : .other
+                guard isModified else { return counted(isNamed, act, passed) }
+                // 「친구 둘이 먹을 치킨을 샀다」 — 꾸미는 말의 임자라 그 수에 든 사람들까지 지난다
+                passed.isDoing = false
+                rows.at.formUnion(k + 1...k + (isNamed ? before.count : 1))
+                continue
             }
             if let who = isMe ? .me : isPlace(w.text, act, whom, told, isNext: k == 0) ? nil : named(w.text, act, whom, at: before.prefix(k).allSatisfy(isPayerGap) ? i : nil) ?? homeDoer(k, of: before), !isOwner(w.text, of: next) {
                 // 「지훈이가 내가 낸 밥값을 보내 줬다 · 오빠가 대준 학원비 갚았다 · 친구가 추천한 집에서 샀다」 — 꾸미는 말의 임자다. 그 일을 한 사람은 더 앞에 선다
@@ -262,6 +229,11 @@ extension DoerReader {
         return isNamed
     }
 
+    /// 남들만 센 수가 임자인 일의 답 — 「친구 둘이 3만 원씩 냈고」는 나를 넣어 세었는지 갈리고, 「다은이, 시현이, 준우 셋이 놀러 와서 떡볶이 시켜 줬다」는 놀러 온 이들에게 내가 한 일이다(nil).
+    private func counted(_ isNamed: Bool, _ act: Act, _ passed: Passed) -> Who? {
+        !isNamed && act == .pay ? .unclear : passed.hasCome ? nil : passed.isCaused ? .unclear : .other
+    }
+
     private func isYounger(_ word: String) -> Bool { Rx.has(word, p.kid) || PeopleReader.subjectWord(word, text.words.people).map { who in text.words.people.younger.contains(where: who.hasSuffix) } ?? false }
 
     // ── 건네거나 사 온 일
@@ -293,7 +265,12 @@ extension DoerReader {
         passed.isJoined = passed.isJoined || Rx.has(w.text, p.joins) || Rx.has(w.text, p.clauseEnd) && !(handing.isBrought && Rx.has(w.text, p.butEnd))
         passed.isCut = passed.isCut || isBarred(w)
         passed.isHeard = passed.isHeard || isHeard(w)
-        passed.isDoing = isDoing(w.text, before: passed.next) || passed.isDoing && !Rx.has(w.text, p.apartFrom)
+        // 「친구가 작년에 연 가게에서」 — 이미 한 일로 꾸민 자리면 때도 그 일의 것이다
+        if isDoing(w.text, before: passed.next) {
+            (passed.isDoing, passed.isDone) = (true, Rx.has(w.text, p.doneMod) && Rx.has(passed.next, p.placeWord))
+        } else if !passed.isDone, Rx.has(w.text, p.apartFrom) {
+            passed.isDoing = false
+        }
         passed.isAround = passed.isAround || Rx.has(text.lead(to: w.range.upperBound, from: 0), p.aroundEvent)
         if isModifier(w.text, of: passed.next) { passed.modifier = w.text }
         // 「챙겨 먹으라고」의 챙겨는 건네며 한 말 안의 이음말이다

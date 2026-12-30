@@ -15,6 +15,18 @@ extension RewordedTests {
         Said("섬에 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
         Said("섬에서 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
         Said("거기 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
+        Said("섬에서는 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
+        Said("섬에도 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
+        Said("거기서는 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
+        Said("이번에는 사흘 있다가 갈 거다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("형한테는 사흘 있다가 말할 거다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("사흘 있다 창고 치울 거다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("사흘 있다고 했다", "ask:noExpression", direction: .future),
+        // 뒤가 바람 · 짐작이어도 말한 이름씨의 날이다 — 가진 날수를 바란 말은 아니다
+        Said("사흘 있으면 방학이라 좋겠다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("이틀 있으면 잔치인데 뭘 먹을까", "2040-10-12..2040-10-12 exact relative none", direction: .future),
+        Said("사흘만 있으면 다 할 텐데", "ask:noExpression", direction: .future),
+        Said("사흘 있으면 좋겠다", "ask:noExpression", direction: .future),
         Said("하루 있으면 안 되는 자리다", "ask:noExpression", direction: .future),
         Said("휴가가 사흘 있으면 섬에 갈 텐데", "ask:noExpression", direction: .future),
         Said("방학이 한 달 있다 하니 섬에 가자", "ask:noExpression", direction: .future),
@@ -33,6 +45,12 @@ extension RewordedTests {
         Said("수업 내일 없을 듯", "2040-10-11..2040-10-11 exact relative none", direction: .future),
         Said("내일 수업 없는 형을 만날 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
         Said("어제 내일 없는 사람처럼 놀았다", "2040-10-09..2040-10-09 exact relative none"),
+        // 내일 없는 것을 말했으면(「모임이 내일 없을」) 때다 — 사람이거나 앞의 일이면 아니다
+        Said("모임이 내일 없을 것처럼 말할 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+        Said("모임은 내일 없는 것처럼 말할 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+        Said("우리는 내일 없는 것처럼 놀았다", "ask:noExpression"),
+        Said("섬에 가서는 내일 없는 것처럼 놀았다", "ask:noExpression"),
+        Said("다들 내일 없는 듯이 놀았다", "ask:noExpression"),
     ])
     func wordsThatOnlyLookLikeADay(_ x: Said) { x.check() }
 
@@ -63,6 +81,10 @@ extension RewordedTests {
         Said("운전 20년 오늘 새 차를 샀다", "2040-10-10..2040-10-10 exact relative none"),
         Said("사진 19년 오늘 찍었네", "ask:noExpression"),
         Said("3년 전내일 배를 탔다", "2037-10-11..2037-10-11 exact relative none"),
+        Said("기록상 25년 오늘 이 배를 처음 띄웠다", "2025-10-10..2025-10-10 exact relative none"),
+        Said("서류상 25년 오늘 이 배를 처음 띄웠다", "2025-10-10..2025-10-10 exact relative none"),
+        Said("마침 25년 오늘 이 배를 처음 띄웠다", "2025-10-10..2025-10-10 exact relative none"),
+        Said("섬에 산 지 마침 25년 오늘 잔치를 열었다", "2040-10-10..2040-10-10 exact relative none"),
     ])
     func dayWordsAfterATwoDigitYear(_ x: Said) { x.check() }
 }

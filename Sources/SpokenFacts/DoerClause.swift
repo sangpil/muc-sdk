@@ -23,7 +23,7 @@ extension DoerReader {
         // 「친구들까지 내가 사 줘서」 — 그 일을 받은 사람이다(「엄마만 내 생일이라 냈다」는 낸 사람이다)
         let front = before.indices.dropFirst(at + 1).prefix(Self.outerWords).first { outerDoer($0, of: before, act) != nil && (isMyNews || !Rx.has(before[$0].text, p.onlyHim)) || isBarrier(before[$0]) }
         guard let front else { return nil }
-        guard isInnerMe(at, of: before) else { return isOuterMe(before[front].text, over: clause, before[at + 1].text) ? Inner(words: end..<at + 1, doer: .me) : nil }
+        guard isInnerMe(at, of: before) else { return isOuterMe(before[front].text, over: clause, front > at + 1 ? before[front - 1].text : nil) ? Inner(words: end..<at + 1, doer: .me) : nil }
         guard let who = outerDoer(front, of: before, act) else { return nil }
         // 「친구가 내가 먹고 싶은 케이크 …」 — 이은 말 뒤의 꾸밈말까지 한 마디다
         if end > 0, Rx.has(before[end - 1].text, p.auxiliary) { end -= 1 }
@@ -37,9 +37,9 @@ extension DoerReader {
     }
 
     /// 남이 임자인 낀 마디 너머의 나인가 — 「나는」은 그 마디가 까닭일 때만이다(「나는 엄마가 바빠서 보냈다」). 「나는 엄마가 생일이라고 줬어」의 나는 받은 사람이다.
-    /// `next` 는 나로 보이는 말의 뒷말이다 — 「내가 아는 형이 힘내라고」의 나는 그 사람을 꾸미는 말의 임자다.
-    private func isOuterMe(_ word: String, over clause: ArraySlice<SpokenWord>, _ next: String) -> Bool {
-        if Rx.has(next, p.adorns), !Rx.has(next, p.neutralWord) { return false }
+    /// `next` 는 나와 그 마디 사이에 선 말이다 — 「내가 아는 형이 힘내라고」의 나는 그 사람을 꾸미는 말의 임자고(「내가 작은 누나가」는 아니다), 「내가 보기엔 엄마가 바빠서」의 나는 말하는 나다.
+    private func isOuterMe(_ word: String, over clause: ArraySlice<SpokenWord>, _ next: String?) -> Bool {
+        if let next, Rx.has(next, p.myView) || Rx.has(next, p.adorns) && ![p.neutralWord, p.innerMod].contains(where: { Rx.has(next, $0) }) { return false }
         return Rx.has(word, p.meAsDoer) || Rx.has(word, p.meDoer) && clause.contains { Rx.has($0.text, p.sinceEnd) && !hasCome($0) }
     }
 

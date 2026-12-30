@@ -28,7 +28,7 @@ extension RoleReader {
         let each = Self.size(rate.g[0]) ?? 1, again = rounds(k)
         // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
         let from = around(k), at = said[k].amount.range.lowerBound
-        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)], priced = words(front).last.flatMap { Goods($0, words: text.words) }
+        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)], priced = words(front).last.flatMap(pricedGoods)
         let others = front + " " + text[at..<max(at, from.upperBound)], told = front.count + 1 + said[k].amount.range.count
         let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String, isUsed: Bool)? in
             guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Self.size(g[0]) else { return nil }
@@ -48,7 +48,7 @@ extension RoleReader {
     /// 번 때를 말하지 않은 품삯인가(「일당 10만 원인데 사흘 못 벌었다 · 시급이 만 원인데 세 시간 놀았어」) — 따로 말했거나(「사흘 벌었고 이틀은 못 벌었다」) 이미 받은 돈이면(「일당 10만 원 받고 하루 쉬었다」) 아니다.
     func isUnearned(_ k: Int) -> Bool {
         let lead = lead(k), rest = text[said[k].rest]
-        return (Rx.has(lead, p.dayRate) && Rx.has(rest, p.missedDays) || isStated(k) && Rx.has(lead, p.wageLead) && Rx.has(rest, p.offWork)) && !Rx.has(rest, p.workedDays)
+        return (Rx.has(lead, p.dayRate) && Rx.has(rest, p.missedDays) || Rx.has(lead, p.wageLead) && !Rx.has(rest, p.wagePaid) && Rx.has(rest, p.offWork)) && !Rx.has(rest, p.workedDays)
     }
 
     /// 잰 수 뒤의 말이 그만큼 사거나 썼다는 말인가 — 때는 사이에 낱말이 서도 된다(「세 시간 동안 차를 세워 뒀다」 — 「세 시간 동안 고민했다」는 아니다).
@@ -108,8 +108,8 @@ extension RoleReader {
         return Self.product(Self.count(heads) ?? 1, turns)
     }
 
-    /// 말한 수(「세 · 3」) — 수가 아니면 nil.
-    static func count(_ said: String) -> Int? { NumberWords.shared.native(Rx.strip(said)) ?? Int(said) }
+    /// 말한 수(「세 · 3 · 1,500」) — 수가 아니면 nil.
+    static func count(_ said: String) -> Int? { NumberWords.shared.native(Rx.strip(said)) ?? Int(said.filter { $0 != "," }) }
 
     /// 잰 크기(「1,500 · 1.5 · 두 · 백」) — 수가 아니면 nil.
     static func size(_ said: String) -> Double? {

@@ -43,8 +43,11 @@ struct MoneyText {
     private let ends: [Int]
     var p: FactWords.Patterns { words.patterns }
 
+    /// 돈을 읽을 글 — 이어진 빈칸은 하나로 본다(「한  달에 3만  원씩」 — 두 칸 띄어도 같은 말이다).
+    static func plain(_ sentence: String) -> String { Hangul.composed(sentence).split(separator: " ").joined(separator: " ") }
+
     init(_ sentence: String, words: FactWords) {
-        s = words.slang.reduce(Hangul.composed(sentence)) { $0.contains($1.key) ? $0.replacingOccurrences(of: $1.key, with: $1.value) : $0 }
+        s = words.slang.reduce(Self.plain(sentence)) { $0.contains($1.key) ? $0.replacingOccurrences(of: $1.key, with: $1.value) : $0 }
         c = Array(s)
         self.words = words
         runs = Self.runs(c)

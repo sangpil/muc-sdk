@@ -169,7 +169,10 @@ struct SpanReader: Sendable {
 
     /// 빈칸 뺀 글(t)의 범위 → 원문(raw)의 범위.
     static func unstripped(_ raw: String, _ r: Range<String.Index>, in t: String) -> Range<String.Index> {
-        let lo = t.distance(from: t.startIndex, to: r.lowerBound), n = t.distance(from: r.lowerBound, to: r.upperBound)
+        unstripped(raw[...], t.distance(from: t.startIndex, to: r.lowerBound), t.distance(from: r.lowerBound, to: r.upperBound))
+    }
+    /// 원문의 토막에서 빈칸을 빼고 센 `lo` 번째 글자부터 `n` 글자의 범위.
+    static func unstripped(_ raw: Substring, _ lo: Int, _ n: Int) -> Range<String.Index> {
         var seen = 0, a = raw.endIndex, b = raw.endIndex, i = raw.startIndex
         while i < raw.endIndex {
             if raw[i] != " " {

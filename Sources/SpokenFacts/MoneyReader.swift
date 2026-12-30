@@ -306,7 +306,8 @@ struct MoneyReader {
 
     /// 하나의 값에 곱할 수 — 값을 매긴 것과 다른 것을 샀거나 수가 갈리면 nil.
     private func pieces(_ k: Int) -> Double? {
-        if roles.isOtherCounted(k) { return nil }
+        // 「커피 한 잔에 5천 원 주고 샀고 주스 두 잔 샀어」 — 한 잔의 값은 이미 치렀다
+        if roles.isOtherCounted(k) { return Rx.has(roles.after(k), p.paidRight) ? 1 : nil }
         func withMore(_ n: Int) -> Double? { roles.boughtMore(k).map { Double(n) + Double($0) } }
         guard roles.isEach(k) else { return roles.rounds(k).map(withMore) ?? 1 }
         // 「개당 만 원, 3개 구매」 — 단위가 같거나 바로 개수를 말하면 쉼표는 마디를 끊지 않는다

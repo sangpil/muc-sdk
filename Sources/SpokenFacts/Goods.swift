@@ -49,12 +49,15 @@ extension RoleReader {
         return Goods.named(before: said, words: text.words)?.isApart(from: priced) ?? false
     }
 
-    /// 단위 하나에 값을 매긴 물건(「공책 한 권에 · 공책은 권당 · 떡볶이 1인분에」) — 이름을 대지 않았으면 nil. 모르는 이름에 「은 · 는」이 붙은 것(「다온이네는 한 개에」)은 가게일 수도 있어 치지 않는다.
+    /// 단위 하나에 값을 매긴 물건(「공책 한 권에 · 공책은 권당 · 떡볶이 1인분에」) — 이름을 대지 않았으면 nil.
     func pricedGoods(_ k: Int) -> Goods? {
         let lead = lead(k)
-        guard let unit = Rx.first(lead, p.eachLead) ?? Rx.first(lead, p.onceLead), let name = words(String(lead[..<unit.range.lowerBound])).last, let goods = Goods(name, words: text.words) else { return nil }
-        return goods.isKnown || !Rx.has(name, p.topic) ? goods : nil
+        guard let unit = Rx.first(lead, p.eachLead) ?? Rx.first(lead, p.onceLead) else { return nil }
+        return words(String(lead[..<unit.range.lowerBound])).last.flatMap(pricedGoods)
     }
+
+    /// 값을 매긴 물건의 이름인가 — 모르는 이름에 「은 · 는」이 붙은 것(「다온이네는 한 개에 · 에스오일은 리터당」)은 가게일 수도 있어 치지 않는다.
+    func pricedGoods(_ name: String) -> Goods? { Goods(name, words: text.words).flatMap { $0.isKnown || !Rx.has(name, p.topic) ? $0 : nil } }
 
     /// 값을 매긴 것과 다른 것을 셌나(「공책 한 권에 3천 원인데 소설 세 권 샀어」) — 값의 단위로 다시 센 자리를 보고, 없으면 딴 단위로 세어 산 자리(「커피 한 잔에 5천 원인데 빵 두 개 샀어」)를 본다.
     func isOtherCounted(_ k: Int) -> Bool {
@@ -83,8 +86,8 @@ extension RoleReader {
         }) { return nil }
         var sum = 0, from = first.upperBound
         for at in bought {
-            guard let n = more(rest, at, after: from, first, k) else { return nil }
-            (sum, from) = (sum + n, at.upperBound)
+            guard let n = more(rest, at, after: from, first, k), case let (all, isOver) = sum.addingReportingOverflow(n), !isOver else { return nil }
+            (sum, from) = (all, at.upperBound)
         }
         return sum
     }
