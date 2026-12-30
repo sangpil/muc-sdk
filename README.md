@@ -325,7 +325,7 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **How many paid**: 「우리 셋이 9만 원 나눠 냈다」 is 30,000 and 「민재랑 여울이 둘이 만 원씩 줬어」 20,000. Where the text does not say how many it was split between (「친구랑 6만 원 나눠 냈다」) the amount stays as said.
   - **A unit price multiplies only what it prices**: 「공책 한 권에 3천 원인데 소설 세 권 샀어」 and 「시급이 만 원인데 세 시간 놀았어」 are nil (8.4.1: 9,000 and 30,000). 「사과 한 개에 천 원인데 세 개 샀고 하나 더 샀어」 is 4,000.
   - **Whose money**: `isMine` is false when a household, a full name, a called name or another group paid (「이모네는 3만 원 냈다」, 「이현미는 3만 원 냈다」, 「준이가 3만 원 썼다」, 「다른 셋이 9만 원 냈다」). 「이모네는 3만 원 보냈다」 is `unknown`: it may have been sent to them. Someone named only inside a describing clause did not pay: 「엄마가 하는 식당에서 3만 원 냈다」 is mine.
-  - **Two spaces between words read as one**: 「빵  한  개에  2천  원인데  세  개  샀어」 is 6,000 (8.4.1: 2,000).
+  - **Two spaces between words read as one**: 「빵  한  개에  3천  원인데  세  개  샀어」 is 9,000 (8.4.1: 3,000).
 
   SDK 8.4.2 는 `SpokenFacts` 가 읽는 값도 바꾼다. 말이 정하지 않은 금액과 쪽은 정하지 않은 채로 둔다.
   - **움직인 쪽** — 준 사람과 풀이말 사이에 낀 마디가 누구의 것인지 본다. 「엄마가 나한테 필요한 3만 원 줬어」 · 「엄마가 내 졸업이라 바빠서 못 오고 5만 원 보냈어」는 `incoming`(8.4.1 은 `outgoing`). 어느 쪽으로도 읽히면 `unknown` 이다 — 「지수가 결혼한다고 선물 사라고 3만 원 줬어」 · 「아들이 이사 가고 보태라고 2만 원 줬어」 · 「엄마가 바빠서 3만 원 보냈다」.
@@ -333,7 +333,7 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **여럿이 낸 돈** — 「우리 셋이 9만 원 나눠 냈다」 = 30,000 · 「민재랑 여울이 둘이 만 원씩 줬어」 = 20,000. 몇이서 나눴는지 말하지 않았으면(「친구랑 6만 원 나눠 냈다」) 말한 금액 그대로다.
   - **낱값은 값을 매긴 것에만 곱한다** — 「공책 한 권에 3천 원인데 소설 세 권 샀어」 · 「시급이 만 원인데 세 시간 놀았어」 = nil(8.4.1 은 9,000 · 30,000). 「사과 한 개에 천 원인데 세 개 샀고 하나 더 샀어」 = 4,000.
   - **누구의 돈인가** — 집으로 부르거나 성까지 부르거나 「이」를 붙여 부른 사람이 낸 돈(「이모네는 3만 원 냈다」 · 「이현미는 3만 원 냈다」 · 「준이가 3만 원 썼다」)과 딴 무리가 낸 돈(「다른 셋이 9만 원 냈다」)은 `isMine` 이 false 다. 「이모네는 3만 원 보냈다」는 그 집에 보낸 것일 수도 있어 `unknown` 이다. 꾸미는 마디의 임자는 낸 사람이 아니다 — 「엄마가 하는 식당에서 3만 원 냈다」는 내 돈이다.
-  - **두 칸 띄어 쓴 글도 같게 읽는다** — 「빵  한  개에  2천  원인데  세  개  샀어」 = 6,000(8.4.1 은 2,000).
+  - **두 칸 띄어 쓴 글도 같게 읽는다** — 「빵  한  개에  3천  원인데  세  개  샀어」 = 9,000(8.4.1 은 3,000).
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
   형식은 칸 더하기로 자란다 — 모르는 키는 보존해 되쓰고, 열린 낱말은 모르는 낱말도 그대로 든다 · 어느 폼팩터도 필수가 아니다(맥 전용 · iPad 전용 · TV 전용도 형식으로는 선다 — 짓지 못하는 조합(TV 전용 같은)은 프로젝트 도구가 거절할 수 있다).
 - **A major version freezes the contract**: the public surface a project uses keeps compiling across 8.x (source · file · wire compatibility — the gate diagnoses API breakage against the previous tag). Breaking changes only in the next major version; additions (new types · methods · fields with defaults that do not touch the wire) bump the minor — a new field in a message raises the protocol version, and raising a format version makes the reader refuse files the previous version wrote (a model-words table of the previous version still reads, but SDKs already released refuse the new one): both are major versions; fixes bump the patch.

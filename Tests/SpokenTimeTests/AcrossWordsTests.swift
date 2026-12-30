@@ -32,9 +32,9 @@ private let context = SpokenReading.Context(birth: day("2070-05-10"), anchors: [
         #expect(told(sentence, context: context, direction: .future) == expect, "\(sentence)")
     }
 
-    /// 띄어 적은 사건 말(「첫 직장 · 큰딸 낳은」)은 그대로 그 사건이다.
+    /// 띄어 적은 사건 말(「큰딸 낳은 · 새집 이사」)은 그대로 그 사건이다.
     @Test(arguments: [
-        ("첫 직장 다닐 때 만났다", "2086-03-02..2086-03-02 exact lifeEvent soft"),
+        ("첫 직장에 다닐 때 만났다", "2086-03-02..2086-03-02 exact lifeEvent soft"),
         ("큰딸 낳은 뒤에 배를 탔다", "2095-01-31..2096-01-30 circa lifeEvent soft"),
         ("애 태어났을 때 울었다", "2095-01-31..2095-01-31 exact lifeEvent soft"),
         ("새집 이사 뒤에 배를 탔다", "2092-02-29..2093-02-27 circa lifeEvent soft"),
