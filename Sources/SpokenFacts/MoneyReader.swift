@@ -58,9 +58,9 @@ struct MoneyReader {
         // 「6만 원 나와서 반씩 냈다」 — 남의 돈은 말한 값 그대로다
         v = v.rounded()
         if !deal.isShare, ways.read(deal).isMine, let share = roles.split(k) {
-            // 홀수 원을 둘이 나누면 누가 1원을 더 냈는지 갈린다
-            guard share == .half, v.truncatingRemainder(dividingBy: 2) == 0 else { return nil }
-            v /= 2
+            // 나누어 떨어지지 않으면 누가 더 냈는지 갈린다
+            guard case .among(let n) = share, v.truncatingRemainder(dividingBy: Double(n)) == 0 else { return nil }
+            v /= Double(n)
         }
         return v > 0 && v < NumeralStack.limit ? Int(v) : nil
     }

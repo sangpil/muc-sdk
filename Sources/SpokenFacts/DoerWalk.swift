@@ -79,10 +79,10 @@ extension DoerReader {
             }
             // 「학원에서 5만 원 돌려줬다」 — 돈을 돌려준 곳은 남이다(「모임에서 갚았다」의 모임은 일이 있던 자리다)
             if act == .repay, passed.via == nil || passed.via == .pay, whom == nil, Rx.has(w.text, p.placeWord), Rx.has(told, p.returns) { return !isAdnominal(next) || Rx.has(next, p.overpaid) ? .other : passed.via == nil ? nil : .unclear }
-            // 「다은이, 시현이, 준우 셋이 놀러 와서 떡볶이 시켜 줬다」 — 놀러 온 이들에게 내가 했다
-            if passed.via == nil, !isHumble, isWholeRow(w) { return passed.hasCome ? nil : passed.isCaused ? .unclear : .other }
-            // 「친구 둘이 3만 원씩 냈고」 — 나를 넣어 세었는지 갈린다
-            if passed.via == nil, act == .pay, Rx.has(w.text, p.counted), k + 1 < before.count, PeopleReader.personWord(before[k + 1].text, text.words.people) != nil { return .unclear }
+            if passed.via == nil, !isHumble, let isNamed = isNamedCount(w) {
+                // 「친구 둘이 3만 원씩 냈고」 — 나를 넣어 세었는지 갈린다 · 「다은이, 시현이, 준우 셋이 놀러 와서 떡볶이 시켜 줬다」 — 놀러 온 이들에게 내가 했다
+                return !isNamed && act == .pay ? .unclear : passed.hasCome ? nil : passed.isCaused ? .unclear : .other
+            }
             if let who = isMe ? .me : isPlace(w.text, act, whom, told, isNext: k == 0) ? nil : named(w.text, act, whom, at: before.prefix(k).allSatisfy { Rx.has($0.text, p.payerGap) } ? i : nil), !isOwner(w.text, of: next) {
                 // 「지훈이가 내가 낸 밥값을 보내 줬다 · 오빠가 대준 학원비 갚았다 · 친구가 추천한 집에서 샀다」 — 꾸미는 말의 임자다. 그 일을 한 사람은 더 앞에 선다
                 if passed.via != nil || isModified {
@@ -236,10 +236,10 @@ extension DoerReader {
         return Rx.has(next, p.ownEvent) || PeopleReader.isGivenName(name, text.words.people) && PeopleReader.isPerson(next, text.words.people)
     }
 
-    /// 이름을 댄 사람만큼의 수를 말한 임자인가(「태호, 준기, 성훈 셋이 모아서」) — 나는 들지 않았다(「민수랑 지현이랑 셋이」에는 들었다).
-    private func isWholeRow(_ w: SpokenWord) -> Bool {
-        guard let n = Rx.groups(w.text, p.counted)?.first, let count = NumberWords.shared.native(n) ?? Int(n), count > 1 else { return false }
-        return PeopleReader(text.lead(to: w.range.lowerBound, from: 0), words: text.words).lastRow() == count
+    /// 남들만 센 수로 끝난 임자(「다은이, 시현이, 준우 셋이 · 친구 둘이」)가 그 수만큼 이름을 댔나 — 그런 임자가 아니면 nil.
+    private func isNamedCount(_ w: SpokenWord) -> Bool? {
+        guard Rx.has(w.text, p.headEnd), case .theirs(_, let isNamed)? = Headcount(endOf: text.lead(to: w.range.upperBound, from: 0), words: text.words) else { return nil }
+        return isNamed
     }
 
     private func isYounger(_ word: String) -> Bool { Rx.has(word, p.kid) || PeopleReader.subjectWord(word, text.words.people).map { who in text.words.people.younger.contains(where: who.hasSuffix) } ?? false }

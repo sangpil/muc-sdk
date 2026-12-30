@@ -7,8 +7,8 @@ struct PieceReader {
         case none, unclear, count(Int)
         /// 잰 값에 곱할 수 — 수가 아니라 잰 크기다(100g 에 얼마이면 500g 은 다섯 곱이다).
         enum Measured: Equatable { case unclear, times(Double) }
-        /// 똑같이 나눈 몫 — 절반이거나 갈린다.
-        enum Share: Equatable { case unclear, half }
+        /// 똑같이 나눈 몫 — 나를 넣어 몇이 나눴나, 아니면 갈린다.
+        enum Share: Equatable { case unclear, among(Int) }
         /// 남과 나란히 말한 내 것 — 산 개수이거나 사지 않았거나, 산 것이 값을 매긴 것이 아니라 갈린다.
         enum Mine: Equatable { case bought(Int), notBought, unclear }
     }

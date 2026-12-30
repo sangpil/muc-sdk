@@ -138,8 +138,14 @@ extension RoleReader {
     /// 저마다의 값을 받는 이들인지 함께 준 이가 낀 것인지 갈리나(「할머니랑 할아버지 용돈 10만 원씩 드렸다 · 언니랑 할머니 용돈 10만 원씩 드렸다」).
     func isEitherWay(_ k: Int) -> Bool { Rx.has(after(k), p.each) && PeopleReader(lead(k), words: text.words).owners()?.isJoined ?? false }
 
-    /// 저마다의 값을 준 사람의 수(「할머니 할아버지가 5만 원씩 줬다」) — 혼자 줬으면 nil.
-    func givers(_ k: Int) -> Int? { Rx.has(after(k), p.each) ? PeopleReader(lead(k), words: text.words).givers() : nil }
+    /// 저마다의 값을 준 사람의 수(「할머니 할아버지가 5만 원씩 줬다 · 친구 둘이 만 원씩 줬다」) — 혼자 줬으면 nil.
+    func givers(_ k: Int) -> Int? {
+        guard Rx.has(after(k), p.each) else { return nil }
+        let lead = lead(k)
+        // 「친구 둘이 싸워서 엄마가 만 원씩 줬다」 — 수와 금액 사이에 딴 일이나 딴 사람이 서면 그들이 준 것이 아니다
+        if let told = Rx.all(lead, p.headTold).last, !words(String(lead[told.upperBound...])).contains(where: { Rx.has($0, p.clauseEnd) || Rx.has($0, p.joins) || PeopleReader.isPerson($0, text.words.people) }), case .theirs(let n, _)? = Headcount(endOf: String(lead[..<told.upperBound]), words: text.words) { return n }
+        return PeopleReader(lead, words: text.words).givers()
+    }
 
     /// 하나의 값을 말하고 바로 뒤에서 같은 단위로 센 수(「양파 한 망 5천 원 두 망 · 1인분 4천 원 3인분 · 1회 만 5천 원 여덟 번」).
     /// 사이에 이은 말이 있어도 단위가 같으면 센다(「1개에 3천 원인데 2개 샀다 · 한 시간에 만 원이라 세 시간 놀았다」).

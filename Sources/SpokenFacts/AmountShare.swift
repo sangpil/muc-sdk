@@ -50,7 +50,8 @@ extension RoleReader {
         }
     }
 
-    /// 금액에 바로 이어 똑같이 나눠 치렀다고 말한 값의 몫 — 둘이 나눴으면 절반, 둘보다 많을 수 있으면 `.unclear`, 나눈 말이 없으면 nil.
+    /// 금액에 바로 이어 똑같이 나눠 치렀다고 말한 값의 몫 — 둘이 나눴거나 나를 넣어 센 수를 말했으면 그 수, 둘보다 많을 수 있으면 `.unclear`, 나눈 말이 없으면 nil.
+    /// 「나눠 냈다」는 나를 넣어 센 수를 말했을 때만 나눈다(「우리 셋이 9만 원 나눠 냈다」) — 「친구랑 나눠 냈다」는 말한 값 그대로다.
     /// 나눈 말이 금액 앞에 서거나(「더치페이로 2만 원 냈다」) 금액과의 사이에 딴 말이 끼면(「두 번에 반씩」) 나누지 않는다.
     func split(_ k: Int) -> PieceReader.Pieces.Share? {
         guard said.count == 1, !isEach(k), !Rx.has(lead(k), p.perHead) else { return nil }
@@ -58,10 +59,11 @@ extension RoleReader {
         let rest = text[said[k].amount.range.upperBound..<whole.upperBound]
         // 「나눠 냈는데 내가 좀 더 냄」 — 똑같이 나누지 않았으면 내 몫은 말하지 않았다
         if Rx.has(rest, p.unevenly), Rx.has(sentence, p.split) { return .unclear }
-        let half = Rx.first(rest, p.halved)
-        guard let found = half ?? Rx.first(rest, p.evenly), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
+        let half = Rx.first(rest, p.halved), ours = Headcount.ours(in: sentence, words: text.words)
+        guard let found = half ?? Rx.first(rest, p.evenly) ?? (ours == nil ? nil : Rx.first(rest, p.shared)), Rx.has(String(rest[..<found.range.lowerBound]), p.splitGap), !Rx.has(sentence, p.allMine) else { return nil }
         // 「반반 냈어야 했는데 내가 냈어」 — 나누지 않았다
         if Rx.has(String(rest[found.range.upperBound...]), p.unreal) { return nil }
+        if let ours, half == nil || ours == 2 { return .among(ours) }
         // 「친구 두 명이 · 저 두 명이서 반씩 냈다」 — 나를 넣어 세었는지 갈린다(「우리 두 명이」는 둘이다)
         if let who = Rx.groups(sentence, p.theirPair)?.first, Rx.has(who, p.thosePair) || PeopleReader.personWord(who, text.words.people) != nil { return .unclear }
         // 「반」은 둘이 나눈 말이다 — 사람을 대지 않아도 둘이다
@@ -73,7 +75,7 @@ extension RoleReader {
         }
         let isNamedSharer = others == 1 && (isShared || !reader.said.contains { Rx.has($0.text, p.toWhom) })
         let isPair = !Rx.has(sentence, p.moreThanTwo) && others <= 1 && (half != nil || isNamedSharer || heads(sentence) == 2)
-        return isPair ? .half : .unclear
+        return isPair ? .among(2) : .unclear
     }
 
     /// 말한 사람의 수 — 「두 명과」는 나를 뺀 수다. 말하지 않았거나 셀 수 없이 크면 nil.
