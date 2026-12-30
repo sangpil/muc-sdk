@@ -38,6 +38,11 @@ extension SpanReader {
         let noun = nounEnd(m.said, m.k)
         return Rx.has(noun, p.occasionAt) || Rx.has(m.said[m.k], p.visitWord) && Rx.has(noun, p.whereTail)
     }
+    /// 때가 이름씨의 날을 말했는가(「마감이 [9월 30일]이었는데 · [지난 목요일]이 마감이었는데」) — 그 날에 일어난 일을 말한 것이 아니다.
+    func namesDay(_ after: String) -> Bool {
+        let said = after.split(separator: " ").map { $0.trimmingCharacters(in: .punctuationCharacters) }
+        return said.first { closes($0) || Rx.has($0, p.nounIs) }.map { Rx.has($0, p.nounIs) } ?? false
+    }
     /// 때에 걸린 첫 꾸밈말 — 낱말들 · 그 번호 · 꼴. 셀 자리를 볼 때의 것이라 그 때부터 하던 일(「3월에 쓰던 차를 팔았다」)과 「…한 게 아니라」는 꾸밈말로 치지 않는다(`modifies` 는 친다).
     func modifier(_ after: String) -> (said: [String], k: Int, kind: Adnominal)? {
         let said = SpanReader.afterParticle(after).map { $0.trimmingCharacters(in: .punctuationCharacters) }

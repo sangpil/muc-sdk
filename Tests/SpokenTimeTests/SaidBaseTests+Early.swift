@@ -1,0 +1,56 @@
+import Testing
+@testable import SpokenTime
+
+// 「N 먼저 · 앞서 · 일찍」 · 뺀 때에서 가는 걸음 · 날을 말하지 않은 일에서 센 거리 — 기대 글의 꼴은 `Said` 와 같다.
+
+extension SaidBaseTests {
+    /// 「N 먼저」는 견줄 때가 앞에 섰을 때만 거리다 — 이름씨의 날(「마감이 28일이었는데」)이거나 끝난 일 뒤에 다른 사람 · 일이 새로 섰다.
+    @Test(arguments: [
+        Said("마감이 9월 28일이었는데 이틀 먼저 그릇을 냈다", "2040-09-26..2040-09-26 exact relative soft"),
+        Said("마감이 9월 28일까지라 이틀 먼저 그릇을 냈다", "2040-09-26..2040-09-26 exact relative soft"),
+        Said("지난 목요일이 마감이었는데 하루 일찍 냈다", "2040-10-03..2040-10-03 exact relative soft"),
+        Said("3월에 배를 샀는데 형은 두 달 먼저 샀다", "2040-01-01..2040-01-31 circa relative soft"),
+        Said("작년에 섬에 들어갔다. 동생이 1년 먼저 들어갔다", "2038-01-01..2038-12-31 circa relative soft"),
+        Said("어제 잔치가 있었는데 동생은 이틀 앞서 떠났다", "2040-10-07..2040-10-07 exact relative soft"),
+        Said("11월 14일이 잔치인데 이틀 먼저 갈 거다", "2040-11-12..2040-11-12 exact relative soft", direction: .future),
+        // 해를 밝힌 때는 말한 그대로다
+        Said("2085년 3월 5일이 마감이었는데 사흘 먼저 냈다", "2085-03-02..2085-03-02 exact relative soft"),
+    ])
+    func earlierThanTheSaidDay(_ x: Said) { x.check() }
+
+    /// 같은 마디의 때와 다른 것에 견준 말(「예정보다 이틀 먼저」)은 말한 때 그대로다.
+    @Test(arguments: [
+        Said("어제 이틀 먼저 섬에 닿았다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("작년에 1년 일찍 입학했다", "2039-01-01..2039-12-31 year relative none"),
+        Said("어제 예정보다 이틀 먼저 왔다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("작년 가을에 배를 탔는데 예정일보다 2주 먼저 닿았다", "2039-09-01..2039-11-30 circa relative+season soft"),
+        Said("마감이 9월 28일이었는데 한 시간 먼저 냈다", "2040-09-28..2040-09-28 exact absolute none"),
+    ])
+    func earlierThanSomethingElse(_ x: Said) { x.check() }
+
+    /// 며칠인지 모르거나 · 견줄 때를 말하지 않았거나 · 지난 일인데 센 날이 아직 오지 않았으면 묻는다.
+    @Test(arguments: [
+        Said("마감이 어제였는데 며칠 먼저 냈다", "ask:noExpression"),
+        Said("이사했는데 형은 두 달 먼저 했다", "ask:noExpression"),
+        Said("10월 12일이 잔치인데 하루 먼저 그릇을 샀다", "ask:noExpression"),
+    ])
+    func earlierThanAnUnknownDay(_ x: Said) { x.check() }
+
+    /// 뺀 때를 가리키는 걸음은 그 때에서 간다.
+    @Test func aStepFromAnExceptedDay() {
+        Said("11월 14일 말고 그다음 날에 만나자", "2040-11-15..2040-11-15 exact relative soft", direction: .future).check()
+    }
+
+    /// 앞일의 「방학하고 N 뒤에」는 그 일에서 센다 — 날을 말하지 않았으면 묻는다. 「친구하고」의 하고는 토씨고, 「지금 …하고」는 지금에서 센다.
+    @Test(arguments: [
+        Said("방학하고 일주일 뒤에 섬에 갈 거다", "ask:noExpression", direction: .future),
+        Said("계약하고 사흘 뒤에 배를 띄울 거다", "ask:noExpression", direction: .future),
+        Said("시험 치고 이틀 뒤에 섬에 갈 거다", "ask:noExpression", direction: .future),
+        Said("11월 14일에 방학하고 일주일 뒤에 섬에 갈 거다", "2040-11-19..2040-11-25 circa relative soft", direction: .future),
+        Said("지금 회의하고 이틀 뒤에 그릇을 보낼게", "2040-10-12..2040-10-12 exact relative none", direction: .future),
+        Said("친구하고 이틀 뒤에 만날 거다", "2040-10-12..2040-10-12 exact relative none", direction: .future),
+        Said("떡을 먹고 사흘 뒤에 갈 거다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+        Said("오늘은 쉬고 사흘 뒤에 갈 거다", "2040-10-13..2040-10-13 exact relative none", direction: .future),
+    ])
+    func distancesAfterAnUndatedDeed(_ x: Said) { x.check() }
+}

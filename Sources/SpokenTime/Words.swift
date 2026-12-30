@@ -21,7 +21,7 @@ struct Words: Decodable, Sendable {
         let sentenceEnd, clauseLink, dependentNoun, recurringModifies, recurringModifiesWeak, numberLead, dateLead, topicStem, verbStemEnd: String
         let range, endMonthDay, countTail, endDay, endWeekday, endWeekdayDate, endDayPart, endMonth, endDateTail, endDateFiller, endDateKeeps, endYearSame, endYearNext, endYearCounted, endSince, endAgo, endNthDay, startLead, startTail, startRange, startOtherWord, startSoft: String
         let pastLink, pastLinkTail, unsureTail, futureTail, futureAfterRieul, presentTail, adnominalPast: String
-        let decade, decadeAsTime, twoDigitYear, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
+        let decade, decadeAsTime, twoDigitYear, yearsOf, plainWeek, anyYear, longNumberBlock, anyMonth, yearWords, monthOrPart: String
         let monthEarlySpaced, monthMidSpaced, monthLateSpaced, yearEarlySpaced: String
         let gradePre, gradePost, gradeSpaced, universityGrade, seasonAfter: String
         let ageExact, firstBirthday, sixtieth, age, bandMark, bandTime, bandPart, counted, ageBand: String
@@ -30,10 +30,10 @@ struct Words: Decodable, Sendable {
         let countedSoft, countedAfter, countedBefore, countedNoun, countedFew, countedThisWeek, countedGap, countedMark, countedTight, countedMarker, countedAgain, chainVerb, chainNext, chainPredicate, chainAdnominal, chainMarker, weekTouching, weekKeeps: String
         let stepOn, countedYears, countedYearsWay, yearsAhead, schoolName, schoolStep, fromWord, ifLink, beforeVerb, sinceLead, timedWord, timedPair, decidedWord, undoing, undone, adverbWord, visitWord, goneSince, anyBefore, knownBefore: String
         let ofNoun, regretEnd, regretNext, regretWord, regretTold, wordCame, unknownNext, unthought, supposed, wished, asPlanned, scheduled, toldEnd, toldShort, toldOf, toldNow, toldLast, callsNext, plainMark, feltNow, toldState, toldNoun, toldPlan, planNoun, thingAs, haveThing: String
-        let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, duePair, twinWord, numberOnly, verbTail, nounIs, whereTail, atTail, occasion, occasionAt, presentModifier, notThing, objectWord, presentEnd, nounLast: String
-        let stepAfter, stepBefore, stepNamed, statedMark, statedBase, statedCompare, comparedBase, statedToday, statedTime, statedVague, ownDay, movedTo, eventFrom, wholeTime, ownTense, reachSeason, namedStep, stepWordEnd, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, distanceLead, correctedNext, stepNarrow, stepDay, partTail, stepWeekday, reunion, firstMeeting, clauseEnd, openVerb, pastPlace, withinDay, nounTime, madeIn, agoThing, agoUnread, loneDay, thatDay, smallTime, seasonEvent, timeCompound, habitTime, yearlyDay, vagueStep, vagueDays, lifeSign, restates, thatIs, changed, stepInstead: String
+        let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, duePair, twinWord, numberOnly, verbTail, nounIs, nounEnds, whereTail, atTail, occasion, occasionAt, presentModifier, notThing, objectWord, presentEnd, nounLast: String
+        let stepAfter, stepBefore, stepEarly, otherDoer, stepNamed, statedMark, statedBase, statedCompare, comparedBase, statedToday, statedTime, statedVague, ownDay, movedTo, eventFrom, wholeTime, ownTense, reachSeason, namedStep, stepWordEnd, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, distanceLead, correctedNext, stepNarrow, stepDay, partTail, stepWeekday, reunion, firstMeeting, clauseEnd, openVerb, pastPlace, withinDay, nounTime, madeIn, agoThing, agoUnread, loneDay, thatDay, smallTime, seasonEvent, timeCompound, habitTime, yearlyDay, vagueStep, vagueDays, lifeSign, restates, thatIs, changed, stepInstead: String
         let comparedWith, comparedTail, comparedVague, ownYearMonth: String
-        let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, hourBase, hourCount, minuteCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, notDeed, stepNth, notDone, strangeEvent, exceptTime, deedEdge: String
+        let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, freeWord, hourBase, hourCount, minuteCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, planDone, notDeed, stepNth, notDone, strangeEvent, exceptTime, deedEdge: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
         let correctionFiller, correctionWord, correction, correctionBound, correctionNoun, correctionAfter, afterTime, inheritMonth, inheritDay: String
@@ -97,7 +97,7 @@ struct Words: Decodable, Sendable {
     struct LunarDay: Decodable, Sendable { let word: String; let first: [Int]; let last: [Int] }
     /// 다르게 적은 때 한 줄 — `holds` 가운데 하나라도 든 글에서 `pattern` 에 맞은 토막을 `read` 로 바꾼다(`$n` = 묶음의 글 · `#n` = 묶음의 수). `by` 가 있으면 그 손이 바꿀 글을 낸다.
     struct Rewording: Decodable, Sendable {
-        enum Hand: String, Decodable, Sendable { case fixedDay, lunarDay, lastDay, part, hours, nextYear }
+        enum Hand: String, Decodable, Sendable { case fixedDay, lunarDay, lastDay, part, hours, nextYear, later }
         let holds: [String]
         let pattern: String
         let read: String?

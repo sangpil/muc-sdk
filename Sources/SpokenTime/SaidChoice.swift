@@ -44,6 +44,8 @@ extension SpanReader {
             case .keep: break
             }
         }
+        // 앞의 때를 이어 놓은 날은 그 때를 가리고 다시 읽을 수 없다
+        if let head, head.merged, head.turn != nil, let s = head.s { return .span(finish(s)) }
         if !gone.isEmpty { return readOne(SpanReader.gapped(raw, gone + unknown), now: now, context: context, chosen: true) }
         return head.flatMap { m in m.merged ? m.s.map { .span(finish($0)) } : nil }
     }
@@ -58,16 +60,16 @@ extension SpanReader {
         let turn = { (m: Mention) in (m.life ? SpanReader.most : 0) + (order.firstIndex { $0.lo <= m.lo && m.lo < $0.hi } ?? SpanReader.most) }
         return times.min { turn($0) < turn($1) }
     }
+    /// 뺀 때인가(「어제 말고 · 3월은 아니고」) — 「대신」은 바로 뒤(`next`)에 다른 때가 섰을 때만이다(「어제 대신 오늘」).
+    func isExcepted(_ m: Mention, before next: Int?, _ raw: String) -> Bool {
+        Rx.has(SpanReader.slice(raw, m.hi..<(next ?? raw.count)) + (next == nil ? "" : SpanReader.gap), p.exceptTime)
+    }
     /// 견줄 때들 — 다툴 만하지 않은 때(「두 살 어린 사촌 · 20대는」)와 뺀 때(「어제 말고 · 3월은 아니고」)는 다른 때가 없거나 그것과 겹칠 때만 본다.
     private func rivals(_ times: [Mention], _ raw: String) -> [Mention] {
-        let left = times.filter { m in
-            // 「대신」은 바로 뒤에 다른 때가 섰을 때만(「어제 대신 오늘」) 앞의 때를 뺀다
-            let next = times.first { $0.lo >= m.hi }?.lo
-            return !Rx.has(SpanReader.slice(raw, m.hi..<(next ?? raw.count)) + (next == nil ? "" : SpanReader.gap), p.exceptTime)
-        }
+        let out = times.filter { m in isExcepted(m, before: times.first { $0.lo >= m.hi }?.lo, raw) }, left = times.filter { m in !out.contains { $0.lo == m.lo } }
         let solid = left.filter { self.solid($0, raw) }
-        // 앞의 때 뒤에서만 때가 되는 말(지난 일을 읽을 때의 「가을에」 · 「9일에」)만으로는 때가 아니다
-        guard solid.contains(where: { $0.turn == nil || $0.isWeekday }) else { return [] }
+        // 앞의 때 뒤에서만 때가 되는 말(지난 일을 읽을 때의 「가을에」 · 「9일에」)만으로는 때가 아니다 — 뺀 때의 달을 이은 날(「8월 14일 말고 21일에」)은 때다
+        guard solid.contains(where: { m in m.turn == nil || m.isWeekday || out.contains { $0.hi <= m.lo } }) else { return [] }
         // 날을 모르는 요일만으로는 다른 때(「어제저녁 · 두 살 어린 사촌」)를 가리지 않는다 — 맡은 일로 가른다
         if solid.allSatisfy(\.isWeekday) { return left }
         return times.filter { m in solid.contains { $0.lo == m.lo || marked(m, raw) && !(apart($0, m) ?? true) } }

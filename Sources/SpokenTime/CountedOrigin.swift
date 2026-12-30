@@ -183,6 +183,16 @@ extension SpanReader {
         }
         return nil
     }
+    /// 때와 거리 사이가 「부터」와 그 둘레의 말(시각 · 「약 · 다시」)뿐인가.
+    func startsHere(_ between: String) -> Bool {
+        let t = Rx.strip(between)
+        return Rx.first(t, p.startLead).map { Rx.has(String(t[..<$0.range.lowerBound]), p.startTail) } ?? false
+    }
+    /// 때에 「부터」가 붙었는가(「3월 5일 아침부터」) — 다른 낱말의 「부터」(「처음부터」)는 아니다.
+    func opensRange(_ between: String) -> Bool {
+        let t = Rx.strip(between)
+        return Rx.first(t, words.from).map { Rx.has(String(t[..<$0.range.lowerBound]), p.startTail) } ?? false
+    }
     /// 풀이말로 끝난 낱말인가 — 지난 꼴이거나 이음 꼴이다.
     func closes(_ word: some StringProtocol) -> Bool {
         let bare = word.trimmingCharacters(in: .punctuationCharacters)

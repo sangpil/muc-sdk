@@ -198,10 +198,11 @@ extension SpanReader {
     /// 때 뒤의 낱말(`start` 부터)을 걸어 그 때가 걸린 말을 찾은 것.
     private func held(_ m: Mention, in c: Clause, from start: Int, tail: String, inner: [Stand], owned: Bool) -> Stand {
         let main = Rx.has(tail, p.mainTime), bare = tail.isEmpty || tail.hasPrefix(" ")
+        var passed: (kind: Adnominal, at: Int)?
         for k in start..<max(start, c.said.count) {
             // 안쪽 때가 걸린 말은 건너뛴다 — 그 때와 겹치면 함께 걸리고, 때가 적힌 것의 때(「작년 사진을 어제 친구를 만나 줬다」)와 맞닿은 때(「십 년 전에 어제 샀는데」)는 그 풀이말을 지나가지 않는다
             if let x = inner.first(where: { $0.verb == k && (!$0.isDeed || k < c.last) }) {
-                let stays = !main && x.isDeed && (owned || c.covers(x.time, start))
+                let stays = !main && x.isDeed && (owned || c.covers(x.time, start) || mayModify(c, from: start, to: x.time))
                 // 생년을 몰라 겹치는지 모르는 때는 맞닿았을 때만(「2010년 대학 때 만난」) 함께 걸린다
                 if (main || m.isCounted) && !x.isDeed || !stays && apart(m, x.time) ?? !Rx.strip(c.text(m.hi..<x.time.lo)).isEmpty { continue }
                 return Stand(time: m, duty: x.duty, verb: k, clear: x.isDeed && bare ? clearness(m, c, start, k) : 3)
@@ -221,6 +222,7 @@ extension SpanReader {
             // 「작년에(도) 그랬듯이」의 때는 견주는 때다 — 「작년엔 늘 그랬듯이」는 뒤의 풀이말에 걸린다
             if k < c.last, Rx.has(c.said[k], p.asBefore), SpanReader.pastPredicate(c.said[k]), !main || Rx.has(tail, p.tooTime) { return Stand(time: m, duty: .aside, verb: k) }
             if let kind = modifies(c.said, k, from: start, since: tail.hasPrefix(words.from)) {
+                if main { passed = passed ?? (kind, k) }
                 if main || isPlace((c.said, k, kind)) { continue }
                 // 요일을 바로 꾸민 때(「작년 눈 오던 토요일에 만났다」)는 그 요일과 한 때다
                 if let x = inner.first(where: { $0.time.isWeekday && $0.isDeed && c.covers($0.time, k + 1) }) { return Stand(time: m, verb: x.verb) }
@@ -232,11 +234,23 @@ extension SpanReader {
             }
             if breaks(c.said, k) { return Stand(time: m, verb: k, clear: bare ? clearness(m, c, start, k) : 3) }
         }
+        return heldLast(m, in: c, from: start, bare: bare, passed: passed)
+    }
+    /// 글 끝까지 걸릴 말을 못 찾은 때가 맡은 일 — `passed` = 으뜸 마디의 때가 지나온 첫 꾸밈말.
+    private func heldLast(_ m: Mention, in c: Clause, from start: Int, bare: Bool, passed: (kind: Adnominal, at: Int)?) -> Stand {
+        // 꾸민 이름씨로 끝난 글(「3년 전에도 갔던 곳이다」)에는 지나갈 풀이말이 없다
+        if let passed, Rx.has(c.word(c.last), p.nounEnds), !c.said[(passed.at + 1)..<c.last].contains(where: { Rx.has($0, p.withParticle) }) { return Stand(time: m, duty: .noun(passed.kind), verb: passed.at) }
         // 풀이말 뒤에 덧붙인 목적어(「처음 들었어, 2080년 노래를」)의 때는 그 풀이말에 걸린 이름씨의 때다
         if bare, Rx.has(c.word(c.last), p.objectEnd), let verb = (0..<start).last(where: { breaks(c.said, $0) }) { return Stand(time: m, verb: verb, clear: 1) }
         return Stand(time: m, verb: c.last, clear: bare ? clearness(m, c, start, c.last) : 3)
     }
 
+    /// 때 뒤(`start`)와 안쪽 때 `x` 사이에 꾸밈말일지 모르는 말이 섰는가(「3월에 [모르는 말]한 하자 8월에 고쳐주고 갔다」) — 그러면 그 때는 안쪽 때의 이음꼴을 지나 뒤의 풀이말에 걸리지 않는다.
+    private func mayModify(_ c: Clause, from start: Int, to x: Mention) -> Bool {
+        (start..<c.said.count).prefix { !c.covers(x, $0) }.contains { k in
+            !Rx.has(c.said[k], p.withParticle) && !Rx.has(c.word(k + 1), p.notThing) && ending(c.said[k]) == .done
+        }
+    }
     /// 두 때가 겹치지 않는가 — 날을 모르는 때가 끼면 nil.
     func apart(_ a: Mention, _ b: Mention) -> Bool? { a.s.flatMap { x in b.s.map { !SpanReader.meet(x, $0) } } }
 

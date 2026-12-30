@@ -41,8 +41,8 @@ import SpokenBase
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 460)
-        #expect(w.gates.count == 37 && w.rewordings.count == 42 && w.lunarDays.count == 3)
+        #expect(patterns == 466)
+        #expect(w.gates.count == 38 && w.rewordings.count == 47 && w.lunarDays.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 14)
         #expect(lists == [3, 11, 9, 6])

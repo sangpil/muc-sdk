@@ -28,6 +28,14 @@ extension SpanReader {
         }
         return out
     }
+    /// 문장의 남은 글 `rest` 에 지난 일의 때를 따로 말했는가 — 날을 낼 수 없는 앞 거리(「며칠 전에」)도 때다.
+    func saysPastTime(after rest: Substring, now: Date) -> Bool {
+        let near = tail(rest).text, unread = SpanReader.ends(near, Rx.all(near, p.agoUnread))
+        return (saidTimes(near, now: now).filter { $0.from <= d(now) }.compactMap { $0.parts.last?.upperBound } + unread).contains { end in
+            let after = String(near.dropFirst(end))
+            return !belongsToNoun(after) && saysPast(after: after[...])
+        }
+    }
     /// 글에서 읽은 때들(차례 없이) — 되풀이에 붙은 때(「매년 3월에 · 토요일마다」)는 아니다. 두 때의 말이 하나로 묶였는데 사이에 일이 서면(「작년 가을에 이사했고 1월에 취직했다」) 그 일의 뒤에서 나눠 읽는다.
     private func mentions(_ text: String, now: Date) -> [Said] {
         var body = SpanReader.blanked(SpanReader.blanked(SpanReader.splitSino(text, p), p.habitTime), p.vagueUnit), found: [Said] = []

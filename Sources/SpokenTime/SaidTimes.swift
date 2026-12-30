@@ -257,7 +257,12 @@ extension SpanReader {
         }
         // 날짜와 연말은 앞에 말한 때에서 놓은 날을 든다 — 놓지 못하면 때가 아니다. 지난 일인데 놓은 날이 아직 오지 않았으면 고르는 손이 묻는다
         for x in smallDates(body, now: now) where free(x.at) {
-            guard let known = ms.last(where: { $0.hi <= x.at && !$0.life })?.s, let s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
+            guard let front = ms.last(where: { $0.hi <= x.at && !$0.life }), let known = front.s, let s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
+            // 뺀 날보다 이른 날(「8월 28일 말고 5일에」)은 그 달의 것인지 다음 달의 것인지, 달을 뺐으면(「8월 말고 21일에」) 어느 달의 것인지 모른다
+            if isExcepted(front, before: x.at, raw), s.from.m != known.from.m || known.from != known.to {
+                out.append(Mention(s: nil, parts: s.parts, mask: s.parts, life: false, source: .lost))
+                continue
+            }
             out.append(Mention(s: s, parts: s.parts, mask: s.parts, life: false, merged: true, turn: x.turn))
         }
         return out
