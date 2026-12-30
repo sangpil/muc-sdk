@@ -22,6 +22,10 @@ extension DoerReader {
         var isSince = false, isSighted = false, isLoose = false
         /// 돈을 받을 만한 그 사람의 일이나(「생일인데 · 결혼하는데 · 아프니까」) 그들끼리 하라는 말을(「지들끼리 먹으라고」) 지났다 — 그 일의 임자는 받는 쪽이다.
         var isNews = false
+        /// 그 사람의 일을 때로 댄 마디(「군대 가기 전에 · 이사 간 뒤에 · 이사 가고」)를 지났다 — 손아래 사람의 것이면 그때 내가 줬는지 갈린다.
+        var isAround = false
+        /// 내가 듣거나 본 까닭(「급하다고 해서 · 조르길래」)을 지났다 — 그 까닭의 임자에게 내가 줬다.
+        var isHeard = false
         var isClaused: Bool { isSince || isSighted || isLoose }
         /// 바로 지난 낱말 · 풀이말까지 사이에 선, 임자를 앞에 둔 꾸미는 말(「부탁한 · 사 온」).
         var next = "", modifier: String?
@@ -55,10 +59,11 @@ extension DoerReader {
 
     /// `start` 는 그 일의 꼴이 시작한 자리다 — 꼴 안의 이음말(「3만 원 주고 신발 샀다」)은 마디를 끊지 않는다.
     func doer(_ act: Act, before i: Int, from start: Int? = nil, isHumble: Bool = false, handing: Handing = Handing()) -> Who? {
-        let isHonored = Rx.has(text.word(i).text, p.honored), told = text[min(start ?? i, i)..<i + 1], whom = receiver(before: i), before = text.wordsBefore(i), mine = myReason(before)
+        let isHonored = Rx.has(text.word(i).text, p.honored), told = text[min(start ?? i, i)..<i + 1], whom = receiver(before: i), before = text.wordsBefore(i), inner = isHumble ? nil : inner(before, act)
+        if let who = inner?.doer { return who }
         var passed = Passed(), next = "", rows = NameRows()
         // 「친구가 택시비 5천 원까지 해서 3만 원 냈다」 — 값을 더한 말은 마디를 끊지 않는다 · 「민재, 여울이, 지훈이한테」의 여울이는 받는 이다
-        for (k, w) in before.enumerated() where !rows.at.contains(k) && !mine.contains(k) && !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
+        for (k, w) in before.enumerated() where !rows.at.contains(k) && inner?.words.contains(k) != true && !Rx.has(text.lead(to: w.range.upperBound, from: 0), p.summing) {
             defer {
                 note(w, isNext: k == 0, handing, &passed)
                 next = w.text
@@ -66,7 +71,7 @@ extension DoerReader {
             gather(&rows, at: k, of: before, until: i)
             let isMe = isMyself(k, of: before), isModified = Rx.has(next, p.relative)
             // 「내가 도와줘서 고맙다고 3만 원 줬다」 — 고마워한 사람이 줬다
-            if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : Rx.has(w.text, p.meDoer) ? outer(before.dropFirst(k + 1).first, handing, passed, whom) ?? .me : .me }
+            if isMe, passed.via == nil, !isModified { return passed.isThanked ? .other : .me }
             if let who = giver(w, after: before.dropFirst(k + 1), handing, passed, whom) { return who }
             if Rx.has(next, p.thanks), Rx.has(w.text, p.reasoned) {
                 passed.isThanked = true
@@ -86,21 +91,12 @@ extension DoerReader {
                 }
                 return claimed(who, w.text, after: before.dropFirst(k + 1).first, act, passed, isHumble: isHumble, whom)
             }
-            if !pass(w, after: before.dropFirst(k + 1).first, act, isHonored: isHonored, isNext: k == 0, from: start, &passed) {
+            guard pass(w, after: before.dropFirst(k + 1).first, act, isHonored: isHonored, isNext: k == 0, from: start, &passed) else {
                 // 「누나가 택시 타고 가라고 2만 원 쥐여줬어 · 나래가 유명한 케이크 사 왔더라」 — 마디를 끊는 말 너머의 임자를 본다
-                if let who = giverBeyond(before.dropFirst(k), handing, passed, whom) { return who }
-                break
+                return giverBeyond(before.dropFirst(k), handing, passed, whom) ?? unfound(act, before: i, passed, rows)
             }
         }
         return unfound(act, before: i, passed, rows)
-    }
-
-    /// 나나 내 사람의 일을 까닭으로 댄 낱말들(「내 생일이라 · 내가 아파서 · 우리 애 돌잔치라」)의 번호 — 내가 받을 까닭이라 그 앞의 임자가 준 사람이다(「할머니가 내 생일이라 3만 원 줬어」).
-    private func myReason(_ before: [SpokenWord]) -> Range<Int> {
-        guard let k = before.firstIndex(where: { Rx.has($0.text, p.reasonDay) }),
-              let owner = before.dropFirst(k + 1).prefix(2).firstIndex(where: { Rx.has($0.text, p.ownsNews) }),
-              before[k + 1..<owner].allSatisfy({ isNewsOwner($0.text) || !Rx.has($0.text, p.particleEnd) }) else { return 0..<0 }
-        return k..<owner + 1
     }
 
     /// 걷기의 `k` 번째 낱말이 나인가 — 「우리 가족이 냈다」는 나이고, 「나 대신 · 내 줬어」의 나는 내는 일을 한 사람이 아니다.
@@ -141,13 +137,15 @@ extension DoerReader {
     }
 
     /// 이름씨를 꾸미는 풀이말인가(「주운 · 박힌」) — 「5만 · 5만원」은 금액이다.
-    private func isAdnominal(_ word: String) -> Bool { word.last.flatMap(Hangul.final) == Self.adnominal && !Rx.has(word, p.moneyWord) }
+    func isAdnominal(_ word: String) -> Bool { word.last.flatMap(Hangul.final) == Self.adnominal && !Rx.has(word, p.moneyWord) }
 
     /// 거슬러 오다 만난 사람이 그 일의 임자인가 — 사이에 지난 말이 가른다.
     private func owner(_ who: Who, isYounger: Bool, _ act: Act, _ passed: Passed, isHumble: Bool, _ whom: Who?) -> Who? {
         // 「할머니가 놀러 와서 용돈 줬다」 — 놀러 온 손아래 사람에게는 내가 준다(「동생이 놀러 와서 아빠에게 줬다」는 동생이 줬다)
         if passed.hasCome { return act == .repay || act == .give && !isHumble && (!isYounger || whom != nil) ? .other : nil }
         if isHumble, whom == nil { return isYounger ? .unclear : nil }
+        if passed.isHeard, act == .give, whom == nil { return nil }
+        if passed.isAround, isYounger, whom == nil { return .unclear }
         if passed.isCaused, !passed.isCarried, isYounger, [.give, .pay, .buy].contains(act) { return nil }
         return passed.isQuoted || passed.isCarried || passed.isCaused || passed.isThanked ? .unclear : who
     }
@@ -165,8 +163,9 @@ extension DoerReader {
         } else if Rx.has(w.text, p.states) {
             // 「회사에서 명절이라고 10만 원 줬다」 — 날을 대고 준 곳이 낸 돈이다
             let isPayers = Rx.has(w.text, p.occasion) && text.wordsBefore(w.range.lowerBound).first.map { Rx.has($0.text, p.payer) } ?? false
-            passed.isQuoted = passed.isQuoted || !isPayers && !passed.isBid
-        } else if Rx.has(w.text, p.came) {
+            // 「동생이 결혼한다고 냉장고 사라고」 — 큰일을 치르는 사람에게 내가 시킨 말일 수도 있다
+            passed.isQuoted = passed.isQuoted || !isPayers && (!passed.isBid || Rx.has(text.lead(to: w.range.upperBound, from: 0), p.eventTold))
+        } else if hasCome(w) {
             passed.hasCome = true
         } else if Rx.has(w.text, p.carries), isHonored || !Rx.has(w.text, p.honored) {
             passed.isCarried = true
@@ -221,13 +220,13 @@ extension DoerReader {
         if [.give, .repay, .lend].contains(act) {
             // 「도윤씨 3만 원 보내 줌」 — 준 사람인지 받은 사람인지 갈린다
             if word.hasSuffix(people.mister), PeopleReader.untitled(word, people) != nil { return .unclear }
-            if people.subjectMarks.contains(where: { word.hasSuffix($0) && PeopleReader.isFullName(String(word.dropLast($0.count)), people) }) { return .unclear }
+            if people.subjectMarks.contains(where: { word.hasSuffix($0) && PeopleReader.isFullName(String(word.dropLast($0.count)), people) }) || Rx.has(word, p.subjectTail) && PeopleReader.isNamedToo(word, people) { return .unclear }
         }
         return [.buy, .pay, .sell, .rent].contains(act) && Rx.has(word, p.stranger) ? .unclear : nil
     }
 
-    /// 준 까닭을 말한 이음말인가(「언니가 취직해서 용돈 줬다」) — 돈을 치른 까닭이면(「지수가 계산해서 만 원 보냈다」) 준 사람은 나다.
-    private func isCause(_ word: String) -> Bool { Rx.has(word, p.causes) && !Rx.has(word, p.keepsDoer) && !Rx.has(word, p.pays) }
+    /// 그 사람의 사정이나 준 까닭을 말한 이음말인가(「언니가 취직해서 · 엄마가 바빠서」) — 챙겨 줄 일이거나 돈을 치렀거나 덕을 본 까닭이면(「생일이라 · 아파서 · 계산해서 · 도와줘서 만 원 보냈다」) 준 사람은 나다.
+    private func isCause(_ word: String) -> Bool { isSince(word) && ![p.needCause, p.pays, p.favored].contains { Rx.has(word, $0) } }
 
     /// 임자가 아니라 뒷말의 주인으로 선 이름인가(「지훈이 생일 · 재민이 어머님」).
     private func isOwner(_ word: String, of next: String) -> Bool {
@@ -273,6 +272,8 @@ extension DoerReader {
         // 「누나가 늦었지만 케이크 사 왔더라」 — 사 온 일은 「…지만」 너머의 임자도 그 사람이다
         passed.isJoined = passed.isJoined || Rx.has(w.text, p.joins) || Rx.has(w.text, p.clauseEnd) && !(handing.isBrought && Rx.has(w.text, p.butEnd))
         passed.isCut = passed.isCut || isBarred(w)
+        passed.isHeard = passed.isHeard || isHeard(w)
+        passed.isAround = passed.isAround || Rx.has(text.lead(to: w.range.upperBound, from: 0), p.aroundEvent)
         if isModifier(w.text, of: passed.next) { passed.modifier = w.text }
         // 「챙겨 먹으라고」의 챙겨는 건네며 한 말 안의 이음말이다
         let isSpoken = Rx.has(passed.next, p.quoting), isOwned = Rx.has(passed.next, p.newsEnd) && isNewsOwner(w.text)
@@ -281,7 +282,7 @@ extension DoerReader {
         let isNeeded = Rx.has(w.text, p.needing)
         guard !Rx.has(w.text, p.quoting), !Rx.has(w.text, p.feltFor), isNeeded || !Rx.has(w.text, p.whiling) else { return }
         // 「동생이 취직해 · 아들이 아파」 — 「서」 없이 이은 말도 까닭이다(「입금해 줬어」의 입금해는 풀이말이다)
-        passed.isSince = passed.isSince || isNeeded || isSince(w.text) || Rx.has(w.text, p.jobEnd) || !isNext && !isSpoken && Self.isLinked(w.text, p) && deeds.said(in: w.range).isEmpty
+        passed.isSince = passed.isSince || isNeeded || isSince(w.text) || Rx.has(w.text, p.jobEnd) || Rx.has(text.lead(to: w.range.upperBound, from: 0), p.eventTold) || !isNext && !isSpoken && Self.isLinked(w.text, p) && deeds.said(in: w.range).isEmpty
         passed.isSighted = passed.isSighted || Rx.has(w.text, p.sawEnd)
         // 「친구가 내 생일인데 · 엄마가 나 아파서」 — 까닭이 된 일의 주인을 따로 댔으면 앞의 임자가 챙겨 준 사람이다
         if isOwned { (passed.isNews, passed.isSince, passed.isLoose) = (false, false, false) }
@@ -292,7 +293,7 @@ extension DoerReader {
     }
 
     /// 바로 뒤에 말한 일(「생일인데 · 아프니까」)의 주인인가 — 나이거나 토씨 없이 선 사람이다(「조카 생일인데」).
-    private func isNewsOwner(_ word: String) -> Bool { Rx.has(word, p.ownsNews) || PeopleReader.personWord(word, text.words.people) != nil }
+    func isNewsOwner(_ word: String) -> Bool { Rx.has(word, p.ownsNews) || PeopleReader.personWord(word, text.words.people) != nil }
 
     /// 「…아서 · …어서」의 서로 끝나나 — 받침 뒤의 「서」(「원서 · 계약서」)는 이름씨고, 「모아서 · 챙겨서」는 임자가 하던 일이다.
     private func isSince(_ word: String) -> Bool { Rx.has(word, p.sinceEnd) && !Rx.has(word, p.keepsDoer) && word.dropLast().last.flatMap(Hangul.final) == 0 }
@@ -311,6 +312,7 @@ extension DoerReader {
         guard isHanded, !passed.hasCome, let base = Rx.groups(w.text, p.subjectTail)?.first, named(w.text, .give) != nil || isName(base) else { return nil }
         // 「누나가 필요한 돈」은 누나에게 필요한 돈인지 누나가 준 필요한 돈인지 갈린다
         if let modifier = passed.modifier { return Rx.has(modifier, p.neededMod) && !isYounger(w.text) ? .unclear : nil }
+        if passed.isAround, isYounger(w.text) { return .unclear }
         // 「아들이 아파서 택시 타고 오라고 · 누나가 늦었길래 · 친구가 생일인데 책 사라고」 — 손아래 사람이 겪었거나 내가 본 일이나 챙겨 줄 일이 까닭이면 내가 줬다
         if passed.isSighted || passed.isNews || passed.isClaused && isYounger(w.text) { return nil }
         // 「누나가 취직해서 밥 사 먹으라고」 — 준 까닭인지 받은 까닭인지 갈린다
@@ -328,7 +330,7 @@ extension DoerReader {
         Rx.has(word, p.relative) && !Rx.has(word, p.plainLook) && !Rx.has(noun, p.quoting) || Rx.has(word, p.askedMod) || Rx.has(word, p.cameMod)
     }
 
-    /// 「할머니가 내가 시험을 잘 봐서 …」의 내가는 까닭 마디의 임자다 — 바로 앞에 붙은 임자가 건넨 사람이다(「친구가 아팠는데 내가 걱정돼서」의 내가는 건넨 사람이다).
+    /// 「할머니가 조카가 시험을 잘 봐서 …」의 조카는 까닭 마디의 임자다 — 바로 앞에 붙은 임자가 건넨 사람이다.
     private func outer(_ front: SpokenWord?, _ handing: Handing, _ passed: Passed, _ whom: Who?) -> Who? {
         guard let front, passed.isSent, passed.isClaused else { return nil }
         var passed = passed
@@ -353,9 +355,9 @@ extension DoerReader {
         guard handing.isHandOver || handing.isGiven || handing.isBrought else { return nil }
         var passed = passed
         for (k, w) in front.enumerated() {
-            if Rx.has(w.text, p.came) { return nil }
-            // 나나 손아래 사람이 까닭 마디의 임자면 그 바로 앞의 임자만 건넨 사람이다
-            if Rx.has(w.text, p.meDoer) || passed.isClaused && isYounger(w.text) { return outer(front.dropFirst(k + 1).first, handing, passed, whom) }
+            if hasCome(w) || Rx.has(w.text, p.meDoer) { return nil }
+            // 손아래 사람이 까닭 마디의 임자면 그 바로 앞의 임자만 건넨 사람이다
+            if passed.isClaused, isYounger(w.text) { return outer(front.dropFirst(k + 1).first, handing, passed, whom) }
             if let who = giver(w, handing, passed, whom) { return isMineBehind(front.dropFirst(k + 1), of: w, handing) ? nil : who }
             note(w, isNext: false, handing, &passed)
         }
@@ -363,7 +365,7 @@ extension DoerReader {
     }
 
     /// 토씨를 뗀 말이 사람인가 — 호칭 · 이름(낱말이기도 한 것까지)이다.
-    private func isName(_ word: String) -> Bool {
+    func isName(_ word: String) -> Bool {
         let people = text.words.people, name = PeopleReader.called(word, people)
         return PeopleReader.isKin(word, people) || people.namesToo.contains(word) || people.namesToo.contains(name)
             || PeopleReader.isGivenName(name, people) || PeopleReader.isFullName(name, people)

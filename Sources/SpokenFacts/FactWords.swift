@@ -32,10 +32,10 @@ final class FactWords: Decodable, Sendable {
         /// 돈이 움직인 일의 꼴이 끼워 쓰는 토막.
         let paidOut, gained, got, moneyNoun, incomeNoun, toYou, sum, sumThen, did, ahead, org, moved: String
         /// 일을 한 사람 · 받은 사람.
-        let me, heldByMe, meWords, meDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
+        let me, heldByMe, meWords, meDoer, meAsDoer, alone, us, usAll, usDoer, usAs, counted, toWhom, toPlace, fromWhom, someone, kid, payer, funder, placeWord, moneyWord, stranger, charged, seller, inHand, ownHand, withMe: String
         /// 풀이말과 임자 사이에 서는 말 · 풀이말에 붙는 말.
         let gave, allOf, upTo: String
-        let asks, carries, causes, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, lifeEvent, jobEvent, theirDay, newsEnd, jobEnd, ownsNews, reasonDay, afterDoer, onlyHim, overpaid, needing, came, relative, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
+        let asks, carries, linking, linkingEnd, notLinking, summing,closes, keepsDoer, whiling, lifeEvent, goneEvent, jobEvent, needCause, favored, aroundEvent, eventTold, theirDay, newsEnd, jobEnd, ownsNews, reasonDay, afterDoer, onlyHim, overpaid, needing, came, cameFor, relative, auxiliary, gone, states, occasion, bids, thanks, reasoned, earned, linked: String
         let paidFor, returns, owing, selling, away, lentOut, arrives, enters, honored, witnessed, honoredNext, humble, forMe, rateLead, sizeNumber, sinoNumber, packLead, perLead, quantity, quantityRange, usedAfter, usedLong, stockName, sameStock, stockTold, paidRight, manyHands, leadCount, otherPack, partOfHeads, refunds, refundedFlat, bareBefore, returnAsked, modifying, boughtAt, asideTopic, otherTopic, sourced, mustDo, forgotTo, lateFee, questioned, mustAsk, apiece, clauseDone, considering, wondering, askedWhy, clauseHead, onlyTook, partly, unsettled, hearsay, unreal, onTheWay, undone, completed, gotBack, askedLoan, ownObject, otherCost, partPaid, settles, soleObject, ownDeed, myMoney, andThen, passedOn, payerGap: String
         /// 남과 나란히 말한 내 것 · 여럿이 나눈 돈.
         let myCount, meNot, anyMoved, handedOver, theirPurchase, paidForMe, paidBack, backAfter, allMine, paidByMeForAll, halved, evenly, splitGap, moreThanTwo, theirPair, thosePair, crowd, crowdWith: String
