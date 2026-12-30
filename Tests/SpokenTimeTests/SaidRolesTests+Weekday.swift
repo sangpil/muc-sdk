@@ -16,6 +16,7 @@ extension SaidRolesTests {
         Said("토요일에 작년 여행 사진을 봤다", "ask:noExpression"),
         Said("지난주에 심었는데 금요일에 싹이 났다", "ask:noExpression"),
         Said("3월에 산 배다. 토요일에 탔다", "ask:noExpression"),
+        Said("3월 2일이나 3일에 산 배를 토요일에 탔다", "ask:noExpression"),
         Said("오늘은 떡을 찌고 일요일에 배를 탈 거다", "ask:noExpression", direction: .future),
         Said("다음 달 잔치에 쓸 그릇은 토요일에 닦을 거다", "ask:noExpression", direction: .future),
         Said("토요일에 내년 달력을 살 거다", "ask:noExpression", direction: .future),
@@ -40,7 +41,9 @@ extension SaidRolesTests {
         Said("토요일마다 타던 배를 어제 팔았다", "2040-10-09..2040-10-09 exact relative none"),
         Said("토요일에 다쳤다. 3년 전 일이다", "2037-01-01..2037-12-31 year relative none"),
         Said("이번 주 내내 떡을 쪄서 주말엔 그냥 잘 거다", "2040-10-08..2040-10-14 month relative none"),
+        // 앞의 날과 고른 요일은 그 날 곁의 요일이다 — 둘을 후보로 묻는다
         Said("내일 아니면 일요일에 배를 탈 거다", "ask:conflict", ["2040-10-11..2040-10-11", "2040-10-14..2040-10-14"], direction: .future),
+        Said("어제나 일요일에 배를 탔다", "ask:conflict", ["2040-10-09..2040-10-09", "2040-10-07..2040-10-07"]),
     ])
     func aWeekdayElsewhereLeavesTheOtherTime(_ x: Said) { x.check() }
 

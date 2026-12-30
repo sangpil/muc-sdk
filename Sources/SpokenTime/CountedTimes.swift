@@ -108,6 +108,9 @@ extension SpanReader {
     /// 되돌아오는 차례 — 해마다 오는 구간 · 달마다 오는 날 · 주마다 오는 요일(월요일이 0)과 그 날 수.
     enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
 
+    /// 요일이 되돌아오는 차례 — `weekday` 는 낱말 표의 요일 번호이고 없으면 주말이다.
+    static func weekly(_ weekday: Int?) -> Turn { weekday.map { .week(($0 + 5) % 7, days: 1) } ?? .week(5, days: 2) }
+
     /// 해 없이 말한 때가 되돌아오는 차례 — 기준 해에 없어 굴러간 「2월 29일」은 말한 날로 되돌린다.
     func yearly(_ s: S) -> Turn {
         guard s.from == s.to, let said = Rx.ints(Rx.strip(s.phrase), p.monthDay), said.count == 2, (said[0], said[1]) != (s.from.m, s.from.d), DayReader.isMonthDay(said[0], said[1]) else { return .year(s.from, s.to) }
@@ -130,9 +133,9 @@ extension SpanReader {
                 guard let day = Int(said) else { continue }
                 turn = .month(day)
             } else if let k = word(2).flatMap({ words.weekday[$0] }) {
-                turn = .week((k + 5) % 7, days: 1)
+                turn = SpanReader.weekly(k)
             } else if word(3) != nil {
-                turn = .week(5, days: 2)
+                turn = SpanReader.weekly(nil)
             } else {
                 turn = .year(D(n.y, 10, 1), D(n.y, 12, 31))
             }

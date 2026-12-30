@@ -4,7 +4,7 @@ import Testing
 // 뺀 때(「14일 말고 21일에」) · 꾸밈말일지 모르는 말 뒤의 때 · 꾸민 이름씨로 끝난 글.
 
 extension SaidRolesTests {
-    /// 뺀 때는 이 글의 때가 아니지만 뒤에 달 없이 말한 날이 그 달을 잇는다 — 뺀 날보다 이르거나 달을 통째로 뺐으면 어느 달인지 몰라 묻는다.
+    /// 뺀 때는 이 글의 때가 아니지만 뒤에 달 없이 말한 날이 그 달을 잇는다 — 뺀 날보다 이르거나 달을 통째로 뺐으면 어느 달인지, 「다른 날」이라고만 했으면 어느 날인지 몰라 묻는다.
     @Test(arguments: [
         Said("11월 14일 말고 21일에 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
         Said("11월 14일 대신 21일에 만나자", "2040-11-21..2040-11-21 exact relative none", direction: .future),
@@ -12,7 +12,10 @@ extension SaidRolesTests {
         Said("9월 14일 말고 21일에 만났다", "2040-09-21..2040-09-21 exact relative none"),
         Said("11월 28일 말고 5일에 만나자", "ask:noExpression", direction: .future),
         Said("11월 말고 21일에 만나자", "ask:noExpression", direction: .future),
-        Said("11월 14일 말고 다른 날에 만나자", "2040-11-14..2040-11-14 exact absolute none", direction: .future),
+        Said("11월 14일 말고 다른 날에 만나자", "ask:noExpression", direction: .future),
+        Said("내일은 빼고 딴 날 만나자", "ask:noExpression", direction: .future),
+        // 뺀 날이 없으면 토씨 없는 「20일쯤」은 길이다
+        Said("8월에 입원해서 20일쯤 있었다", "2040-08-01..2040-08-31 circa absolute soft"),
     ])
     func aDayAfterAnExceptedDay(_ x: Said) { x.check() }
 

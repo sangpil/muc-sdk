@@ -211,13 +211,14 @@ extension SpanReader {
         let valued = drawn.list.filter { $0.s != nil }
         var said = drawn.list.filter { $0.s != nil || $0.needsBirth || $0.isCounted } + unread(raw, besides: drawn.list)
         guard said.count < SpanReader.most else { return nil }   // 때가 여섯 넘게 선 글은 가르지 않는다(길이에 비례하는 만큼만 일한다)
-        let loneDays = loneDays(raw, besides: drawn.list + said)
+        said += loneDays(raw, besides: drawn.list + said)
         // 기준 사건을 몰라 고르는 데 들지 않는 말의 자리
         let unknown = drawn.list.filter { $0.s == nil && !$0.needsBirth && !$0.isCounted }.flatMap(\.mask)
         guard let first = valued.first(where: { !$0.life }) ?? valued.first else {
-            said += loneDays
             return said.count > 1 && !isChosen ? chooseByRole(said.sorted { $0.lo < $1.lo }, order: said, unknown: unknown, raw, now: now, context: context) : nil
         }
+        // 앞의 때와 고른 요일(「내일 아니면 화요일에」)은 그 때 곁의 날로 읽는다
+        if said.contains(where: \.isWeekday), let at = choiceAfter(first, raw, now: now)?.2 { said.removeAll { $0.isWeekday && $0.lo == at } }
         // 흩어진 토막이 있거나 계절이 선 글만 고름 말에서 갈라 본다
         let pair = valued.contains { $0.parts.count > 1 } || Rx.has(raw, p.seasonWord) ? chosen(raw, now: now, context: context) : nil
         if valued.count == 1, pair == nil {
@@ -229,7 +230,6 @@ extension SpanReader {
                 return x
             }
         }
-        said += loneDays.filter { day in !said.contains { $0.mask.contains { $0.overlaps(day.mask[0]) } } }
         if let pair, pair.count > 2, !zip(pair, pair.dropFirst()).contains(where: { a, b in SpanReader.touch(a.s!, b.s!) }) { return conflict(pair, pair, raw, now: now) }
         let ms = merged(pair ?? separated(said, raw, now: now, context: context), raw, now: now, context: context)
         if let split = ms.split { return split }
@@ -305,7 +305,7 @@ extension SpanReader {
             at = m.range.upperBound
             let spot = SpanReader.offsets(body, m.range), day = m.g[0].flatMap { words.weekday[String(body[$0])] }
             guard !ms.contains(where: { $0.mask.contains { $0.overlaps(spot) } }) else { continue }
-            out.append(Mention(s: nil, parts: [spot], mask: [spot], life: false, source: .weekday, turn: day.map { .week(($0 + 5) % 7, days: 1) } ?? .week(5, days: 2)))
+            out.append(Mention(s: nil, parts: [spot], mask: [spot], life: false, source: .weekday, turn: SpanReader.weekly(day)))
         }
         return out
     }

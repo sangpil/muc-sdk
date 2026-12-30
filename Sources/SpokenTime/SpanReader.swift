@@ -194,6 +194,8 @@ struct SpanReader: Sendable {
         var raw = raw.trimmingCharacters(in: .whitespaces), chosen = chosen
         for _ in 0..<SpanReader.most {
             let drawn = draw(raw, now: now, context: context)
+            // 「14일 말고 다른 날에 만나자」 — 그 날은 아니라고 했고 다른 때는 말하지 않았다
+            if drawn.list.count == 1, Rx.has(SpanReader.slice(raw, drawn.list[0].hi..<raw.count), p.exceptOther) { break }
             if let x = twoTimes(raw, drawn, now: now, context: context, chosen: chosen) { return x }
             guard let a = drawn.rest, lacksYear(a, drawn.life, raw) else { return pick(raw, drawn, now: now, context: context) }
             // 때가 여섯 넘게 선 글은 가려 가며 다시 읽지 않는다(길이에 비례하는 만큼만 일한다)

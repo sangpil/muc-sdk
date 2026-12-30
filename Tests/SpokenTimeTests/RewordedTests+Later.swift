@@ -4,7 +4,7 @@ import Testing
 // 앞일의 「N 있다가 · 있으면」 · 「내일 없이」 · 띄어 받아쓴 날짜 · 두 자리 해의 날.
 
 extension RewordedTests {
-    /// 앞일의 「N 있다가 · 있으면」은 「N 뒤」다 — 어디에 머문 길이거나 지난 일이면 언제부터인지 몰라 묻는다.
+    /// 앞일의 「N 있다가 · 있으면」은 「N 뒤」다 — 어디에 머문 길이거나 가진 날수(「휴가가 사흘 있으면」)거나 지난 일이면 묻는다.
     @Test(arguments: [
         Said("15일있다가 방을 뺀다", "2040-10-25..2040-10-25 exact relative none", direction: .future),
         Said("20일 있으면 잔치다", "2040-10-30..2040-10-30 exact relative none", direction: .future),
@@ -16,6 +16,8 @@ extension RewordedTests {
         Said("섬에서 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
         Said("거기 사흘 있다가 올 거다", "ask:noExpression", direction: .future),
         Said("하루 있으면 안 되는 자리다", "ask:noExpression", direction: .future),
+        Said("휴가가 사흘 있으면 섬에 갈 텐데", "ask:noExpression", direction: .future),
+        Said("방학이 한 달 있다 하니 섬에 가자", "ask:noExpression", direction: .future),
         Said("사흘 있다가 왔다", "ask:noExpression"),
     ])
     func afterAWhile(_ x: Said) { x.check() }
@@ -27,6 +29,8 @@ extension RewordedTests {
         Said("새해 첫날처럼 쉴 거다", "ask:noExpression", direction: .future),
         Said("내일 없는 사람처럼 놀 거다", "ask:noExpression", direction: .future),
         Said("내일 없이 놀 거다", "ask:noExpression", direction: .future),
+        Said("내일 없는 듯 놀 거다", "ask:noExpression", direction: .future),
+        Said("수업 내일 없을 듯", "2040-10-11..2040-10-11 exact relative none", direction: .future),
         Said("내일 수업 없는 형을 만날 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
         Said("어제 내일 없는 사람처럼 놀았다", "2040-10-09..2040-10-09 exact relative none"),
     ])
@@ -43,7 +47,7 @@ extension RewordedTests {
         Said("구월 이 일에 매달렸다", "ask:noExpression"),
         Said("칠 월급을 받았다", "ask:noExpression"),
         Said("이 월급으로 배를 샀다", "ask:noExpression"),
-        Said("할 일 월말까지 끝낼 거다", "2040-10-21..2040-10-31 circa relative soft", direction: .future),
+        Said("밀린 일 월말까지 끝낼 거다", "2040-10-21..2040-10-31 circa relative soft", direction: .future),
     ])
     func datesWrittenWithSpaces(_ x: Said) { x.check() }
 
@@ -52,6 +56,8 @@ extension RewordedTests {
         Said("98년의 오늘 배를 탔다", "1998-10-10..1998-10-10 exact relative none"),
         Said("98년 그제 배를 탔다", "1998-10-08..1998-10-08 exact relative none"),
         Said("98년 오늘은 배를 탔다", "1998-10-10..1998-10-10 exact relative none"),
+        Said("98년 오늘에는 배를 탔다", "1998-10-10..1998-10-10 exact relative none"),
+        Said("98년 오늘에서야 배를 탔다", "1998-10-10..1998-10-10 exact relative none"),
         Said("50년 내일 배를 탄다", "2050-10-11..2050-10-11 exact relative none", direction: .future),
         Said("결혼 20년 오늘 잔치했다", "2040-10-10..2040-10-10 exact relative none"),
         Said("운전 20년 오늘 새 차를 샀다", "2040-10-10..2040-10-10 exact relative none"),

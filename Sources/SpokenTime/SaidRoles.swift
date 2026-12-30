@@ -177,7 +177,6 @@ extension SpanReader {
         let owned = (Rx.has(tail, p.agoThing) || Rx.has(tail, p.thatThing)) && !isDayWord(m)
         var x = held(m, in: c, from: start, tail: tail, inner: inner, owned: owned)
         if x.isDeed, owned { x.clear = 0 }
-        if x.isDeed, echo != nil { x.clear = 3 }
         // 일이 일어난 자리를 꾸민 때(「어제 열린 대회에서 우승했다」)는 그 일의 때이기도 하다 — 그 일에 다른 때가 걸렸거나 다시 간 자리(「작년에 간 식당에서 또」)면 그것에 진다
         if x.isDeed, x.clear > 1, !Rx.has(tail, p.mainTime), let place = (start..<max(start, x.verb)).first(where: { k in modifies(c.said, k, from: start, since: false).map { isPlace((c.said, k, $0)) } ?? false }) {
             x.clear = c.said[place..<x.verb].contains { Rx.has($0, p.againWord) } ? 0 : 1

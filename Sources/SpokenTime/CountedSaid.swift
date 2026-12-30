@@ -241,10 +241,10 @@ extension SpanReader {
     }
 
     /// 「N 먼저 · 앞서 · 일찍」의 가름 — 앞의 때가 이름씨의 날이거나(「마감이 30일이었는데 사흘 먼저 냈다」) 끝난 일 뒤에 다른 사람 · 일이 새로 섰으면(「3월에 입사했는데 친구가 두 달 먼저 들어왔다」)
-    ///   그 때에서 거꾸로 센다. 같은 마디의 때와 다른 것에 견준 말(「어제 예정보다 이틀 먼저 왔다」)은 거리가 아니라 nil · 며칠인지 모르거나 지난 일인데 센 날이 아직 오지 않았으면(해를 밝힌 때는 아니다) 그 날을 모른다.
+    ///   그 때에서 거꾸로 센다. 같은 마디의 때와 다른 것에 견준 말(「어제 예정보다 이틀 먼저 왔다 · 아이가 2주 일찍 나왔다」)은 거리가 아니라 nil · 며칠인지 모르거나 지난 일인데 센 날이 아직 오지 않았으면(해를 밝힌 때는 아니다) 그 날을 모른다.
     private func led(_ s: String, _ step: Step, _ at: Origin, now: Date) -> Verdict? {
         let gap = gap(s, step, at, now: now)
-        guard gap.deed == nil, ![.noun, .unreal].contains(aside(gap.rest)), namesDay(gap.between) || (gap.closed || at.event) && Rx.has(gap.between, p.otherDoer) else { return nil }
+        guard gap.deed == nil, ![.noun, .unreal].contains(aside(gap.rest)), namesDay(gap.between) || (gap.closed || at.event) && Rx.has(gap.between + s[step.spot], p.otherDoer) else { return nil }
         let told = at.base.said.map { !$0.bare && $0.rule.hasPrefix("absolute") } ?? false
         guard let total = step.total, let first = gap.first, told || !gap.happens || total.early(from: first) <= gap.today else { return .unknown }
         return .count

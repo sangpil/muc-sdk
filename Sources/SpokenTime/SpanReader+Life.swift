@@ -14,7 +14,7 @@ extension SpanReader {
         case .ask(let why, _, _, _)? where why == .conflict: return counted
         default: break
         }
-        if let x = lifeEvent(t, c) { return x }
+        if let x = lifeEvent(t, raw: raw, c) { return x }
         // 남의 학년 · 나이 · 학교급 · 시대는 내 생년에서 셈하지 않는다
         // 화제말(「아내는」) 뒤의 때에 만난 것은 내 시절이다
         //   남의 것으로 걸린 때는 가리고 다음 것을 읽는다(「아들이 세 살일 때 저는 서른 살」)
@@ -273,12 +273,21 @@ extension SpanReader {
         (entry ? words.school.entry : words.school.graduation)[level].map { b.widen(DateMath.month(b.y + $0, entry ? 3 : 2)) }
     }
 
+    /// 사건 낱말이 처음 선 자리 — 빈칸을 뺀 글에서 이웃 두 낱말에 걸쳐 생긴 것(「시험[이 사]흘 뒤에 · 어[제 대]회 때」)은 그 낱말이 아니다.
+    private func event(_ pattern: String, in t: String, raw: String) -> Range<String.Index>? {
+        var at = t.startIndex
+        while let r = Rx.next(t, pattern, from: at)?.range {
+            guard Rx.has(String(raw[SpanReader.unstripped(raw, r, in: t)]), p.acrossWords) else { return r }
+            at = r.upperBound
+        }
+        return nil
+    }
     /// 인생 사건 — 기준 사건(맥락의 사건) · 생년에서 셈하는 사건(태어남 · 학교의 처음과 끝 · 대입 시험 · 한 해 더 준비).
-    func lifeEvent(_ t: String, _ c: SpokenReading.Context) -> Life? {
+    func lifeEvent(_ t: String, raw: String, _ c: SpokenReading.Context) -> Life? {
         // 기준 사건 — 없으면 지어내지 않고 묻는다
         for (event, x) in words.atForms {
-            guard let m = Rx.first(t, x.pattern), case let (k, r)? = modifier(t, after: m.range) else { continue }
-            let who = String(t[..<m.range.lowerBound])
+            guard let at = self.event(x.pattern, in: t, raw: raw), case let (k, r)? = modifier(t, after: at) else { continue }
+            let who = String(t[..<at.lowerBound])
             guard !belongsToOther(who, shared: event.shared == true) else { continue }
             guard let a = anchors(event.key, c).min(by: { $0.start < $1.start }) else { return .ask(.needsAnchor, event.key, "lifeEvent", r) }
             let e = d(a.start)
@@ -317,7 +326,7 @@ extension SpanReader {
             return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: s.2, phrase: String(t[r]), reach: SpanReader.reach(k, e)), r)
         }
         // 대입 시험 = 고3 학년도의 11월(「끝나고」 = 시험 … 고3 학년도 끝)
-        if let m = Rx.first(t, p.examDay), mine(m.range), case let (k, r)? = modifier(t, after: m.range) {
+        if let at = event(p.examDay, in: t, raw: raw), mine(at), case let (k, r)? = modifier(t, after: at) {
             guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", r) }
             let y = b.y + 18
             var s: (D, D)
@@ -330,10 +339,10 @@ extension SpanReader {
             return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[r]), reach: SpanReader.reach(k, b.widen(DateMath.month(y, 11)))), r)
         }
         // 고3 다음 학년도
-        if let m = Rx.first(t, p.gapYear), mine(m.range) {
-            guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", m.range) }
+        if let at = event(p.gapYear, in: t, raw: raw), mine(at) {
+            guard let b = birth(c) else { return .ask(.needsBirth, nil, "lifeEvent", at) }
             let s = b.widen(SpanReader.schoolYear(b.y + 19))
-            return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[m.range])), m.range)
+            return .span(S(from: s.0, to: s.1, rule: "lifeEvent", soft: true, phrase: String(t[at])), at)
         }
         return nil
     }

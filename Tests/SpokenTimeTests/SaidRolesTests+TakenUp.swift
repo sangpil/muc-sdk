@@ -26,6 +26,8 @@ extension SaidRolesTests {
     @Test(arguments: [
         Said("작년 오늘, 그날 쪘던 떡을 어제 버렸다", "2040-10-09..2040-10-09 exact relative none"),
         Said("작년 봄, 그때 산 배를 어제 탔다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("작년 오늘, 그날 사진을 어제 봤다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("작년 봄, 그때 사진을 어제 봤다", "2040-10-09..2040-10-09 exact relative none"),
         Said("작년 오늘, 그날 떡을 쪘다", "2039-10-10..2039-10-10 exact relative none"),
         Said("작년 오늘, 그날은 떡을 쪘다", "2039-10-10..2039-10-10 exact relative none"),
         Said("작년 오늘, 그날처럼 떡을 쪘다", "2039-10-10..2039-10-10 exact relative none"),

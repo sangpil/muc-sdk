@@ -12,6 +12,7 @@ extension SaidBaseTests {
         Said("3월에 배를 샀는데 형은 두 달 먼저 샀다", "2040-01-01..2040-01-31 circa relative soft"),
         Said("작년에 섬에 들어갔다. 동생이 1년 먼저 들어갔다", "2038-01-01..2038-12-31 circa relative soft"),
         Said("어제 잔치가 있었는데 동생은 이틀 앞서 떠났다", "2040-10-07..2040-10-07 exact relative soft"),
+        Said("어제 배를 띄웠는데 동생도 이틀 먼저 띄웠다", "2040-10-07..2040-10-07 exact relative soft"),
         Said("11월 14일이 잔치인데 이틀 먼저 갈 거다", "2040-11-12..2040-11-12 exact relative soft", direction: .future),
         // 해를 밝힌 때는 말한 그대로다
         Said("2085년 3월 5일이 마감이었는데 사흘 먼저 냈다", "2085-03-02..2085-03-02 exact relative soft"),
@@ -25,6 +26,11 @@ extension SaidBaseTests {
         Said("어제 예정보다 이틀 먼저 왔다", "2040-10-09..2040-10-09 exact relative none"),
         Said("작년 가을에 배를 탔는데 예정일보다 2주 먼저 닿았다", "2039-09-01..2039-11-30 circa relative+season soft"),
         Said("마감이 9월 28일이었는데 한 시간 먼저 냈다", "2040-09-28..2040-09-28 exact absolute none"),
+        Said("3월에 배를 띄웠는데 예정보다는 두 달 먼저 띄웠다", "2040-03-01..2040-03-31 month absolute none"),
+        Said("3월에 떡집을 열었는데 계획보다도 두 달 먼저 열었다", "2040-03-01..2040-03-31 month absolute none"),
+        // 「일찍」은 예정에 견준 말이고, 풀이말이 이름씨여도 때가 그 임자가 아니면 그 날의 이름이 아니다
+        Said("3월에 아이를 낳았는데 아이가 2주 일찍 나왔다", "2040-03-01..2040-03-31 month absolute none"),
+        Said("3월에는 방학이라서 이틀 먼저 섬에 들어갔다", "2040-03-01..2040-03-31 month absolute none"),
     ])
     func earlierThanSomethingElse(_ x: Said) { x.check() }
 
@@ -46,6 +52,8 @@ extension SaidBaseTests {
         Said("방학하고 일주일 뒤에 섬에 갈 거다", "ask:noExpression", direction: .future),
         Said("계약하고 사흘 뒤에 배를 띄울 거다", "ask:noExpression", direction: .future),
         Said("시험 치고 이틀 뒤에 섬에 갈 거다", "ask:noExpression", direction: .future),
+        Said("그릇 주문 이틀 뒤에 올 거다", "ask:noExpression", direction: .future),
+        Said("그릇 주문 이틀 뒤에 할 거다", "2040-10-12..2040-10-12 exact relative none", direction: .future),
         Said("11월 14일에 방학하고 일주일 뒤에 섬에 갈 거다", "2040-11-19..2040-11-25 circa relative soft", direction: .future),
         Said("지금 회의하고 이틀 뒤에 그릇을 보낼게", "2040-10-12..2040-10-12 exact relative none", direction: .future),
         Said("친구하고 이틀 뒤에 만날 거다", "2040-10-12..2040-10-12 exact relative none", direction: .future),
