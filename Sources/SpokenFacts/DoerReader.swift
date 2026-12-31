@@ -103,7 +103,7 @@ struct DoerReader {
                 continue
             }
             // 「3만 원 납부하는 걸 잊어서 연체료 냈다」 — 낸 것은 말하지 않은 연체료다
-            if isUnreal(d) || d.act == .pay && Rx.has(text.lead(to: d.range.lowerBound, from: area.lowerBound), p.lateFee) { continue }
+            if isUnreal(d) || isLateFee(d, from: area.lowerBound) { continue }
             if isAsked(d) {
                 asked = asked ?? d
                 continue
@@ -195,5 +195,41 @@ struct DoerReader {
             who = last
         }
         return judge(d, who, receiver(before: i) ?? receiver(of: d, until: d.range.upperBound))
+    }
+}
+
+/// 임자를 찾는 걷기(`DoerWalk`)가 드는 것.
+extension DoerReader {
+    /// 풀이말에서 임자까지 거슬러 오며 지난 말.
+    struct Passed {
+        /// 이름씨를 꾸미는 일(「엄마가 준 용돈으로 샀다」의 준) · 달라고 한 말(「달라고」)은 하지 않은 일이다.
+        var via: Act?
+        /// 옮겨 말한 말(「생일이라고」) · 온 말(「놀러 와서」) · 이은 말(「사 주고」) · 까닭(「취직해서 · 친절해」).
+        var isQuoted = false, hasCome = false, isCarried = false, isCaused = false
+        /// 내가 빌려준 돈이라고 꾸민 말을 지났다(「지훈이가 내가 빌려준 3만 원 갚았다」).
+        var isLent = false
+        /// 고마운 까닭을 지났다(「밥 사 줘서 고맙다고」) · 쓸 곳을 시킨 말을 지났다(「책 사라며」).
+        var isThanked = false, isBid = false
+        /// 풀이말까지 사이에 금액과 꾸밈말만 섰다 · 그렇게 선 「…라고」를 지났다(「타고 가라고 2만 원 줬어」) — 건네며 한 말이다.
+        var isPlain = true, isSent = false
+        /// 사람이 하는 일로 꾸민 말(「하는 · 이사 간 · 먹을」)을 지났고 그 임자를 아직 만나지 않았다 — 자리나 때(「백화점에서 입을 옷」)를 지나면 그친다(`isDone` — 「작년에 연 가게에서」면 아니다).
+        var isDoing = false, isDone = false
+        /// 마디를 잇는 말을 지났다 · 쉼표나 남의 말을 듣고 한 까닭(「배고프다고 해서 · 춥다니까」)을 지났다 — 그 너머의 임자는 건넨 사람이 아니다.
+        var isJoined = false, isCut = false
+        /// 풀이말까지 사이에 끝난 마디의 끝 — 「…서」 · 「…길래」 · 「…니까 · …데 · …지만」 · 「끝나고 · 졸업하고」 · 「서」 없이 이은 말. 「고마워서 · 미안해서」는 치지 않는다.
+        var isSince = false, isSighted = false, isLoose = false
+        /// 돈을 받을 만한 그 사람의 일이나(「생일인데 · 결혼하는데 · 아프니까」) 그들끼리 하라는 말을(「지들끼리 먹으라고」) 지났다 — 그 일의 임자는 받는 쪽이다.
+        var isNews = false
+        /// 그 사람의 일을 때로 댄 마디(「군대 가기 전에 · 이사 간 뒤에 · 이사 가고」)를 지났다 — 손아래 사람의 것이면 그때 내가 줬는지 갈린다.
+        var isAround = false
+        /// 내가 듣거나 본 까닭(「급하다고 해서 · 조르길래」)을 지났다 — 그 까닭의 임자에게 내가 줬다.
+        var isHeard = false
+        var isClaused: Bool { isSince || isSighted || isLoose }
+        /// 바로 지난 낱말 · 풀이말까지 사이에 선, 임자를 앞에 둔 꾸미는 말(「부탁한 · 사 온」).
+        var next = "", modifier: String?
+    }
+    /// 남이 임자이면 그가 내게 건네거나 사 온 것으로 읽는 풀이말 — 「쥐여줬어」 · 「줬어」 · 「사 왔더라」.
+    struct Handing {
+        var isHandOver = false, isGiven = false, isBrought = false
     }
 }

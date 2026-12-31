@@ -134,13 +134,17 @@ struct PeopleReader {
     }
 
     /// 이름의 꼴 — 한글 둘에서 넷 · 이름이 아닌 낱말 목록 밖.
-    func isName(_ x: String) -> Bool { Rx.has(x, p.hangulName) && ![w.notName, w.notPerson, w.modifiers, w.kin].contains { $0.contains(x) } }
+    func isName(_ x: String) -> Bool { Self.isName(x, words) }
+    private static func isName(_ x: String, _ words: FactWords) -> Bool {
+        let w = words.people
+        return Rx.has(x, words.patterns.hangulName) && ![w.notName, w.notPerson, w.modifiers, w.kin].contains { $0.contains(x) }
+    }
 
     /// 성과 이름을 다 부른 꼴 — 세 글자이고 성씨로 열린다.
     private func isFullName(_ x: String) -> Bool { isName(x) && x.count == 3 && x.first.map(w.surnames.contains) ?? false }
 
     /// 성씨 · 끝 글자까지 이름다운 것 — 토씨가 사람을 가리키지 않는 자리에서만 본다.
-    func isLikelyName(_ x: String) -> Bool { !w.actions.contains(x) && looksLikeName(x) && !isTopic(x) }
+    func isLikelyName(_ x: String) -> Bool { !w.actions.contains(x) && Self.looksLikeName(x, words) && !isTopic(x) }
 
     /// 토씨 「은」을 붙이거나(「반은 형이 냈다」) 「는」을 줄여 붙인(「나머진 · 커핀」) 낱말인가 — 줄인 말은 벗긴 것이 이름이 아닌 낱말일 때만이다. 흔한 이름(「정은 · 영환」)은 아니다.
     private func isTopic(_ x: String) -> Bool {
@@ -156,8 +160,9 @@ struct PeopleReader {
     func isIntroducer(_ word: String) -> Bool { w.introducers.contains(Self.core(word, w)) }
 
     /// 일 이름(「지연 · 지원」)까지 아울러 이름다운 것.
-    private func looksLikeName(_ x: String) -> Bool {
-        guard isName(x), let first = x.first, let last = x.last, w.nameEnds.contains(last), !Rx.has(x, p.notGiven) else { return false }
+    static func looksLikeName(_ x: String, _ words: FactWords) -> Bool {
+        let w = words.people
+        guard isName(x, words), let first = x.first, let last = x.last, w.nameEnds.contains(last), !Rx.has(x, words.patterns.notGiven) else { return false }
         if x.count == 3, !w.surnames.contains(first) { return false }
         if x.count == 4, !w.longSurnames.contains(String(x.prefix(2))) { return false }
         // 「오늘은 · 하루만」 — 이름이 아닌 낱말에 붙은 토씨. 「은」은 받침 뒤에만 붙는데 이름에서는 그 받침이 ㄴ · ㅇ 이다(「정은 · 선은」)

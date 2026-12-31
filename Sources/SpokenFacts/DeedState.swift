@@ -3,18 +3,33 @@ import SpokenBase
 
 /// 말한 일이 일어났는지 — 아직 안 한 것 · 묻는 것 · 돌려받아 뒤집힌 것.
 extension DoerReader {
-    /// 아직 하지 않은 일인가(「내기 전에 · 갚으려고 · 받았어야 했는데 · 내야 되는데 · 내는 걸 깜빡」).
+    /// 아직 하지 않은 일인가(「내기 전에 · 갚으려고 · 빌려줄까 말까 · 받았어야 했는데 · 내야 되는데 · 내는 걸 깜빡 · 납부를 깜빡」).
     func isUnreal(_ d: Deed) -> Bool {
         let after = text.after(d.range.upperBound)
         guard d.act != .idle else { return false }
-        return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || Rx.has(text.after(d.at), p.mustDo) || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
+        return Rx.has(after, p.unreal) || Rx.has(after, p.forgotTo) || [p.mustDo, p.mayDo].contains { Rx.has(text.after(d.at), $0) } || Rx.has(text.after(d.at), p.andThen) && Rx.has(Rx.strip(after), p.unreal)
     }
 
-    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다」) — 움직였는지 갈린다. 같은 마디에서 까닭 · 자리를 물으면(「왜 샀는지 · 왜 냈어?」) 아니다.
+    /// 그 자리에서 하기로 한 일을 잊었나(「3만 원 납부를 깜빡해서」) — 그 금액은 움직이지 않았다.
+    func isForgotten(in area: Range<Int>) -> Bool { Rx.has(text[area], p.forgotten) && deed(in: area) == nil }
+
+    /// 잊어서 붙은 돈을 치른 일인가(「3만 원 납부를 깜빡해서 연체료 냈다」) — 말한 금액이 아니다.
+    func isLateFee(_ d: Deed, from: Int) -> Bool { d.act == .pay && Rx.has(text.lead(to: d.range.lowerBound, from: from), p.lateFee) }
+
+    /// 그 자리에서 치른 것이 잊어서 붙은 돈뿐인가.
+    func isOnlyLateFee(in area: Range<Int>) -> Bool { deeds.said(in: area).contains { isLateFee($0, from: area.lowerBound) } && deed(in: area) == nil }
+
+    /// 했는지 묻는 일인가(「냈었나 · 줬던가 · 보냈는지 모르겠다 · 언제 보냈지?」) — 움직였는지 갈린다. 같은 마디에서 까닭 · 자리를 물으면(「왜 샀는지 · 왜 냈어?」) 아니다.
     func isAsked(_ d: Deed) -> Bool {
         guard d.act.moves else { return false }
-        let after = text.after(d.at), front = before(d), from = Rx.all(front, p.clauseHead).last?.upperBound ?? front.startIndex
-        return isWeighed(d) || (Rx.has(after, p.questioned) || Rx.has(after, p.wondering)) && !Rx.has(String(front[from...]), p.askedWhy)
+        let after = text.after(d.at)
+        return isWeighed(d) || Rx.has(after, p.askedEnd) && Rx.has(text.lead(to: text.wordRange(d.at).lowerBound, from: 0), p.askedWhen) || (Rx.has(after, p.questioned) || Rx.has(after, p.wondering)) && !Rx.has(clause(before: d), p.askedWhy)
+    }
+
+    /// 그 일이 선 마디의 앞말.
+    private func clause(before d: Deed) -> String {
+        let front = before(d)
+        return String(front[(Rx.all(front, p.clauseHead).last?.upperBound ?? front.startIndex)...])
     }
 
     /// 할지 묻거나 망설이는 일인가(「갚아야 돼? · 내야 할까 · 결제할까 고민」) — 한 일이 아니다.

@@ -41,8 +41,8 @@ import SpokenBase
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 452)
-        #expect(w.gates.count == 36 && w.rewordings.count == 42 && w.lunarDays.count == 3)
+        #expect(patterns == 477)
+        #expect(w.gates.count == 38 && w.rewordings.count == 47 && w.lunarDays.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 14)
         #expect(lists == [3, 11, 9, 6])
@@ -56,11 +56,15 @@ import SpokenBase
     @Test func everyTimeWordCanDescribeANoun() {
         let w = Words.shared
         var words = (w.yearOffset + w.monthOffset + w.dayOffset).map(\.word) + w.weekOffset.keys.map { $0 + " 주" }
-        words += w.nativeDays.map { $0.word + " 전" } + ["세 달 전", "2년 전", "2033년", "5월", "지난 금요일", "작년 봄", "20일"]
-        for word in words {
+        words += w.nativeDays.map { $0.word + " 전" } + ["세 달 전", "2년 전", "2033년", "5월", "지난 금요일", "작년 봄"]
+        let ahead = Set((w.yearOffset + w.monthOffset + w.dayOffset).filter { $0.value > 0 }.map(\.word) + w.weekOffset.filter { $0.value > 0 }.keys.map { $0 + " 주" })
+        // 달 없이 말한 날은 앞의 일이 있어야 때다
+        for word in words + ["20일"] {
             let got = said("\(word)에 산 책을 오늘 읽었다")
             #expect(got == "2040-10-10..2040-10-10 exact relative none", "\(word) → \(got)")
-            #expect(word == "20일" || said("\(word)에 책을 읽었다") != "ask:noExpression", "\(word) — 홀로 서면 때로 읽지 않는 낱말이다")   // 달 없이 말한 날은 앞의 일이 있어야 때다
+            // 앞날의 낱말은 앞일 풀이말에, 나머지는 지난 풀이말에 걸려 홀로도 때다
+            let alone = ahead.contains(word) ? said("\(word)에 책을 읽을 거다", direction: .future) : said("\(word)에 책을 읽었다")
+            #expect(word == "20일" || !alone.hasPrefix("ask"), "\(word) — 홀로 서면 때로 읽지 않는 낱말이다")
         }
     }
 

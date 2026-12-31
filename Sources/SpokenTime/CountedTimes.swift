@@ -28,6 +28,14 @@ extension SpanReader {
         }
         return out
     }
+    /// 문장의 남은 글 `rest` 에 지난 일의 때를 따로 말했는가 — 날을 낼 수 없는 앞 거리(「며칠 전에」)도 때다.
+    func saysPastTime(after rest: Substring, now: Date) -> Bool {
+        let near = tail(rest).text, unread = SpanReader.ends(near, Rx.all(near, p.agoUnread))
+        return (saidTimes(near, now: now).filter { $0.from <= d(now) }.compactMap { $0.parts.last?.upperBound } + unread).contains { end in
+            let after = String(near.dropFirst(end))
+            return !belongsToNoun(after) && saysPast(after: after[...])
+        }
+    }
     /// 글에서 읽은 때들(차례 없이) — 되풀이에 붙은 때(「매년 3월에 · 토요일마다」)는 아니다. 두 때의 말이 하나로 묶였는데 사이에 일이 서면(「작년 가을에 이사했고 1월에 취직했다」) 그 일의 뒤에서 나눠 읽는다.
     private func mentions(_ text: String, now: Date) -> [Said] {
         var body = SpanReader.blanked(SpanReader.blanked(SpanReader.splitSino(text, p), p.habitTime), p.vagueUnit), found: [Said] = []
@@ -100,6 +108,9 @@ extension SpanReader {
     /// 되돌아오는 차례 — 해마다 오는 구간 · 달마다 오는 날 · 주마다 오는 요일(월요일이 0)과 그 날 수.
     enum Turn { case year(D, D), month(Int), week(Int, days: Int) }
 
+    /// 요일이 되돌아오는 차례 — `weekday` 는 낱말 표의 요일 번호이고 없으면 주말이다.
+    static func weekly(_ weekday: Int?) -> Turn { weekday.map { .week(($0 + 5) % 7, days: 1) } ?? .week(5, days: 2) }
+
     /// 해 없이 말한 때가 되돌아오는 차례 — 기준 해에 없어 굴러간 「2월 29일」은 말한 날로 되돌린다.
     func yearly(_ s: S) -> Turn {
         guard s.from == s.to, let said = Rx.ints(Rx.strip(s.phrase), p.monthDay), said.count == 2, (said[0], said[1]) != (s.from.m, s.from.d), DayReader.isMonthDay(said[0], said[1]) else { return .year(s.from, s.to) }
@@ -122,9 +133,9 @@ extension SpanReader {
                 guard let day = Int(said) else { continue }
                 turn = .month(day)
             } else if let k = word(2).flatMap({ words.weekday[$0] }) {
-                turn = .week((k + 5) % 7, days: 1)
+                turn = SpanReader.weekly(k)
             } else if word(3) != nil {
-                turn = .week(5, days: 2)
+                turn = SpanReader.weekly(nil)
             } else {
                 turn = .year(D(n.y, 10, 1), D(n.y, 12, 31))
             }

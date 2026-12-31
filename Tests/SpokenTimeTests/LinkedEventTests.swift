@@ -40,6 +40,12 @@ private func settings(_ f: Family) -> [(head: String, context: SpokenReading.Con
 }
 
 @Suite struct LinkedEventTests {
+    /// 때와 함께 말한 사건은 그 때의 것이다 — 달에 「달」이 붙어도(「5월달에」) 기록의 이사에서 세지 않는다.
+    @Test(arguments: ["작년 5월에 이사했고 두 달 뒤에 취직했다", "작년 5월달에 이사했고 두 달 뒤에 취직했다", "작년 5월달에 이사하고 두 달 뒤에 취직했다"])
+    func aSaidMonthDatesTheEvent(_ sentence: String) {
+        #expect(told(sentence, context: lived) == "2095-07-01..2095-07-31 circa relative soft", "\(sentence)")
+    }
+
     @Test(arguments: families)
     fileprivate func aPastLinkReadsAsThePresentLink(_ f: Family) {
         for (head, context) in settings(f) {

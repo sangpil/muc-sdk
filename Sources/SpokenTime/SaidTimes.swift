@@ -7,7 +7,7 @@ import SpokenBase
 //     제 해를 저마다 말한 고름은 고름 말에서 갈라 읽는다(`chosen` — 말한 차례 · 방향과 상관없이) · 달력 물결은 「A부터 B까지」(`tilde`).
 //   견줌      : 때에 붙은 「보다 · 에 비해 · 와 비교하면」 앞의 때는 가린다(`compared` — 문장을 읽기 전에).
 //   그 밖의 둘: 때마다 맡은 일을 정하고(`SaidRoles.swift`) 이 글의 일의 때를 고른다(`SaidChoice.swift`). 고를 수 없으면 묻는다(`conflict` + 후보 · 문장에 나온 차례).
-//   날을 낼 수 없는 때(「며칠 전에」 · 날을 모르는 센 토막)도 때다 — 그 일의 때면 앞에 선 이름씨의 때를 대신 내지 않고 묻는다.
+//   날을 낼 수 없는 때(「며칠 전에」 · 날을 모르는 센 토막 · 홀로 선 요일 「금요일에」)도 때다 — 그 일의 때면 앞에 선 이름씨의 때를 대신 내지 않고 묻는다.
 //   해 없는 계절(지난 일을 읽을 때)과 달 없이 말한 날 · 연말은 앞의 일 뒤에 섰을 때만 때다(`later`).
 //   「결혼하고 나서 · 결혼 전」은 그 뒤 · 앞 전부와 겹치는 것으로 본다(`S.reach`).
 
@@ -26,10 +26,11 @@ extension SpanReader {
         var merged = false
         /// 앞에 말한 때 뒤에서만 때가 되는 말(「9일에 · 연말에 · 가을에」)이 되돌아오는 차례.
         var turn: Turn?
-        /// 때의 출처 — 말한 그대로 · 앞의 일에서 센 때(`carried` = 그 일의 때를 이 글에 말했다) · 날을 모르는 센 토막 · 풀이말이 된 길이(「판 지 두 해 됐다」).
-        enum Source: Equatable { case said, counted(carried: Bool), lost, length }
+        /// 때의 출처 — 말한 그대로 · 앞의 일에서 센 때(`carried` = 그 일의 때를 이 글에 말했다) · 날을 모르는 센 토막 · 풀이말이 된 길이(「판 지 두 해 됐다」) · 어느 주인지 모르는 요일 · 주말.
+        enum Source: Equatable { case said, counted(carried: Bool), lost, length, weekday }
         var isCounted: Bool { if case .counted = source { true } else { false } }
         var isLost: Bool { source == .lost || source == .length }
+        var isWeekday: Bool { source == .weekday }
         /// 기록의 사건에서 센 때인가(「결혼하고 · 수능 끝나고」).
         var isEvent: Bool { life && s?.rule == "lifeEvent" }
         var lo: Int { parts.first!.lowerBound }
@@ -210,11 +211,14 @@ extension SpanReader {
         let valued = drawn.list.filter { $0.s != nil }
         var said = drawn.list.filter { $0.s != nil || $0.needsBirth || $0.isCounted } + unread(raw, besides: drawn.list)
         guard said.count < SpanReader.most else { return nil }   // 때가 여섯 넘게 선 글은 가르지 않는다(길이에 비례하는 만큼만 일한다)
+        said += loneDays(raw, besides: drawn.list + said)
         // 기준 사건을 몰라 고르는 데 들지 않는 말의 자리
         let unknown = drawn.list.filter { $0.s == nil && !$0.needsBirth && !$0.isCounted }.flatMap(\.mask)
         guard let first = valued.first(where: { !$0.life }) ?? valued.first else {
-            return said.count > 1 && !isChosen ? chooseByRole(said, order: said, unknown: unknown, raw, now: now, context: context) : nil
+            return said.count > 1 && !isChosen ? chooseByRole(said.sorted { $0.lo < $1.lo }, order: said, unknown: unknown, raw, now: now, context: context) : nil
         }
+        // 앞의 때와 고른 요일(「내일 아니면 화요일에」)은 그 때 곁의 날로 읽는다
+        if said.contains(where: \.isWeekday), let at = choiceAfter(first, raw, now: now)?.2 { said.removeAll { $0.isWeekday && $0.lo == at } }
         // 흩어진 토막이 있거나 계절이 선 글만 고름 말에서 갈라 본다
         let pair = valued.contains { $0.parts.count > 1 } || Rx.has(raw, p.seasonWord) ? chosen(raw, now: now, context: context) : nil
         if valued.count == 1, pair == nil {
@@ -229,7 +233,7 @@ extension SpanReader {
         if let pair, pair.count > 2, !zip(pair, pair.dropFirst()).contains(where: { a, b in SpanReader.touch(a.s!, b.s!) }) { return conflict(pair, pair, raw, now: now) }
         let ms = merged(pair ?? separated(said, raw, now: now, context: context), raw, now: now, context: context)
         if let split = ms.split { return split }
-        let list = isChosen || pair != nil ? ms.list : ms.list + later(raw, besides: ms.list, now: now)
+        let list = isChosen || pair != nil ? ms.list : ms.list + later(raw, besides: ms.list.filter { !$0.isWeekday }, now: now)
         guard list.count == 1, let m = list.first else {
             let order = pair ?? said
             guard !isChosen else { return front(list, order: order).flatMap { m in m.merged ? m.s.map { .span(finish($0)) } : nil } }
@@ -253,7 +257,17 @@ extension SpanReader {
         }
         // 날짜와 연말은 앞에 말한 때에서 놓은 날을 든다 — 놓지 못하면 때가 아니다. 지난 일인데 놓은 날이 아직 오지 않았으면 고르는 손이 묻는다
         for x in smallDates(body, now: now) where free(x.at) {
-            guard let known = ms.last(where: { $0.hi <= x.at && !$0.life })?.s, let s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
+            guard let front = ms.last(where: { $0.hi <= x.at && !$0.life }), let known = front.s, var s = SpanReader.next(x.time, x.turn, after: onward(known, now: now)) else { continue }
+            if isExcepted(front, before: x.at, raw) {
+                // 해 없이 뺀 날이면 「8월 21일에」를 말한 것과 같다 — 뺀 날이 지났어도 남은 날은 올해의 것일 수 있다
+                let own = known.bare ? absRel("\(known.from.m)" + words.monthUnit + " \(s.from.d)" + words.dayUnit, now: now) : s
+                // 뺀 날보다 이른 날(「8월 28일 말고 5일에」)은 그 달의 것인지 다음 달의 것인지, 달을 뺐으면(「8월 말고 21일에」) 어느 달의 것인지, 지난 일인데 아직 오지 않은 날이면 어느 해의 것인지 모른다
+                guard s.from.m == known.from.m, known.from == known.to, let own, direction == .future || own.from <= d(now) || !saysPast(SpanReader.slice(raw, (x.time.parts.last?.upperBound ?? x.at)..<raw.count)) else {
+                    out.append(Mention(s: nil, parts: s.parts, mask: s.parts, life: false, source: .lost))
+                    continue
+                }
+                (s.from, s.to) = (own.from, own.to)
+            }
             out.append(Mention(s: s, parts: s.parts, mask: s.parts, life: false, merged: true, turn: x.turn))
         }
         return out
@@ -287,6 +301,20 @@ extension SpanReader {
             .map { Mention(s: nil, parts: [$0], mask: [$0], life: false, source: $1) }
     }
 
+    /// 어느 주인지 말하지 않은 요일 · 주말(「금요일에 · 주말엔」) — 날짜로 읽지 않지만 그 일의 때는 따로 있다. 되풀이(「토요일마다」)와 다른 때의 낱말(「지난주 금요일」)은 아니다.
+    private func loneDays(_ raw: String, besides ms: [Mention]) -> [Mention] {
+        guard words.may("loneDay", raw) else { return [] }
+        let body = SpanReader.blanked(raw, p.habitTime)
+        var out: [Mention] = [], at = body.startIndex
+        while out.count < SpanReader.most, let m = Rx.next(body, p.loneDay, from: at) {
+            at = m.range.upperBound
+            let spot = SpanReader.offsets(body, m.range), day = m.g[0].flatMap { words.weekday[String(body[$0])] }
+            guard !ms.contains(where: { $0.mask.contains { $0.overlaps(spot) } }) else { continue }
+            out.append(Mention(s: nil, parts: [spot], mask: [spot], life: false, source: .weekday, turn: SpanReader.weekly(day)))
+        }
+        return out
+    }
+
     /// 맞닿거나 겹치는가.
     static func touch(_ a: S, _ b: S) -> Bool {
         let (early, late) = a.from <= b.from ? (a, b) : (b, a)
@@ -304,7 +332,7 @@ extension SpanReader {
         let c = Array(raw)
         if m.lo > 0, c[m.lo - 1].isLetter { return false }
         let after = SpanReader.slice(raw, m.hi..<raw.count)
-        guard Rx.has(after, p.timeEnd), !Rx.has(after, p.comparing) else { return false }
+        guard Rx.has(after, p.timeEnd) || Rx.has(after, p.timeCompound), !Rx.has(after, p.comparing) else { return false }
         if m.life, Rx.has(after, p.innerMonth) { return true }
         if m.life, let s = m.s, ["age", "grade"].contains(s.rule), !Rx.has(after, p.ageTime), !s.phrase.contains(words.monthUnit) { return false }
         return marked(m, raw)

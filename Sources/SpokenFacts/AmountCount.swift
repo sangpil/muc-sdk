@@ -28,13 +28,13 @@ extension RoleReader {
         let each = Self.size(rate.g[0]) ?? 1, again = rounds(k)
         // 값의 단위를 말한 자리(「100g에」)는 센 것이 아니다
         let from = around(k), at = said[k].amount.range.lowerBound
-        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)]
+        let front = text[from.lowerBound..<max(from.lowerBound, at - lead[rate.range.lowerBound...].count)], priced = words(front).last.flatMap(pricedGoods)
         let others = front + " " + text[at..<max(at, from.upperBound)], told = front.count + 1 + said[k].amount.range.count
         let found = Rx.all(others, p.quantity).compactMap { r -> (amount: Double, family: String, isUsed: Bool)? in
             guard let g = Rx.groups(String(others[r]), p.quantity), let m = measure(g[1]), let n = Self.size(g[0]) else { return nil }
             let rest = String(others[r.upperBound...]), before = String(others[..<r.lowerBound])
             let isUsed = again.map(Double.init) == n ? isUsed(rest, m) : Rx.has(rest, p.usedAfter)
-            return (n * m.size, m.family, isUsed && !isOtherStock(front, before.count < told ? before : String(before.dropFirst(told).drop(while: Hangul.isWord))))
+            return (n * m.size, m.family, isUsed && !isApart(words(before.count < told ? before : String(before.dropFirst(told).drop(while: Hangul.isWord))), from: priced))
         }
         let isShared = Rx.has(others, p.manyHands)
         // 「주차비 한 시간에 3천 원 냈어」 — 센 것이 없으면 「…에」의 값은 말한 그대로 치른 값일 수 있다
@@ -45,26 +45,14 @@ extension RoleReader {
         return .times(one.amount / (each * per.size))
     }
 
+    /// 번 때를 말하지 않은 품삯인가(「일당 10만 원인데 사흘 못 벌었다 · 시급이 만 원인데 세 시간 놀았어」) — 따로 말했거나(「사흘 벌었고 이틀은 못 벌었다」) 이미 받은 돈이면(「일당 10만 원 받고 하루 쉬었다」) 아니다.
+    func isUnearned(_ k: Int) -> Bool {
+        let lead = lead(k), rest = text[said[k].rest]
+        return (Rx.has(lead, p.dayRate) && Rx.has(rest, p.missedDays) || Rx.has(lead, p.wageLead) && !Rx.has(rest, p.wagePaid) && Rx.has(rest, p.offWork)) && !Rx.has(rest, p.workedDays)
+    }
+
     /// 잰 수 뒤의 말이 그만큼 사거나 썼다는 말인가 — 때는 사이에 낱말이 서도 된다(「세 시간 동안 차를 세워 뒀다」 — 「세 시간 동안 고민했다」는 아니다).
     func isUsed(_ rest: String, _ measure: FactWords.Measure?) -> Bool { Rx.has(rest, p.usedAfter) || measure?.wage != nil && Rx.has(rest, p.usedLong) }
-
-    /// 값을 매긴 것과 다른 것을 쟀나(「휘발유는 리터당 1,700원이고 경유 30리터 넣었어」) — `front` 는 값의 단위 앞의 글, `before` 는 잰 수 앞의 글이다(값보다 뒤에서 쟀으면 값과 그 수의 사이).
-    private func isOtherStock(_ front: String, _ before: String) -> Bool {
-        let near = words(before)
-        // 「휘발유를 평소처럼 30리터」 — 수 바로 앞이 잰 것의 이름이 아니면 「…을」로 댄 것을 본다
-        guard let name = words(front).last, let other = near.last(where: { stock($0) != nil && ($0 == near.last || Rx.has($0, p.stockTold)) }) else { return false }
-        return isOtherStock(name, than: other)
-    }
-
-    /// 이름을 아는 두 물건이 서로 딴것인가 — 모르는 말이 끼었으면 아니다. 갈래와 그 안의 것(「기름 · 휘발유」)은 같은 것일 수 있다.
-    func isOtherStock(_ one: String, than other: String) -> Bool {
-        guard let one = stock(one), let other = stock(other), one != other else { return false }
-        // 「방울토마토」는 「토마토」다 — 한 글자 이름은 끝이 같아도 딴것이다(「양파 · 파」)
-        return ![(one, other), (other, one)].contains { $1.count > 1 && $0.hasSuffix($1) || Rx.has($0 + " " + $1, p.sameStock) }
-    }
-
-    /// 물건의 이름으로 아는 낱말의 토씨를 뗀 말 — 모르는 말이면 nil.
-    private func stock(_ word: String) -> String? { Rx.groups(word, p.stockName)?.first }
 
     /// 금액을 말한 문장 — 긴 문장에서도 금액마다 드는 품이 같도록 금액에서 `reach` 의 두세 배 안만 본다.
     func around(_ k: Int) -> Range<Int> {
@@ -120,8 +108,8 @@ extension RoleReader {
         return Self.product(Self.count(heads) ?? 1, turns)
     }
 
-    /// 말한 수(「세 · 3」) — 수가 아니면 nil.
-    static func count(_ said: String) -> Int? { NumberWords.shared.native(Rx.strip(said)) ?? Int(said) }
+    /// 말한 수(「세 · 3 · 1,500」) — 수가 아니면 nil.
+    static func count(_ said: String) -> Int? { NumberWords.shared.native(Rx.strip(said)) ?? Int(said.filter { $0 != "," }) }
 
     /// 잰 크기(「1,500 · 1.5 · 두 · 백」) — 수가 아니면 nil.
     static func size(_ said: String) -> Double? {
@@ -138,8 +126,14 @@ extension RoleReader {
     /// 저마다의 값을 받는 이들인지 함께 준 이가 낀 것인지 갈리나(「할머니랑 할아버지 용돈 10만 원씩 드렸다 · 언니랑 할머니 용돈 10만 원씩 드렸다」).
     func isEitherWay(_ k: Int) -> Bool { Rx.has(after(k), p.each) && PeopleReader(lead(k), words: text.words).owners()?.isJoined ?? false }
 
-    /// 저마다의 값을 준 사람의 수(「할머니 할아버지가 5만 원씩 줬다」) — 혼자 줬으면 nil.
-    func givers(_ k: Int) -> Int? { Rx.has(after(k), p.each) ? PeopleReader(lead(k), words: text.words).givers() : nil }
+    /// 저마다의 값을 준 사람의 수(「할머니 할아버지가 5만 원씩 줬다 · 친구 둘이 만 원씩 줬다」) — 혼자 줬으면 nil.
+    func givers(_ k: Int) -> Int? {
+        guard Rx.has(after(k), p.each) else { return nil }
+        let lead = lead(k)
+        // 「친구 둘이 싸워서 엄마가 만 원씩 줬다」 — 수와 금액 사이에 딴 일이나 딴 사람이 서면 그들이 준 것이 아니다
+        if let told = Rx.all(lead, p.headTold).last, !words(String(lead[told.upperBound...])).contains(where: { Rx.has($0, p.clauseEnd) || Rx.has($0, p.joins) || PeopleReader.isPerson($0, text.words.people) }), case .theirs(let n, _)? = Headcount(endOf: String(lead[..<told.upperBound]), words: text.words) { return n }
+        return PeopleReader(lead, words: text.words).givers()
+    }
 
     /// 하나의 값을 말하고 바로 뒤에서 같은 단위로 센 수(「양파 한 망 5천 원 두 망 · 1인분 4천 원 3인분 · 1회 만 5천 원 여덟 번」).
     /// 사이에 이은 말이 있어도 단위가 같으면 센다(「1개에 3천 원인데 2개 샀다 · 한 시간에 만 원이라 세 시간 놀았다」).

@@ -37,6 +37,9 @@ import Testing
             // 풀어 쓴 글(NFD)도 같은 답이다
             let loose = s.decomposedStringWithCanonicalMapping
             #expect(SpokenMoney.amount(loose) == amount && SpokenMoney.direction(loose) == direction && SpokenMoney.isMine(loose) == isMine && SpokenPeople.names(loose) == names, "\(s.debugDescription)")
+            // 두 칸 띄어 쓴 글도 같은 답이다
+            let wide = s.replacingOccurrences(of: " ", with: "  ")
+            #expect(SpokenMoney.amount(wide) == amount && SpokenMoney.direction(wide) == direction && SpokenMoney.isMine(wide) == isMine && SpokenMoney.cadence(wide) == SpokenMoney.cadence(s), "\(s.debugDescription)")
         }
         // 토막 천 개를 이은 긴 글
         let long = (0..<1_000).map { _ in Self.bits.randomElement(using: &dice)! }.joined(separator: " ")

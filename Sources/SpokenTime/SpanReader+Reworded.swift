@@ -3,10 +3,12 @@ import SpokenBase
 
 // 다르게 적은 때 — 읽기 앞에 한 번, 읽개가 아는 꼴로 바꾼 글을 낸다. 낱말과 꼴은 자원의 표 `rewordings` 에만 더한다(앞 줄이 바꾼 글을 뒤 줄이 이어 본다).
 //   글자만 다른 말     : 「이달 · 내일모레 · 어젯밤 · 올 초 · 담주 · 토욜」 = 「이번 달 · 모레 · 어제 · 올해 초 · 다음 주 · 토요일」
-//   수를 글로 적은 말   : 「이천팔십년 삼월 오일 · 2080/3/5」 = 「2080년 3월 5일」 · 「백 일 뒤」 = 「100일 뒤」
+//   수를 글로 적은 말   : 「이천팔십년 삼월 오일 · 2080/3/5」 = 「2080년 3월 5일」 · 「백 일 뒤」 = 「100일 뒤」. 띄어 받아쓴 것(「이천팔십 년 삼 월 오 일」)도 같다 —
+//                         한 글자 날은 달도 띄어 적었을 때만이다(「구월 이 일에 매달렸다」는 일이다).
 //   정한 날            : 「작년 어린이날 · 한글날에」 = 그 달과 날. 양력으로 정해진 날만이고(표 `fixedDays`), 음력 명절은 해마다 날이 달라 「지난 추석」을 그 해까지만 안다(표 `lunarDays`).
 //   오늘을 알아야 하는 말 : 「연초 · 월말 · 두 시간 전 · 아까」 = 「올해 초 · 지난달 말 · 오늘」. 앞에 다른 때를 말했으면 그 때의 것이라 그대로 두고, 시각의 거리는 셀 일이 앞에 섰으면(「공연 30분 전」) 그대로 둔다.
-//   앞일의 「다음 해」    : 앞에 셀 때도 셀 일(「결혼한 다음 해」)도 말하지 않았으면 「내년」이다.
+//   앞일의 「다음 해」    : 앞에 셀 때도 셀 일(「결혼한 다음 해」)도 말하지 않았으면 「내년」이다. 「사흘 있다가 · 한 달만 있으면」도 그때만 「사흘 뒤에 · 한 달 뒤에」고,
+//                         어디에 머문 길이면(「제주에 사흘 있다가」) 언제부터인지 모른다.
 //   때가 아닌 말        : 「내일모레면 마흔 · 내일은 없다 · 20대 3 완승」은 가름 글자로.
 //   바꾼 낱말과 말한 낱말은 `renamed` 에 들어 `phrase` 에는 말한 글자를 낸다.
 
@@ -48,6 +50,7 @@ extension SpanReader {
         case .part: return now.flatMap { yearOrMonthPart(g, before: before, now: $0) }
         case .hours: return now.flatMap { hours(g, most: row.most, before: before, after: after, now: $0) }
         case .nextYear: return now.flatMap { isFromNow(before, after, now: $0) ? row.read : nil }
+        case .later: return now.flatMap { isFromNow(before, after, now: $0) && Rx.has(String(before.suffix(SpanReader.near)), p.freeLead) ? row.read.flatMap { filled($0, g) } : nil }
         }
     }
 
