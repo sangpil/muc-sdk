@@ -61,7 +61,7 @@ extension SaidRolesTests {
     ])
     func aDayWordAgainstItsWeekdayIsAsked(_ x: Said) { x.check() }
 
-    /// 요일이 걸릴 다른 말이 있으면(까닭 마디 · 꾸밈말 · 옮긴 말 · 할지 · 해야 할 일) 날 낱말이 그 일의 때다 — 꾸밈말을 못 알아봐도, 요일이 앞에 서도 같다.
+    /// 요일이 걸릴 다른 말이 있으면(까닭 마디 · 꾸밈말 · 옮긴 말 · 할지 · 해야 하는 것) 날 낱말이 그 일의 때다 — 꾸밈말을 못 알아봐도, 요일이 앞에 서도 같다.
     @Test(arguments: [
         Said("어제 토요일에 잔치라 떡을 쪘다", "2040-10-09..2040-10-09 exact relative none"),
         Said("어제 토요일에 떠나기 전에 동무를 만났다", "2040-10-09..2040-10-09 exact relative none"),

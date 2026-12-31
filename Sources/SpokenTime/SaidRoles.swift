@@ -227,7 +227,7 @@ extension SpanReader {
     ///   앞일의 말끝은 이미 시작해 이어 갈 일(「어제부터 사흘 동안 청소해야 한다 · 지난주부터 걸어 다닐 거다」)만 아니다 — 「어제부터 아파서 병원에 가야 한다」의 어제는 아픈 때다.
     private func isThen(_ x: Stand, in c: Clause) -> Bool {
         guard !x.isFree else { return false }
-        // 견주거나(「작년만큼만 열리면 좋겠다」) 말에 올린 때(「작년을 잊지 않을 거다」)는 앞으로 할 일의 때가 아니다 — 지난 말끝이면 그 때를 말한 것이다(「시험이 다음 주 같았다 · 다음 주를 비워 뒀다」)
+        // 견주거나(「작년만큼만 열리면 좋겠다」) 말에 올린 때(「작년을 잊지 않을 거다」)는 앞일의 때가 아니다 — 지난 말끝이면 그 때를 말한 것이다(「시험이 다음 주 같았다 · 다음 주를 비워 뒀다」)
         guard x.isDeed else { return x.tense == .ahead || x.tense == .present && Rx.has(rest(x.time, in: c).tail, p.likeTime) }
         guard x.verb >= 0, x.tense != .present else { return false }
         let end = c.spots[x.verb].upperBound, at = min(x.time.mask.last!.upperBound, end), near = c.text(at..<end)
@@ -247,7 +247,7 @@ extension SpanReader {
         if Rx.has(said[k], p.adverbWord) { return !Rx.has(said[k], p.soThat) }
         return adnominal(said, k) == nil && (Rx.has(said[k], p.plainPart) || Rx.has(said[k], p.bareNoun) && ![4, 8].contains(SpanReader.coda(said[k][...])))
     }
-    /// 낱말 `k` 가 묻거나 정할 일인가(「뭐 할지 정했다 · 누가 오는지 물었다」) — 「가지 않았다」는 아니다.
+    /// 낱말 `k` 가 묻거나 정할 것인가(「뭐 할지 정했다 · 누가 오는지 물었다」) — 「가지 않았다」는 아니다.
     private func wonders(_ said: [String], _ k: Int) -> Bool {
         guard k + 1 < said.count else { return false }
         let pair = said[k] + " " + said[k + 1]
@@ -299,7 +299,7 @@ extension SpanReader {
         let own = inner.first { c.covers($0.time, k) && $0.inner == nil && !(apart(m, $0.time) ?? true) }
         return own.map { Stand(time: m, duty: $0.duty, verb: $0.verb) } ?? Stand(time: m, verb: k)
     }
-    /// 낱말 `k` 가 할지 말지 · 해야 할 일 · 옮긴 말인가(「토요일에 뭐 할지 정했다 · 금요일까지 내야 하는 보고서를 썼다 · 일요일엔 온다고 했다」) — 앞의 요일은 그 일의 것이고 글의 일의 때가 아니다.
+    /// 낱말 `k` 가 할지 말지 · 해야 하는 것 · 옮긴 말인가(「토요일에 뭐 할지 정했다 · 금요일까지 내야 하는 보고서를 썼다 · 일요일엔 온다고 했다」) — 앞의 요일은 그 일의 것이고 글의 일의 때가 아니다.
     private func isToBeDone(_ c: Clause, _ k: Int) -> Bool {
         wonders(c.said, k) || tells(c.said, k) || Rx.has(c.said[k] + " " + c.word(k + 1), p.mustBe)
     }

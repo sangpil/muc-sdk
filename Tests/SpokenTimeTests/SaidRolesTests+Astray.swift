@@ -116,7 +116,7 @@ extension SaidRolesTests {
     ])
     func aPastTimeWhileReadingAhead(_ x: Said) { x.check() }
 
-    /// 견주거나 말에 올린 지난 때는 앞으로 할 일의 때가 아니라 묻는다 — 지난 말끝이면 그 때를 말한 것이다.
+    /// 견주거나 말에 올린 지난 때는 앞일의 때가 아니라 묻는다 — 지난 말끝이면 그 때를 말한 것이다.
     @Test(arguments: [
         Said("감이 작년만큼만 열리면 좋겠다", "ask:noExpression", direction: .future),
         Said("작년처럼 배를 탈 거다", "ask:noExpression", direction: .future),
