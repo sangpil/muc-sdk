@@ -22,6 +22,9 @@ extension SaidRolesTests {
         Said("내일은 눈이 많이 내렸다", "ask:noExpression"),
         Said("내일은 못 잤다", "ask:noExpression"),
         Said("다음 주에는 섬이 더웠다", "ask:noExpression"),
+        Said("내일은 우리나라 배가 이겼다", "ask:noExpression"),
+        Said("내일은 할머니께서 오셨다", "ask:noExpression"),
+        Said("내일은 은지를 만났다", "ask:noExpression"),
         Said("지난주에 섬으로 옮길 거다", "ask:noExpression", direction: .future),
         Said("3일 전에 배를 탈 거다", "ask:noExpression", direction: .future),
         Said("작년에 배를 살 거다", "ask:noExpression", direction: .future),
@@ -53,6 +56,9 @@ extension SaidRolesTests {
         Said("다음 주에 동무가 와서 미리 청소했다", "2040-10-15..2040-10-21 month relative none"),
         Said("내일 일찍 떠나야 해서 일찍 잤다", "2040-10-11..2040-10-11 exact relative none"),
         Said("내일은 쉬고 싶었다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 늦지 않게 일찍 잤다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 누가 오는지 묻고 잤다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("다음 달에 회비가 내렸다", "2040-11-01..2040-11-30 month relative none"),
         Said("한 달 뒤에 갔으면 좋았을 텐데", "2040-11-01..2040-11-30 month relative none"),
     ])
     func anUpcomingTimeIsAlsoToldInThePast(_ x: Said) { x.check() }
@@ -62,12 +68,18 @@ extension SaidRolesTests {
         Said("어제부터 사흘 동안 배를 탈 거다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
         Said("지난달부터 시작해서 석 달 동안 배를 탈 거다", "2040-09-01..2040-09-30 month relative none", direction: .future),
         Said("어제부터 배를 타야 한다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
+        Said("지난주부터 매일 걸어 다닐 거다", "2040-10-01..2040-10-07 month relative none", direction: .future),
+        Said("어제부터 일찍 일어나서 뛸 거다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
+        Said("어제부터 떡을 먹고 나서 뛸 거다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
+        Said("어제부터 힘들어도 참을 거다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
         Said("아마 작년일 거다", "2039-01-01..2039-12-31 year relative none", direction: .future),
         Said("잔치는 작년이겠다", "2039-01-01..2039-12-31 year relative none", direction: .future),
         Said("지난주에 다쳐서 누워 있다", "2040-10-01..2040-10-07 month relative none", direction: .future),
         Said("2039년 3월에 결혼한다", "2039-03-01..2039-03-31 month absolute none", direction: .future),
         Said("지난주부터 아파서 내일 의원에 갈 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
         Said("어제부터 아파서 의원에 가야 한다", "ask:noExpression", direction: .future),
+        Said("어제부터 비가 와서 집에 있을 거다", "ask:noExpression", direction: .future),
+        Said("어제부터 잠이 안 와서 산에 갈 거다", "ask:noExpression", direction: .future),
         Said("어제 다쳐서 의원에 가야 한다", "ask:noExpression", direction: .future),
     ])
     func aPastTimeWhileReadingAhead(_ x: Said) { x.check() }

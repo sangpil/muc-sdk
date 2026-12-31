@@ -224,19 +224,21 @@ extension SpanReader {
     }
     /// 풀이말이 그 때에 일어난 일을 말하는가 — 앞날의 일도 지난 말끝으로 말한다(「다음 주에 휴가를 냈다 · 시험이 다음 주였다 · 내일은 온다고 들었다 · 다음 주부터 출근하게 됐다」). 그래서 지난 풀이말은 그 날 벌어졌다고밖에
     ///   읽을 수 없는 것(「결혼했다 · 추웠다 · 비가 왔다」)만이고, 앞날이 까닭이거나 그 앞의 일이면(「다음 주에 시험이라 공부했다 · 떠나기 전에 만났다」) 그것도 아니다. 모르는 풀이말은 말한 그대로 둔다.
-    ///   앞일의 말끝은 이미 시작해 이어 갈 일(「어제부터 사흘 동안 청소해야 한다」)만 아니다 — 「어제부터 아파서 병원에 가야 한다」의 어제는 아픈 때다.
+    ///   앞일의 말끝은 이미 시작해 이어 갈 일(「어제부터 사흘 동안 청소해야 한다 · 지난주부터 걸어 다닐 거다」)만 아니다 — 「어제부터 아파서 병원에 가야 한다」의 어제는 아픈 때다.
     private func isThen(_ x: Stand, in c: Clause) -> Bool {
         guard !x.isFree, x.tense != .present else { return false }
         guard x.isDeed, x.verb >= 0 else { return true }
         let end = c.spots[x.verb].upperBound, at = min(x.time.mask.last!.upperBound, end), near = c.text(at..<end)
-        if x.tense == .ahead { return !x.isSince || !Rx.has(c.word(x.verb), p.startWord) && spoken(near[...]) != .ahead }
+        if x.tense == .ahead { return !x.isSince || x.verb < c.last && Rx.has(near, p.ownState) }
         let start = min(c.spots.firstIndex { $0.lowerBound >= at } ?? x.verb, x.verb)
         return Rx.has(near, p.happened) && !Rx.has(near, p.forLater) && !(start..<x.verb).contains { tells(c.said, $0) || wonders(c.said, $0) }
     }
     /// 낱말 `k` 가 묻거나 정할 일인가(「뭐 할지 정했다 · 누가 오는지 물었다」) — 「가지 않았다」는 아니다.
     private func wonders(_ said: [String], _ k: Int) -> Bool {
-        guard k + 1 < said.count, let end = Rx.first(said[k], p.whetherEnd)?.range.lowerBound, !Rx.has(said[k] + " " + said[k + 1], p.notDone) else { return false }
-        return [4, 8].contains(SpanReader.coda(said[k][..<end]))
+        guard k + 1 < said.count else { return false }
+        let pair = said[k] + " " + said[k + 1]
+        guard let stem = Rx.first(pair, p.whetherEnd).map({ pair[..<$0.range.lowerBound] }) else { return false }
+        return SpanReader.coda(stem) == 8 || Rx.has(String(stem), p.whetherStem)
     }
     /// 때 뒤의 낱말(`start` 부터)을 걸어 그 때가 걸린 말을 찾은 것.
     private func held(_ m: Mention, in c: Clause, from start: Int, tail: String, inner: [Stand], owned: Bool) -> Stand {

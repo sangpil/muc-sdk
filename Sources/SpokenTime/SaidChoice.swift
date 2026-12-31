@@ -97,7 +97,7 @@ extension SpanReader {
     func choose(_ given: [Stand], today: D) -> Choice {
         let off = { (x: Stand) in self.isOff(x, today: today) }
         // 홀로 선 요일은 그 일의 자리에 또렷이 섰을 때만 본다 — 「주말 농장 · 토요일에 산 책 · 월요일 아침이라」의 요일은 다른 때를 가리지 않고, 앞에 시작한 일의 요일(「작년부터 주말에 봉사한다」)은 되풀이다
-        let stands = given.filter { x in !x.time.isWeekday || x.isDeed && !x.isPredicate && x.clear > 1 && !given.contains { $0.isSince && $0.verb == x.verb } }
+        let stands = given.filter { x in !x.time.isWeekday || x.isDeed && !x.isPredicate && x.clear > 1 && !given.contains { $0.isSince && $0.verb == x.verb && $0.time.lo != x.time.lo } }
         // 날을 모르는 센 토막은 뒤의 일의 때가 아니면 이름씨의 때만 이긴다
         let known = stands.filter { !$0.time.isLost }, end = known.lazy.filter(\.isDeed).map(\.verb).max() ?? -1
         let trails = direction == .past && stands.contains { $0.time.source == .lost && $0.isDeed && $0.verb > end }

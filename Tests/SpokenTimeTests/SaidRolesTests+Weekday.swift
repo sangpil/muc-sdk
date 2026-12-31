@@ -78,6 +78,15 @@ extension SaidRolesTests {
     ])
     func aDayWordWinsWhenTheWeekdayHasItsOwnWord(_ x: Said) { x.check() }
 
+    /// 한 일이 그 요일의 것이면 이름씨에 딸린 때를 대신 적지 않는다 — 「토요일부터」도, 요일 뒤에 「-지」로 끝나는 이름씨나 「-지만」이 와도 같다.
+    @Test(arguments: [
+        Said("지난달에 산 배를 토요일부터 탔다", "ask:noExpression"),
+        Said("작년에 산 배를 토요일에 힘들지만 탔다", "ask:noExpression"),
+        Said("작년에 산 붓으로 토요일에 일지를 썼다", "ask:noExpression"),
+        Said("작년에 산 떡판을 토요일에 은지를 줬다", "ask:noExpression"),
+    ])
+    func aWeekdayOfTheDeedIsNotGivenAway(_ x: Said) { x.check() }
+
     /// 큰 때 안에서 요일끼리 견주거나 이으면 그 큰 때의 일이다.
     @Test(arguments: [
         Said("작년에 평일엔 떡을 찌고 주말엔 배를 탔다", "2039-01-01..2039-12-31 year relative none"),

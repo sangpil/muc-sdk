@@ -39,7 +39,7 @@ struct Words: Decodable, Sendable {
         let correctionFiller, correctionWord, correction, correctionBound, correctionNoun, correctionAfter, afterTime, inheritMonth, inheritDay: String
         let dayPart, choiceBetween, choiceAhead, rangeTilde, rangeBetween, rangeAfter, comparing, timeEnd, ageTime: String
         let joinedOnly, joinMark, tooTime, withParticle, vagueHead, eventTime, correctionClause: String
-        let timeRest, mainTime, likeTime, topicTime, clauseNext, spanNoun, openLink, planLink, afterDeed, nextNamed, doesNext, haltedWord, goesOn, stepLead, thisLunar, asBefore, thanEnd, objectEnd, topicEnd, whenNext, againWord, closeTime, restateWord, innerMonth, gluedThing, thingNoun, notWord, deedDone, didDeed, deedSaid, backModifier, thenWord, ownSeason, besideLink, sunWord, yearAndMonths, heardPast, likeDay, thatThing, thatTime, takenUp, takenUpLast, bookedWord, happened, forLater, whetherEnd, mustBe, startWord, asSaid, timeIs, ifPast, rangeMark, innerTime: String
+        let timeRest, mainTime, likeTime, topicTime, clauseNext, spanNoun, openLink, planLink, afterDeed, nextNamed, doesNext, haltedWord, goesOn, stepLead, thisLunar, asBefore, thanEnd, objectEnd, topicEnd, whenNext, againWord, closeTime, restateWord, innerMonth, gluedThing, thingNoun, notWord, deedDone, didDeed, deedSaid, backModifier, thenWord, ownSeason, besideLink, sunWord, yearAndMonths, heardPast, likeDay, thatThing, thatTime, takenUp, takenUpLast, bookedWord, happened, forLater, ownState, whetherEnd, whetherStem, mustBe, asSaid, timeIs, ifPast, rangeMark, innerTime: String
     }
     struct Grade: Decodable, Sendable { let pattern: String; let offset: Int; let last: Int }
     /// 앞 사건 하나 — 맥락의 키와 그 사건을 대는 두 가지 꼴. 사건은 이 등록부에만 더한다.

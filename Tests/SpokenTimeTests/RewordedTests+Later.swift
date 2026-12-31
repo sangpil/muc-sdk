@@ -78,6 +78,7 @@ extension RewordedTests {
         Said("영이 년 유 월에 만났다", "2002-06-01..2002-06-30 month absolute none"),
         Said("이십 년 삼 월에 배를 샀다", "2020-03-01..2020-03-31 month absolute none"),
         Said("팔 년 삼 월에 배를 샀다", "ask:noExpression"),
+        Said("이천 칠 년 오 월에 배를 샀다", "2007-05-01..2007-05-31 month absolute none"),
         Said("십 년 사귀고 오 월에 결혼했다", "2040-05-01..2040-05-31 month absolute none"),
     ])
     func twoDigitYearsWrittenWithSpaces(_ x: Said) { x.check() }
