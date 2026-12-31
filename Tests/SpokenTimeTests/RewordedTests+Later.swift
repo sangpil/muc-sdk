@@ -51,6 +51,7 @@ extension RewordedTests {
         Said("우리는 내일 없는 것처럼 놀았다", "ask:noExpression"),
         Said("섬에 가서는 내일 없는 것처럼 놀았다", "ask:noExpression"),
         Said("다들 내일 없는 듯이 놀았다", "ask:noExpression"),
+        Said("동무랑 내일은 없는 듯 한바탕 놀았다", "ask:noExpression"),
     ])
     func wordsThatOnlyLookLikeADay(_ x: Said) { x.check() }
 
