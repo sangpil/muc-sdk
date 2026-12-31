@@ -116,6 +116,23 @@ extension SaidRolesTests {
     ])
     func aPastTimeWhileReadingAhead(_ x: Said) { x.check() }
 
+    /// 견주거나 말에 올린 지난 때는 앞으로 할 일의 때가 아니라 묻는다 — 지난 말끝이면 그 때를 말한 것이다.
+    @Test(arguments: [
+        Said("감이 작년만큼만 열리면 좋겠다", "ask:noExpression", direction: .future),
+        Said("작년처럼 배를 탈 거다", "ask:noExpression", direction: .future),
+        Said("어제처럼만 하면 된다", "ask:noExpression", direction: .future),
+        Said("작년과 달리 배를 탈 거다", "ask:noExpression", direction: .future),
+        Said("지난달에 이어서 또 배를 탈 거다", "ask:noExpression", direction: .future),
+        Said("작년에 탄 것보다 큰 배를 탈 거다", "ask:noExpression", direction: .future),
+        Said("작년을 잊지 않을 거다", "ask:noExpression", direction: .future),
+        Said("작년에 대해 글을 쓸 거다", "ask:noExpression", direction: .future),
+        Said("시험이 다음 주 같았다", "2040-10-15..2040-10-21 month relative none"),
+        Said("작년만큼 눈이 왔다", "2039-01-01..2039-12-31 year relative none"),
+        Said("다음 달에 대해 이야기했다", "2040-11-01..2040-11-30 month relative none"),
+        Said("다음 주에 먹었던 것보다 맛있는 떡을 먹기로 했다", "2040-10-15..2040-10-21 month relative none"),
+    ])
+    func aPastTimeComparedOrTalkedAboutAhead(_ x: Said) { x.check() }
+
     /// 해 · 달 · 거리 바로 뒤의 날 낱말은 그 때의 날이다 — 지난 풀이말이라고 앞의 거리를 버리지 않는다.
     @Test(arguments: [
         Said("다음 달 오늘 배를 샀다", "ask:noExpression"),

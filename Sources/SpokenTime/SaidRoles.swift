@@ -226,7 +226,10 @@ extension SpanReader {
     ///   읽을 수 없는 것(「결혼했다 · 추웠다 · 비가 왔다」)이 때 바로 뒤나 이름씨와 어찌말 뒤에 섰을 때만이다 — 까닭 · 꾸밈말 · 옮긴 말이 끼면(「다음 주에 시험이라 공부했다 · 일찍 일어나게 일찍 잤다」) 그 때는 그 말의 것이고, 때가 임자말이면(「다음 주가 더 좋았다」) 고른 때다. 모르는 말은 말한 그대로 둔다.
     ///   앞일의 말끝은 이미 시작해 이어 갈 일(「어제부터 사흘 동안 청소해야 한다 · 지난주부터 걸어 다닐 거다」)만 아니다 — 「어제부터 아파서 병원에 가야 한다」의 어제는 아픈 때다.
     private func isThen(_ x: Stand, in c: Clause) -> Bool {
-        guard x.isDeed, x.verb >= 0, !x.isFree, x.tense != .present else { return false }
+        guard !x.isFree else { return false }
+        // 견주거나(「작년만큼만 열리면 좋겠다」) 말에 올린 때(「작년을 잊지 않을 거다」)는 앞으로 할 일의 때가 아니다 — 지난 말끝이면 그 때를 말한 것이다(「시험이 다음 주 같았다 · 다음 주를 비워 뒀다」)
+        guard x.isDeed else { return x.tense == .ahead || x.tense == .present && Rx.has(rest(x.time, in: c).tail, p.likeTime) }
+        guard x.verb >= 0, x.tense != .present else { return false }
         let end = c.spots[x.verb].upperBound, at = min(x.time.mask.last!.upperBound, end), near = c.text(at..<end)
         if x.tense == .ahead { return !x.isSince || x.verb < c.last && !Rx.has(c.word(x.verb + 1), p.whenNext) && Rx.has(near, p.ownState) }
         // 글의 끝 풀이말이 지난 일이 아니면(「내일은 많이 먹었으니까 굶을 거야 · 다음 주에 갔다 올게」) 앞날의 때는 그 풀이말의 것일 수 있다

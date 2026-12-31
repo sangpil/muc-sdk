@@ -325,7 +325,7 @@ extension SpanReader {
         return isAstray(x, today: today)
     }
     /// 말끝과 어긋나 이 글의 일의 때가 아닌가 — 이름씨에 딸린 때(「내일 먹을 빵을 샀다」 · 「작년에 산 등을 내놓을 거야」)와 이름씨의 때일 수 있는 때, 풀이말이 그 때에 일어난 일을 말하는 때(「내일 이사했다」 · 「지난주에 이사할 거다」 — `isThen`)다.
-    ///   옮긴 말과 하려는 일의 때, 말에 오른 때(「다음 주를 비워 뒀다」)는 말한 그대로다.
+    ///   옮긴 말과 하려는 일의 때, 말에 오른 앞날(「다음 주를 비워 뒀다」)은 말한 그대로다.
     private func isAstray(_ x: Stand, today: D) -> Bool {
         guard mayStray(x.time, today: today), !x.isTold else { return false }
         return x.isNoun && isLoose(x, today: today) || (x.isNoun || x.isDeed && x.clear < 3 || x.isThen) && strays(x, today: today)
