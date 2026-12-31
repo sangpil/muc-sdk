@@ -51,6 +51,7 @@ extension RewordedTests {
         Said("우리는 내일 없는 것처럼 놀았다", "ask:noExpression"),
         Said("섬에 가서는 내일 없는 것처럼 놀았다", "ask:noExpression"),
         Said("다들 내일 없는 듯이 놀았다", "ask:noExpression"),
+        Said("동무랑 내일은 없는 듯 한바탕 놀았다", "ask:noExpression"),
     ])
     func wordsThatOnlyLookLikeADay(_ x: Said) { x.check() }
 
@@ -68,6 +69,22 @@ extension RewordedTests {
         Said("밀린 일 월말까지 끝낼 거다", "2040-10-21..2040-10-31 circa relative soft", direction: .future),
     ])
     func datesWrittenWithSpaces(_ x: Said) { x.check() }
+
+    /// 받아쓴 두 자리 해와 달(「구십 년 오 월 · 90 년 5 월」)은 그 해의 달이다 — 한 자리 해는 모르고, 사귄 햇수(「십 년 사귀고」)는 해가 아니다. 햇수를 세는 이름씨 뒤(「결혼 십오 년」)면 60 아래는 햇수일 수 있어 묻는다.
+    @Test(arguments: [
+        Said("구십 년 오 월에 태어났다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("구십년 오월에 태어났다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("팔십팔 년 구 월 십 일에 배를 샀다", "1988-09-10..1988-09-10 exact absolute none"),
+        Said("90 년 5 월에 배를 샀다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("영이 년 유 월에 만났다", "2002-06-01..2002-06-30 month absolute none"),
+        Said("삼십 년 팔 월에 배를 샀다", "2030-08-01..2030-08-31 month absolute none"),
+        Said("팔 년 삼 월에 배를 샀다", "ask:noExpression"),
+        Said("이천 육 년 일 월에 배를 샀다", "2006-01-01..2006-01-31 month absolute none"),
+        Said("십 년 사귀고 오 월에 결혼했다", "2040-05-01..2040-05-31 month absolute none"),
+        Said("결혼 구십 년 오 월에 했다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("결혼 십오 년 오 월에 섬에 갔다", "ask:noExpression"),
+    ])
+    func twoDigitYearsWrittenWithSpaces(_ x: Said) { x.check() }
 
     /// 두 자리 해의 날 낱말(「98년의 오늘」) — 햇수를 세는 이름씨(「운전 20년 오늘」) 뒤면 지금의 그 날이고, 해인지 햇수인지 모를 이름씨 뒤면 묻는다.
     @Test(arguments: [

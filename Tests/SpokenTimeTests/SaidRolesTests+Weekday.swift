@@ -13,6 +13,7 @@ extension SaidRolesTests {
         Said("오늘은 바쁘고 토요일에 만나자", "ask:noExpression"),
         Said("3월분 세금을 금요일에 냈다", "ask:noExpression"),
         Said("작년 사진을 주말에 봤다", "ask:noExpression"),
+        Said("작년에 평일반을 알아봤고 토요일에 배를 탔다", "ask:noExpression"),
         Said("토요일에 작년 여행 사진을 봤다", "ask:noExpression"),
         Said("지난주에 심었는데 금요일에 싹이 났다", "ask:noExpression"),
         Said("3월에 산 배다. 토요일에 탔다", "ask:noExpression"),
@@ -54,9 +55,54 @@ extension SaidRolesTests {
     @Test(arguments: [
         Said("어제 사진을 토요일에 봤다", "ask:conflict"),
         Said("어제 토요일에 배를 탔다", "ask:conflict"),
+        Said("어제 토요일에 떡 먹었다", "ask:conflict"),
+        Said("어제 토요일에 거기에 갔다", "ask:conflict"),
         Said("어제 화요일에 배를 탔다", "2040-10-09..2040-10-09 exact relative none"),
     ])
     func aDayWordAgainstItsWeekdayIsAsked(_ x: Said) { x.check() }
+
+    /// 요일이 걸릴 다른 말이 있으면(까닭 마디 · 꾸밈말 · 옮긴 말 · 할지 · 해야 하는 것) 날 낱말이 그 일의 때다 — 꾸밈말을 못 알아봐도, 요일이 앞에 서도 같다.
+    @Test(arguments: [
+        Said("어제 토요일에 잔치라 떡을 쪘다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 떠나기 전에 동무를 만났다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 볶은 콩을 먹었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 신을 신발을 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 무엇을 할지 정했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 누가 술래일지 정했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 금요일까지 내야 하는 글을 썼다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 일요일엔 온다고 했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제는 월요일 아침이라 바빴다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("토요일에 잔치 떡을 어제 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("토요일에 물들인 옷을 어제 말렸다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("토요일에 시험인데 어제 글을 못 읽었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("주말엔 쉬었는데 어제는 못 쉬었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 다음 주 금요일에 잔치라 떡을 쪘다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("내일 토요일에 잔치라 떡을 찔 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+        Said("토요일에 볶은 콩을 내일 먹을 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+    ])
+    func aDayWordWinsWhenTheWeekdayHasItsOwnWord(_ x: Said) { x.check() }
+
+    /// 한 일이 그 요일의 것이면 이름씨에 딸린 때를 대신 적지 않는다 — 「토요일부터」도, 요일 뒤에 「-지」로 끝나는 이름씨나 「-지만」이 와도 같다.
+    @Test(arguments: [
+        Said("지난달에 산 배를 토요일부터 탔다", "ask:noExpression"),
+        Said("작년에 산 배를 토요일에 힘들지만 탔다", "ask:noExpression"),
+        Said("작년에 산 붓으로 토요일에 일지를 썼다", "ask:noExpression"),
+        Said("작년에 산 떡판을 토요일에 은지를 줬다", "ask:noExpression"),
+        Said("작년에 산 떡판을 토요일에 김은지를 줬다", "ask:noExpression"),
+        Said("작년에 산 붓으로 토요일에 업무일지를 썼다", "ask:noExpression"),
+        Said("작년에 산 붓으로 토요일에 관찰일지 고쳤다", "ask:noExpression"),
+        Said("작년에 산 배로 토요일에 출발지 확인했다", "ask:noExpression"),
+    ])
+    func aWeekdayOfTheDeedIsNotGivenAway(_ x: Said) { x.check() }
+
+    /// 큰 때 안에서 요일끼리 견주거나 이으면 그 큰 때의 일이다.
+    @Test(arguments: [
+        Said("작년에 평일엔 떡을 찌고 주말엔 배를 탔다", "2039-01-01..2039-12-31 year relative none"),
+        Said("지난주에 월요일엔 비가 오고 화요일엔 눈이 왔다", "2040-10-01..2040-10-07 month relative none"),
+        Said("지난달에 화요일하고 목요일에 배를 탔다", "2040-09-01..2040-09-30 month relative none"),
+        Said("지난달부터 화요일에 춤을 배운다", "2040-09-01..2040-09-30 month relative none", direction: .future),
+    ])
+    func weekdaysInsideALongerTime(_ x: Said) { x.check() }
 
     /// 낱말에 붙은 하루의 때와 달(「어제저녁에 · 3월달에」)도 다른 때와 겨룬다.
     @Test(arguments: [

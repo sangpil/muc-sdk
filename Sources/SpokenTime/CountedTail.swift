@@ -86,7 +86,7 @@ extension SpanReader {
         if closes(next) && !Rx.has(next, p.nounIs) || Rx.has(said[k...].prefix(4).joined(separator: " "), p.haveThing) { return nil }
         if Rx.has(word, p.twinWord), Rx.has(next, p.verbTail) || k > 0 && Rx.has(said[k - 1], p.numberOnly) { return nil }
         // 목적어가 잇달아 서면 앞의 것은 꾸밈말이다(「닿을 섬을」)
-        if Rx.has(word, p.comingWord) || Rx.has(pair, p.comingObject) { return .coming }
+        if Rx.has(word, p.comingWord) || Rx.has(said[k...].prefix(3).joined(separator: " "), p.comingObject) { return .coming }
         if Rx.has(word, p.doneWord) || timed && (Rx.has(word, p.timedWord) || Rx.has(pair, p.timedPair) || k > 0 && Rx.has(said[k - 1] + " " + word, p.decidedWord)) { return .done }
         return Rx.has(word, p.goingWord) ? .going : nil
     }

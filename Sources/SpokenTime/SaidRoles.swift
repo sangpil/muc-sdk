@@ -30,8 +30,12 @@ extension SpanReader {
         var isTopic = false
         /// 다른 때와 이어 말했는가(「재작년 그리고 올해」).
         var paired = false
+        /// 때가 스스로 풀이말인가(「생일이 어제였는데 · 작년일 거야」) · 「부터」가 붙어 그때 시작한 일인가(「어제 저녁부터」).
+        var isPredicate = false, isSince = false
         /// 풀이말의 말끝에 매이지 않는 때인가 — 앞날이어도 지난 풀이말과 어긋나지 않는다(`isFree`).
         var isFree = false
+        /// 풀이말이 그 때에 일어난 일을 말하는가(「내일 결혼했다 · 지난주에 이사할 거다」) — 때가 이것뿐인데 말끝과 어긋나면 묻는다(`isThen`).
+        var isThen = false
         /// 이 때에 딸린 해 없는 작은 때(「두 해 뒤 여름」의 여름 · 「5년 전에, 3월에」의 3월) — 이 때 안의 것이다.
         var inner: Mention?
         /// 사건의 날(기록) — 때를 딸린 달로 옮겨 놓은 것만.
@@ -115,10 +119,25 @@ extension SpanReader {
             let goesOn = x.verb < c.last && Rx.has(word, p.goesOn) && !SpanReader.pastPredicate(word) && !out.contains { $0.isDeed && $0.verb > x.verb }
             x.isUndone = x.isDeed && !goesOn && Rx.has(c.word(x.verb - 1) + " " + word, p.notDone)
             x.isTopic = x.isDone && x.verb >= 0 && Rx.has(nounEnd(c.said, x.verb), p.topicEnd)
+            x.isSince = rest(m, in: c).tail.hasPrefix(words.from)
             x.isFree = isFree(x, in: c)
+            x.isThen = isThen(x, in: c)
             out.insert(x, at: 0)
         }
-        return out
+        return out.filter { day in !day.time.isWeekday || !out.contains { yields(day, to: $0, in: c) } }
+    }
+    /// 요일 `day` 가 다른 때 `x` 에 지는가 — 그 요일은 따로 견줄 일의 때가 아니다.
+    private func yields(_ day: Stand, to x: Stand, in c: Clause) -> Bool {
+        let isFirst = x.time.lo < day.time.lo
+        // 큰 때 뒤에서 요일끼리 견주면(「작년에 평일엔 일하고 주말엔 공부했다」) 뒤의 요일도 그 때 안의 날이다
+        if isFirst, x.isDeed, x.time.needsBirth || x.time.s.map({ $0.to >= $0.from.adding(.day, 6) }) ?? false, Rx.has(c.between(x.time, day.time), p.weekPart) { return true }
+        // 날 낱말과 그날이 아닌 요일은 한 일의 때일 수 없다 — 요일이 날 낱말에 바로 붙었거나(「어제 토요일에 시험이라 공부했다」) 앞에 따로 섰으면(「토요일에 병원 예약을 어제 했다」) 요일은 다른 말의 때다.
+        //   요일에 벌어졌다고밖에 읽을 수 없는 일(「어제 토요일에 배를 탔다」) · 사이에 다른 말이 낀 「어제 사진을 토요일에 봤다」 · 날 낱말 뒤에 꾸밈말일지 모르는 말이 선 「토요일에 동무랑 오늘 볶은 콩을 먹자」는 모른다
+        guard x.isDeed, day.isDeed, x.verb == day.verb, !x.paired, isToward(x), isOther(x.time, day.time) ?? false else { return false }
+        let start = rest(x.time, in: c).start, next = rest(day.time, in: c).start
+        let mayModify = { (from: Int) in c.said[min(from, x.verb)..<x.verb].dropLast().contains { self.ending($0) != nil } }
+        guard isFirst else { return !c.covers(x.time, next) && !mayModify(start) }
+        return c.covers(day.time, start) && !(day.tense == .past && day.isThen && day.verb == c.last && !mayModify(next))
     }
 
     /// 뒤의 때를 거느린 꼴 — `whole` 큰 때에 이어 말한 해 없는 작은 때(「80년대 어느 5월 · 30년 전 여름」) · `start` 구간의 처음(「3월 2일 (금) — 3월 5일 · 3월에서 5월 사이」)이나 그 날(「100일 전 오늘」).
@@ -135,6 +154,11 @@ extension SpanReader {
         if next.life, !next.isEvent, !next.isCounted, isTold(m), apart(m, next) ?? false { return .start }
         // 토씨 없이 이름씨 앞에 선 달(「사흘 뒤 5월 행사를」)은 그 이름씨의 때다
         return x.clear > 1 && encloses(m, b) ? .whole : nil
+    }
+    /// 날 낱말이 읽는 방향이나 제 풀이말의 말끝과 맞는가 — 「어제」는 지난 일을 읽거나 「… 했다」면, 「내일」은 앞일을 읽거나 「… 할 거다」면 맞는다.
+    private func isToward(_ x: Stand) -> Bool {
+        guard let day = words.dayOffset.first(where: { $0.word == Rx.strip(x.time.s?.phrase ?? "") })?.value else { return false }
+        return day == 0 || (day < 0 ? direction == .past || x.tense == .past : direction == .future || x.tense != .past)
     }
     /// 해를 밝혀 말한 때(「2085년 · 작년」)인가 — 지금에서 센 해(「3년 전」)는 아니다.
     func isTold(_ m: Mention) -> Bool {
@@ -161,18 +185,20 @@ extension SpanReader {
         return Rx.has(rest, p.joinedOnly) && (Rx.has(rest, p.joinMark) || Rx.has(rest, p.tooTime) && Rx.has(past(after), p.tooTime))
     }
 
+    /// 때 뒤의 말(때에 딸린 「저녁 · 초」는 지난다)과 그 첫 낱말의 번호 — 앞의 때를 「그날」로 되받으면(「작년 오늘, 그날처럼 어제 갔다」) 되받은 말 뒤다.
+    private func rest(_ m: Mention, in c: Clause) -> (tail: String, start: Int) {
+        let after = c.after(m), said = Rx.first(after, p.timeRest)?.range.upperBound ?? after.startIndex, rest = Rx.next(after, p.takenUp, from: said)?.range.upperBound ?? said
+        let from = m.mask.last!.upperBound + after.distance(from: after.startIndex, to: rest)
+        return (String(after[rest...]), c.spots.firstIndex { $0.lowerBound >= from } ?? c.spots.count)
+    }
     /// 때 하나가 맡은 일 — `inner` = 그보다 뒤에 선 때들.
     private func stand(_ m: Mention, in c: Clause, inner: [Stand]) -> Stand {
-        let after = c.after(m), said = Rx.first(after, p.timeRest)?.range.upperBound ?? after.startIndex
-        // 앞의 때를 「그날」로 되받으면(「작년 오늘, 그날처럼 어제 갔다」) 맡은 일은 되받은 말 뒤가 정한다
-        let echo = Rx.next(after, p.takenUp, from: said)?.range.upperBound, rest = echo ?? said, tail = String(after[rest...])
+        let (tail, start) = rest(m, in: c)
         if Rx.has(tail, p.ofNoun) || Rx.has(tail, p.madeIn) { return Stand(time: m, duty: .noun(Rx.has(tail, p.madeIn) ? .done : nil)) }
         if Rx.has(tail, p.likeTime) || Rx.has(tail, p.topicTime) || Rx.has(tail, p.asSaid) && !isDayWord(m) { return Stand(time: m, duty: .aside) }
-        let from = m.mask.last!.upperBound + after.distance(from: after.startIndex, to: rest)
-        let start = c.spots.firstIndex { $0.lowerBound >= from } ?? c.spots.count
         // 풀이말이 된 때(「생일이 어제였는데 · 잔치가 모레라는 말을」)
         let glue = tail.prefix { $0 != " " }.trimmingCharacters(in: .punctuationCharacters)
-        if Rx.has(tail, p.timeIs) || glue.count > 1 && (closes(glue) || Rx.has(glue, p.nounIs)) { return Stand(time: m, verb: start - 1) }
+        if Rx.has(tail, p.timeIs) || glue.count > 1 && (closes(glue) || Rx.has(glue, p.nounIs)) { return Stand(time: m, verb: start - 1, isPredicate: true) }
         // 이음꼴의 사건 말(「결혼하고 · 이사한 뒤」)은 제 풀이말의 때다
         if m.isEvent, let own = [start - 1, start - 2].first(where: { c.covers(m, $0) && breaks(c.said, $0) }) { return Stand(time: m, verb: own) }
         // 때가 적힌 것이나 「그」 앞에 선 때다 — 날 낱말은 이런 말 앞에서도 풀이말의 때로 흔하다(「어제 사진을 봤다 · 어제 그 가게에서 샀다」)
@@ -191,10 +217,42 @@ extension SpanReader {
     ///   앞에 시작해 지금 하는 일(「작년부터 배운다」) · 바람(「내일 갔으면 좋겠다」) · 지금이 든 때(「이번 주말에 등산했다」).
     private func isFree(_ x: Stand, in c: Clause) -> Bool {
         let after = c.after(x.time), word = c.word(x.verb)
-        if Rx.has(word, p.ownTense) || c.covers(x.time, x.verb), !SpanReader.pastPredicate(word) { return true }
+        if Rx.has(word, p.ownTense) || x.isPredicate, !SpanReader.pastPredicate(word) { return true }
         if Rx.has(after, p.movedTo) || x.time.s.map({ s in !s.same && words.weekOffset.contains { $0.value == 0 && s.phrase.hasPrefix($0.key) } }) ?? false { return true }
         if x.verb < c.last, Rx.has(word, p.ifPast), !saysPast(after: c.text(c.spots[x.verb].upperBound..<c.own.upperBound)[...]) { return true }
-        return x.tense == .present && Rx.first(after, p.timeRest).map { after[$0.range.upperBound...].hasPrefix(words.from) } ?? false
+        return x.tense == .present && x.isSince
+    }
+    /// 풀이말이 그 때에 일어난 일을 말하는가 — 앞날의 일도 지난 말끝으로 말한다(「다음 주에 휴가를 냈다 · 시험이 다음 주였다 · 내일은 온다고 들었다 · 다음 주부터 출근하게 됐다」). 그래서 지난 풀이말은 그 날 벌어졌다고밖에
+    ///   읽을 수 없는 것(「결혼했다 · 추웠다 · 비가 왔다」)이 때 바로 뒤나 이름씨와 어찌말 뒤에 섰을 때만이다 — 까닭 · 꾸밈말 · 옮긴 말이 끼면(「다음 주에 시험이라 공부했다 · 일찍 일어나게 일찍 잤다」) 그 때는 그 말의 것이고, 때가 임자말이면(「다음 주가 더 좋았다」) 고른 때다. 모르는 말은 말한 그대로 둔다.
+    ///   앞일의 말끝은 이미 시작해 이어 갈 일(「어제부터 사흘 동안 청소해야 한다 · 지난주부터 걸어 다닐 거다」)만 아니다 — 「어제부터 아파서 병원에 가야 한다」의 어제는 아픈 때다.
+    private func isThen(_ x: Stand, in c: Clause) -> Bool {
+        guard !x.isFree else { return false }
+        // 견주거나(「작년만큼만 열리면 좋겠다」) 말에 올린 때(「작년을 잊지 않을 거다」)는 앞일의 때가 아니다 — 지난 말끝이면 그 때를 말한 것이다(「시험이 다음 주 같았다 · 다음 주를 비워 뒀다」)
+        guard x.isDeed else { return x.tense == .ahead || x.tense == .present && Rx.has(rest(x.time, in: c).tail, p.likeTime) }
+        guard x.verb >= 0, x.tense != .present else { return false }
+        let end = c.spots[x.verb].upperBound, at = min(x.time.mask.last!.upperBound, end), near = c.text(at..<end)
+        if x.tense == .ahead { return !x.isSince || x.verb < c.last && !Rx.has(c.word(x.verb + 1), p.whenNext) && Rx.has(near, p.ownState) }
+        // 글의 끝 풀이말이 지난 일이 아니면(「내일은 많이 먹었으니까 굶을 거야 · 다음 주에 갔다 올게」) 앞날의 때는 그 풀이말의 것일 수 있다
+        if x.verb < c.last, spoken(c.text(end..<max(end, c.own.upperBound))[...]) != .past { return false }
+        // 「갔다 왔으면 좋겠다 · 왔다 갔다 한대」의 갔다는 뒤에 잇는 말이다 — 「갔다 왔다」로 끝난 글만 일어난 일이다
+        let next = c.word(x.verb + 1)
+        if Rx.has(c.word(x.verb) + " " + next, p.goAndCome), x.verb + 1 < c.last || !Rx.has(next, p.happened) { return false }
+        let (tail, start) = rest(x.time, in: c)
+        guard !Rx.has(tail, p.asSubject), let deed = Rx.first(near, p.happened)?.range.lowerBound else { return false }
+        let head = at + near.distance(from: near.startIndex, to: deed)
+        return !c.said.indices.contains { k in k >= start && c.spots[k].upperBound <= head && !c.timed.contains(k) && !isPlain(c.said, k) }
+    }
+    /// 낱말 `k` 가 때와 풀이말 사이를 가르지 않는 말인가 — 토씨 붙은 이름씨(「산에」) · 어찌말(「일찍」) · 이음꼴이나 꾸밈말로 읽힐 수 없는 이름씨(「밥 먹었다」)다. 「-게」는 아는 어찌말(「늦게」)만이다.
+    private func isPlain(_ said: [String], _ k: Int) -> Bool {
+        if Rx.has(said[k], p.adverbWord) { return !Rx.has(said[k], p.soThat) }
+        return adnominal(said, k) == nil && (Rx.has(said[k], p.plainPart) || Rx.has(said[k], p.bareNoun) && ![4, 8].contains(SpanReader.coda(said[k][...])))
+    }
+    /// 낱말 `k` 가 묻거나 정할 것인가(「뭐 할지 정했다 · 누가 오는지 물었다」) — 「가지 않았다」는 아니다.
+    private func wonders(_ said: [String], _ k: Int) -> Bool {
+        guard k + 1 < said.count else { return false }
+        let pair = said[k] + " " + said[k + 1]
+        guard let stem = Rx.first(pair, p.whetherEnd).map({ pair[..<$0.range.lowerBound] }) else { return false }
+        return SpanReader.coda(stem) == 8 || Rx.has(String(stem), p.whetherStem)
     }
     /// 때 뒤의 낱말(`start` 부터)을 걸어 그 때가 걸린 말을 찾은 것.
     private func held(_ m: Mention, in c: Clause, from start: Int, tail: String, inner: [Stand], owned: Bool) -> Stand {
@@ -210,9 +268,7 @@ extension SpanReader {
             }
             guard !c.timed.contains(k) else {
                 guard !c.whole.contains(k), breaks(c.said, k) else { continue }
-                // 풀이말이 때의 낱말이면(「세 살짜리 꼬마였을 때」) 그 때와 겹치는 것은 함께 걸린다 — 달을 거느린 사건(「2081년에 [결혼하고 5월에] 이사했다」)은 앞의 일이다
-                let own = inner.first { c.covers($0.time, k) && $0.inner == nil && !(apart(m, $0.time) ?? true) }
-                return own.map { Stand(time: m, duty: $0.duty, verb: $0.verb) } ?? Stand(time: m, verb: k)
+                return heldByTime(m, k, in: c, inner: inner)
             }
             // 「3년 전, 그 뒤 작년에」 — 앞의 일은 거기서 끝났다
             if Rx.has(c.said[k] + " " + c.word(k + 1), p.thenWord) { return Stand(time: m, verb: k) }
@@ -222,6 +278,7 @@ extension SpanReader {
             if Rx.has(c.said[k], p.restateWord) { continue }
             // 「작년에(도) 그랬듯이」의 때는 견주는 때다 — 「작년엔 늘 그랬듯이」는 뒤의 풀이말에 걸린다
             if k < c.last, Rx.has(c.said[k], p.asBefore), SpanReader.pastPredicate(c.said[k]), !main || Rx.has(tail, p.tooTime) { return Stand(time: m, duty: .aside, verb: k) }
+            if m.isWeekday, isToBeDone(c, k) { return Stand(time: m, duty: .told, verb: k) }
             if let kind = modifies(c.said, k, from: start, since: tail.hasPrefix(words.from)) {
                 if main { passed = passed ?? (kind, k) }
                 if main || isPlace((c.said, k, kind)) { continue }
@@ -236,6 +293,15 @@ extension SpanReader {
             if breaks(c.said, k) { return Stand(time: m, verb: k, clear: bare ? clearness(m, c, start, k) : 3) }
         }
         return heldLast(m, in: c, from: start, bare: bare, passed: passed)
+    }
+    /// 때의 낱말 `k` 가 풀이말일 때(「세 살짜리 꼬마였을 때 · 결혼하고」) 앞의 때가 맡은 일 — 그 때와 겹치면 함께 걸린다. 달을 거느린 사건(「2081년에 [결혼하고 5월에] 이사했다」)은 앞의 일이다.
+    private func heldByTime(_ m: Mention, _ k: Int, in c: Clause, inner: [Stand]) -> Stand {
+        let own = inner.first { c.covers($0.time, k) && $0.inner == nil && !(apart(m, $0.time) ?? true) }
+        return own.map { Stand(time: m, duty: $0.duty, verb: $0.verb) } ?? Stand(time: m, verb: k)
+    }
+    /// 낱말 `k` 가 할지 말지 · 해야 하는 것 · 옮긴 말인가(「토요일에 뭐 할지 정했다 · 금요일까지 내야 하는 보고서를 썼다 · 일요일엔 온다고 했다」) — 앞의 요일은 그 일의 것이고 글의 일의 때가 아니다.
+    private func isToBeDone(_ c: Clause, _ k: Int) -> Bool {
+        wonders(c.said, k) || tells(c.said, k) || Rx.has(c.said[k] + " " + c.word(k + 1), p.mustBe)
     }
     /// 글 끝까지 걸릴 말을 못 찾은 때가 맡은 일 — `passed` = 으뜸 마디의 때가 지나온 첫 꾸밈말.
     private func heldLast(_ m: Mention, in c: Clause, from start: Int, bare: Bool, passed: (kind: Adnominal, at: Int)?) -> Stand {
@@ -285,9 +351,11 @@ extension SpanReader {
     private func breaks(_ said: [String], _ k: Int) -> Bool {
         guard k + 1 < said.count else { return false }
         let word = said[k], next = said[k + 1]
+        // 「토요일하고 일요일에」의 하고는 토씨다
+        if Rx.has(word, p.weekAnd) { return false }
         if closes(word) || Rx.has(word, p.nounIs) || Rx.has(word, p.openLink) { return true }
-        // 「-ㄹ」 뒤는 「때 · 무렵」뿐이다(「일을 다음 주에」의 다음은 마디를 맺지 않는다)
-        if Rx.has(next, p.clauseNext), let kind = ending(word), kind != .coming || Rx.has(next, p.whenNext) { return true }
+        // 「-ㄹ」 뒤는 「때 · 무렵」뿐이다(「일을 다음 주에」의 다음은 마디를 맺지 않는다). 「3년 동안」의 년은 풀이말이 아니다
+        if Rx.has(next, p.clauseNext), !Rx.has(word, p.spanNoun), let kind = ending(word), kind != .coming || Rx.has(next, p.whenNext) { return true }
         return Rx.has(word, p.openVerb) && !Rx.has(word + " " + next, p.sunWord) && !closes(next) && k + 2 < said.count
     }
 

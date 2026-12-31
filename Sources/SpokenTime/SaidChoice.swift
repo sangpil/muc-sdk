@@ -96,8 +96,8 @@ extension SpanReader {
     /// 문장 하나의 때들에서 이 글의 일의 때를 고른다.
     func choose(_ given: [Stand], today: D) -> Choice {
         let off = { (x: Stand) in self.isOff(x, today: today) }
-        // 홀로 선 요일은 그 일의 자리에 또렷이 섰을 때만 본다(「주말 농장 · 토요일에 산 책」은 다른 때를 가리지 않는다)
-        let stands = given.filter { !$0.time.isWeekday || $0.isDeed && $0.clear > 1 }
+        // 홀로 선 요일은 그 일의 자리에 또렷이 섰을 때만 본다 — 「주말 농장 · 토요일에 산 책 · 월요일 아침이라」의 요일은 다른 때를 가리지 않고, 앞에 시작한 일의 요일(「작년부터 주말에 봉사한다」)은 되풀이다
+        let stands = given.filter { x in !x.time.isWeekday || x.isDeed && !x.isPredicate && x.clear > 1 && !given.contains { $0.isSince && $0.verb == x.verb && $0.time.lo != x.time.lo } }
         // 날을 모르는 센 토막은 뒤의 일의 때가 아니면 이름씨의 때만 이긴다
         let known = stands.filter { !$0.time.isLost }, end = known.lazy.filter(\.isDeed).map(\.verb).max() ?? -1
         let trails = direction == .past && stands.contains { $0.time.source == .lost && $0.isDeed && $0.verb > end }
@@ -114,8 +114,8 @@ extension SpanReader {
             ? [{ $0.isDeed && !off($0) && happened($0) }, { $0.isDeed && !off($0) }, { $0.isDeed && $0.tense != .past }, { $0.isNoun && !$0.isComing && !off($0) }, { said($0) && !off($0) }]
             : [{ $0.isDeed && !off($0) && $0.tense != .past }, { said($0) && !off($0) }, { $0.isComing && !off($0) }, { $0.isDeed }, { $0.isNoun && !off($0) }, { $0.isDone }]
         for (i, tier) in ((isAhead(all.filter(\.isDeed), today: today) ? [\.isDeed] : []) + tiers).enumerated() {
-            // 한 일과 하지 못한 일(「내일은 가고 모레는 못 간다」)이 나란하면 한 일이 먼저다
-            let fits = all.filter(tier), acted = fits.filter { !$0.isUndone }, found = acted.isEmpty ? fits : acted
+            // 한 일과 하지 못한 일(「내일은 가고 모레는 못 간다」)이 나란하면 한 일이 먼저다 — 한 일의 때가 홀로 선 요일뿐이면(「토요일이 시험인데 어제 공부를 못 했다」) 뒤의 일이다
+            let fits = all.filter(tier), acted = fits.filter { !$0.isUndone }, found = acted.allSatisfy(\.time.isWeekday) ? fits : acted
             guard let last = found.max(by: { ($0.verb, $0.time.lo) < ($1.verb, $1.time.lo) }) else { continue }
             guard last.isDeed else { return single(found) }
             return pickDeed(last, found, all, after: weighed, today: today, first: i == 0)
@@ -205,10 +205,15 @@ extension SpanReader {
         guard !last.time.isCounted, let x = all.first(where: owned) else { return .keep(same) }
         return .ask([x.time, last.time].sorted { $0.lo < $1.lo })
     }
+    /// 날 낱말이 그날이 아닌 요일과 함께 섰는가(「어제」와 「토요일」) — 날 낱말과 요일의 짝이 아니면 nil.
+    func isOther(_ a: Mention, _ b: Mention) -> Bool? {
+        guard let week = [a, b].first(where: \.isWeekday), let day = [a, b].first(where: isDayWord), case .week(let k, let days)? = week.turn else { return nil }
+        return !(k..<k + days).contains(day.s!.from.weekday)
+    }
     /// 다투는 두 때인가 — 겹치지 않는다. 해를 채운 달 · 계절은 해가 선 때와, 연대와 상한(「N년 안에」)은 무엇과도 다투지 않는다. 앞에 말한 때에서 센 때는 그 앞의 때와 이어진 일이다.
     ///   날 낱말은 그날이 아닌 요일(「어제 사진을 토요일에 봤다」)과 다툰다.
     private func disputes(_ a: Mention, _ b: Mention) -> Bool {
-        if let week = [a, b].first(where: \.isWeekday), let day = [a, b].first(where: isDayWord), case .week(let k, let days)? = week.turn { return !(k..<k + days).contains(day.s!.from.weekday) }
+        if let other = isOther(a, b) { return other }
         guard let x = a.s, let y = b.s, a.lo != b.lo, (a.lo < b.lo ? b : a).source != .counted(carried: true) else { return false }
         return x.bare == y.bare && !x.decade && !y.decade && !x.bound && !y.bound && !SpanReader.meet(x, y)
     }
@@ -272,7 +277,7 @@ extension SpanReader {
         for verb in Set(stands.lazy.filter(\.isDeed).map(\.verb)) {
             let g = stands.indices.filter { stands[$0].isDeed && stands[$0].verb == verb }
             guard g.count > 1 else { continue }
-            let fit = g.filter { stands[$0].paired || stands[$0].isFree || !strays(stands[$0], today: today) }
+            let fit = g.filter { stands[$0].paired || !strays(stands[$0], today: today) }
             if !fit.isEmpty { for i in g where !fit.contains(i) { out[i].duty = .noun(stands[i].tense == .past ? .coming : .done) } }
             // 날 낱말은 앞에 다른 날이 섰을 때만 이름씨의 때로 본다
             let isDay = { (m: Mention) in m.s.map { $0.from == $0.to } ?? m.isWeekday }
@@ -319,11 +324,11 @@ extension SpanReader {
               let x = stands([m], in: Clause(Array(raw), own, times: [m])).first else { return false }
         return isAstray(x, today: today)
     }
-    /// 말끝과 어긋나 이 글의 일의 때가 아닌가 — 이름씨에 딸린 때(「내일 먹을 빵을 샀다」 · 「작년에 산 등을 내놓을 거야」)도, 풀이말에 바로 걸린 때(「내일 이사했다」 · 「지난주에 이사할 거다」)도,
-    ///   말에 오른 때(「내일을 위해 일찍 잤다」)도 같다. 옮긴 말과 하려는 일의 때는 말한 그대로다.
+    /// 말끝과 어긋나 이 글의 일의 때가 아닌가 — 이름씨에 딸린 때(「내일 먹을 빵을 샀다」 · 「작년에 산 등을 내놓을 거야」)와 이름씨의 때일 수 있는 때, 풀이말이 그 때에 일어난 일을 말하는 때(「내일 이사했다」 · 「지난주에 이사할 거다」 — `isThen`)다.
+    ///   옮긴 말과 하려는 일의 때, 말에 오른 앞날(「다음 주를 비워 뒀다」)은 말한 그대로다.
     private func isAstray(_ x: Stand, today: D) -> Bool {
         guard mayStray(x.time, today: today), !x.isTold else { return false }
-        return x.isNoun && isLoose(x, today: today) || (x.isNoun || !x.isFree || x.isDeed && x.clear < 3) && strays(x, today: today)
+        return x.isNoun && isLoose(x, today: today) || (x.isNoun || x.isDeed && x.clear < 3 || x.isThen) && strays(x, today: today)
     }
     /// 말끝과 견줄 때인가 — 읽는 방향에 어긋났거나 해를 채웠다.
     private func mayStray(_ m: Mention, today: D) -> Bool { !m.life && m.s.map { $0.bare || misses($0, today: today) } ?? false }

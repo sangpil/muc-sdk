@@ -37,6 +37,20 @@ extension RewordedTests {
     ])
     func whatFollowsATimeWord(_ x: Said) { x.check() }
 
+    /// 앞 낱말의 끝 글자는 때 낱말에 붙지 않는다(「편지 지난주」는 지지난주가 아니다) — 홀로 선 「다 다음 주」는 다다음 주다.
+    @Test(arguments: [
+        Said("편지 지난주에 부쳤다", "2040-10-01..2040-10-07 month relative none"),
+        Said("강아지 지난달에 데려왔다", "2040-09-01..2040-09-30 month relative none"),
+        Said("배 어디 둘지 지난주에 정했다", "2040-10-01..2040-10-07 month relative none"),
+        Said("A4지 지난주에 샀다", "2040-10-01..2040-10-07 month relative none"),
+        Said("편지를 지지난주에 부쳤다", "2040-09-24..2040-09-30 month relative none"),
+        Said("바쁘다 다음 주에 보자", "2040-10-15..2040-10-21 month relative none", direction: .future),
+        Said("잔치 끝났다 다음 주부터 쉴 거다", "2040-10-15..2040-10-21 month relative none", direction: .future),
+        Said("다다음 주에 보자", "2040-10-22..2040-10-28 month relative none", direction: .future),
+        Said("다 다음 주에 보자", "2040-10-22..2040-10-28 month relative none", direction: .future),
+    ])
+    func whatStandsBeforeATimeWord(_ x: Said) { x.check() }
+
     /// 쉬었던 주 · 사람을 세는 「분」 · 「미납액 이월」은 때를 센 말이 아니다.
     @Test(arguments: [
         Said("휴가로 쉰 주 전에 이사했다", "ask:noExpression"),

@@ -174,6 +174,9 @@ import Testing
         Said("가을에 거뒀다", "ask:noExpression"),
         Said("어제 가을에 찍은 그림을 봤다", "2040-10-09..2040-10-09 exact relative soft"),
         Said("어제 가을에 입을 옷을 샀다", "2040-10-09..2040-10-09 exact relative soft"),
+        Said("5월에 입을 옷 새로 샀다", "ask:noExpression"),
+        // 옷으로 가린 입이다 — 입을 옷이 아니다
+        Said("지난주에 부채를 샀고 어제 입을 옷 소매로 가렸다", "2040-10-09..2040-10-09 exact relative none"),
     ])
     func laterSeasonsFollow(_ x: Said) { x.check() }
 

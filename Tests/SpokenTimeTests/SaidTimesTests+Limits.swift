@@ -72,6 +72,7 @@ extension SaidTimesTests {
             ("agoMonth", p.agoMonth, ["4년 전 5월", "2년 뒤 3월", "1년 후 1월"]),
             ("otherCeremony", p.otherCeremony, ["소식을 올렸다", "음식 올리고"]), ("hangingVerb", p.hangingVerb, ["매달아 둔", "매달고 살았다"]),
             ("loneDay", p.loneDay, ["금요일에", "주말엔", "토요일 아침"]), ("stepEarly", p.stepEarly, ["이틀 먼저", "한 달 앞서", "1년 일찍"]),
+            ("farEdge", p.farEdge, ["편지 지난주에", "바쁘다 다음 주에"]),
         ]
         #expect(Set(samples.map(\.0)) == Set(w.gates.keys))
         for (name, pattern, texts) in samples { for s in texts { #expect(Rx.has(s, pattern) && w.may(name, s), "\(name) — \(s)") } }
