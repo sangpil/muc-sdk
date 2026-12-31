@@ -58,6 +58,35 @@ extension SaidRolesTests {
     ])
     func aDayWordAgainstItsWeekdayIsAsked(_ x: Said) { x.check() }
 
+    /// 요일이 걸릴 다른 말이 있으면(까닭 마디 · 꾸밈말 · 옮긴 말 · 할지 · 해야 할 일) 날 낱말이 그 일의 때다 — 꾸밈말을 못 알아봐도, 요일이 앞에 서도 같다.
+    @Test(arguments: [
+        Said("어제 토요일에 잔치라 떡을 쪘다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 떠나기 전에 동무를 만났다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 볶은 콩을 먹었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 신을 신발을 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 토요일에 무엇을 할지 정했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 금요일까지 내야 하는 글을 썼다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 일요일엔 온다고 했다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제는 월요일 아침이라 바빴다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("토요일에 잔치 떡을 어제 샀다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("토요일에 물들인 옷을 어제 말렸다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("토요일에 시험인데 어제 글을 못 읽었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("주말엔 쉬었는데 어제는 못 쉬었다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("어제 다음 주 금요일에 잔치라 떡을 쪘다", "2040-10-09..2040-10-09 exact relative none"),
+        Said("내일 토요일에 잔치라 떡을 찔 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+        Said("토요일에 볶은 콩을 내일 먹을 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+    ])
+    func aDayWordWinsWhenTheWeekdayHasItsOwnWord(_ x: Said) { x.check() }
+
+    /// 큰 때 안에서 요일끼리 견주거나 이으면 그 큰 때의 일이다.
+    @Test(arguments: [
+        Said("작년에 평일엔 떡을 찌고 주말엔 배를 탔다", "2039-01-01..2039-12-31 year relative none"),
+        Said("지난주에 월요일엔 비가 오고 화요일엔 눈이 왔다", "2040-10-01..2040-10-07 month relative none"),
+        Said("지난달에 화요일하고 목요일에 배를 탔다", "2040-09-01..2040-09-30 month relative none"),
+        Said("지난달부터 화요일에 춤을 배운다", "2040-09-01..2040-09-30 month relative none", direction: .future),
+    ])
+    func weekdaysInsideALongerTime(_ x: Said) { x.check() }
+
     /// 낱말에 붙은 하루의 때와 달(「어제저녁에 · 3월달에」)도 다른 때와 겨룬다.
     @Test(arguments: [
         Said("그저께 배를 탔는데 어제저녁에 또 탔다", "2040-10-09..2040-10-09 exact relative none"),

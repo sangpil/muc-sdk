@@ -1,16 +1,16 @@
 import Testing
 @testable import SpokenTime
 
-// 때와 풀이말이 어긋난 글 — 지난 풀이말에 앞날의 때가 걸리면 어느 쪽이 틀린 말인지 몰라 묻는다. 앞일로 읽을 때의 지난 때도 같다.
+// 때와 풀이말이 어긋난 글 — 그 날 벌어졌다고밖에 읽을 수 없는 지난 풀이말(「추웠다 · 비가 왔다」)에 앞날의 때가 걸리면 어느 쪽이 틀린 말인지 몰라 묻는다. 앞일로 읽을 때의 지난 때도 같다.
 
 extension SaidRolesTests {
     /// 토씨가 붙었거나 풀이말이 바로 뒤여도, 때가 여럿이어도 어긋난 때는 답이 아니다.
     @Test(arguments: [
         Said("내일 떡을 쪘다", "ask:noExpression"),
         Said("내일은 추웠다", "ask:noExpression"),
-        Said("다음 주에 섬으로 옮겼다", "ask:noExpression"),
+        Said("다음 주에 섬에 갔다", "ask:noExpression"),
         Said("다음 달에 비가 왔다", "ask:noExpression"),
-        Said("내년 봄에 배를 샀다", "ask:noExpression"),
+        Said("내년 봄에 배를 탔다", "ask:noExpression"),
         Said("내년 오늘 배를 샀다", "ask:noExpression"),
         Said("내년 오늘 추웠다", "ask:noExpression"),
         Said("오는 봄부터 서당에 다녔다", "ask:noExpression"),
@@ -19,12 +19,58 @@ extension SaidRolesTests {
         Said("내일 구울 떡과 모레 구울 떡을 샀다", "ask:noExpression"),
         Said("내일을 위해 일찍 잤다", "ask:noExpression"),
         Said("내일 끈을 이어서 연을 띄웠다", "ask:noExpression"),
-        Said("한 달 뒤에 갔으면 좋았을 텐데", "ask:noExpression"),
+        Said("내일은 눈이 많이 내렸다", "ask:noExpression"),
+        Said("내일은 못 잤다", "ask:noExpression"),
+        Said("다음 주에는 섬이 더웠다", "ask:noExpression"),
         Said("지난주에 섬으로 옮길 거다", "ask:noExpression", direction: .future),
         Said("3일 전에 배를 탈 거다", "ask:noExpression", direction: .future),
         Said("작년에 배를 살 거다", "ask:noExpression", direction: .future),
     ])
     func aTimeAgainstItsVerbIsNotRead(_ x: Said) { x.check() }
+
+    /// 앞날의 일도 지난 말끝으로 말한다 — 정하거나 맡은 일 · 있을 일 · 때가 풀이말인 글 · 「-게 됐다」 · 옮긴 말 · 까닭 마디 · 바람. 말한 그대로 읽는다.
+    @Test(arguments: [
+        Said("다음 주에 섬으로 옮겼다", "2040-10-15..2040-10-21 month relative none"),
+        Said("내년 봄에 배를 샀다", "2041-03-01..2041-05-31 circa relative+season soft"),
+        Said("다음 주에 휴가를 냈다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 달에 섬 가는 배표를 끊었다", "2040-11-01..2040-11-30 month relative none"),
+        Said("내일 아침에 배를 빌려 놨다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("다음 달부터 서당을 맡았다", "2040-11-01..2040-11-30 month relative none"),
+        Said("다음 주에 잔치가 있었다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 잔치가 겹쳤다", "2040-10-15..2040-10-21 month relative none"),
+        Said("잔치가 다음 주였다", "2040-10-15..2040-10-21 month relative none"),
+        Said("내일이 마감이었다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("다음 주가 더 좋았다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 달부터 섬에서 살게 됐다", "2040-11-01..2040-11-30 month relative none"),
+        Said("내일은 비가 온다고 들었다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("다음 주에 못 온다 그랬다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 떡을 보내라고 편지가 왔다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 잔치 소식이 왔다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 무엇을 할지 정했다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 시험이라 글을 읽었다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 잔치 때문에 떡집에 갔다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 떠나기 전에 동무를 만났다", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 동무가 와서 미리 청소했다", "2040-10-15..2040-10-21 month relative none"),
+        Said("내일 일찍 떠나야 해서 일찍 잤다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 쉬고 싶었다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("한 달 뒤에 갔으면 좋았을 텐데", "2040-11-01..2040-11-30 month relative none"),
+    ])
+    func anUpcomingTimeIsAlsoToldInThePast(_ x: Said) { x.check() }
+
+    /// 앞일을 읽을 때의 지난 때 — 그때 시작해 이어 갈 일 · 때가 풀이말인 글 · 밝힌 해는 말한 그대로고, 지난 일이 까닭일 뿐이면 그 일의 때라 묻는다.
+    @Test(arguments: [
+        Said("어제부터 사흘 동안 배를 탈 거다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
+        Said("지난달부터 시작해서 석 달 동안 배를 탈 거다", "2040-09-01..2040-09-30 month relative none", direction: .future),
+        Said("어제부터 배를 타야 한다", "2040-10-09..2040-10-09 exact relative none", direction: .future),
+        Said("아마 작년일 거다", "2039-01-01..2039-12-31 year relative none", direction: .future),
+        Said("잔치는 작년이겠다", "2039-01-01..2039-12-31 year relative none", direction: .future),
+        Said("지난주에 다쳐서 누워 있다", "2040-10-01..2040-10-07 month relative none", direction: .future),
+        Said("2039년 3월에 결혼한다", "2039-03-01..2039-03-31 month absolute none", direction: .future),
+        Said("지난주부터 아파서 내일 의원에 갈 거다", "2040-10-11..2040-10-11 exact relative none", direction: .future),
+        Said("어제부터 아파서 의원에 가야 한다", "ask:noExpression", direction: .future),
+        Said("어제 다쳐서 의원에 가야 한다", "ask:noExpression", direction: .future),
+    ])
+    func aPastTimeWhileReadingAhead(_ x: Said) { x.check() }
 
     /// 해 · 달 · 거리 바로 뒤의 날 낱말은 그 때의 날이다 — 지난 풀이말이라고 앞의 거리를 버리지 않는다.
     @Test(arguments: [

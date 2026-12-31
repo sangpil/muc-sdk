@@ -69,6 +69,19 @@ extension RewordedTests {
     ])
     func datesWrittenWithSpaces(_ x: Said) { x.check() }
 
+    /// 받아쓴 두 자리 해와 달(「구십 년 오 월 · 90 년 5 월」)은 그 해의 달이다 — 한 자리 해는 모르고, 사귄 햇수(「십 년 사귀고」)는 해가 아니다.
+    @Test(arguments: [
+        Said("구십 년 오 월에 태어났다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("구십년 오월에 태어났다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("팔십팔 년 구 월 십 일에 배를 샀다", "1988-09-10..1988-09-10 exact absolute none"),
+        Said("90 년 5 월에 배를 샀다", "1990-05-01..1990-05-31 month absolute none"),
+        Said("영이 년 유 월에 만났다", "2002-06-01..2002-06-30 month absolute none"),
+        Said("이십 년 삼 월에 배를 샀다", "2020-03-01..2020-03-31 month absolute none"),
+        Said("팔 년 삼 월에 배를 샀다", "ask:noExpression"),
+        Said("십 년 사귀고 오 월에 결혼했다", "2040-05-01..2040-05-31 month absolute none"),
+    ])
+    func twoDigitYearsWrittenWithSpaces(_ x: Said) { x.check() }
+
     /// 두 자리 해의 날 낱말(「98년의 오늘」) — 햇수를 세는 이름씨(「운전 20년 오늘」) 뒤면 지금의 그 날이고, 해인지 햇수인지 모를 이름씨 뒤면 묻는다.
     @Test(arguments: [
         Said("98년의 오늘 배를 탔다", "1998-10-10..1998-10-10 exact relative none"),
