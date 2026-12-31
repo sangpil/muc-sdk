@@ -55,6 +55,8 @@ extension SaidRolesTests {
     @Test(arguments: [
         Said("어제 사진을 토요일에 봤다", "ask:conflict"),
         Said("어제 토요일에 배를 탔다", "ask:conflict"),
+        Said("어제 토요일에 떡 먹었다", "ask:conflict"),
+        Said("어제 토요일에 거기에 갔다", "ask:conflict"),
         Said("어제 화요일에 배를 탔다", "2040-10-09..2040-10-09 exact relative none"),
     ])
     func aDayWordAgainstItsWeekdayIsAsked(_ x: Said) { x.check() }

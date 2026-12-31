@@ -24,7 +24,11 @@ extension SaidRolesTests {
         Said("내일은 가랑비가 내렸다", "ask:noExpression"),
         Said("내일은 못 잤다", "ask:noExpression"),
         Said("다음 주에는 섬이 더웠다", "ask:noExpression"),
+        Said("내일은 우리나라 배가 이겼다", "ask:noExpression"),
         Said("내일은 섬의 배가 또 이겼다", "ask:noExpression"),
+        Said("내일은 동무랑 떡 먹었다", "ask:noExpression"),
+        Said("내일은 거기에 갔다", "ask:noExpression"),
+        Said("내일은 섬에 갔다 왔다", "ask:noExpression"),
         Said("내일은 할머니께서 오셨다", "ask:noExpression"),
         Said("내일은 은지를 만났다", "ask:noExpression"),
         Said("지난주에 섬으로 옮길 거다", "ask:noExpression", direction: .future),
@@ -67,13 +71,16 @@ extension SaidRolesTests {
         Said("내일 결혼했다는 상상을 했다", "2040-10-11..2040-10-11 exact relative none"),
         Said("다음 달에는 전시할 떡을 미리 봤다", "2040-11-01..2040-11-30 month relative none"),
         // 사이에 모르는 말이 끼면 그 때가 그 말의 것인지 모른다
-        Said("내일은 우리나라 배가 이겼다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 잔치가 걱정돼 못 잤다", "2040-10-11..2040-10-11 exact relative none"),
+        Said("내일은 비가 오기에 떡을 먹었다", "2040-10-11..2040-10-11 exact relative none"),
         Said("내일 일찍 일어나게 일찍 잤다", "2040-10-11..2040-10-11 exact relative none"),
         // 풀이말의 때가 아니라 말에 오른 때다
         Said("내일을 위해 일찍 잤다", "2040-10-11..2040-10-11 exact relative none"),
         Said("다음 주를 비워 뒀다", "2040-10-15..2040-10-21 month relative none"),
         // 지난 꼴이 일어난 일을 말하지 않는다 — 다녀올 일 · 짐작 · 물음
         Said("다음 주에 섬에 갔다 올게", "2040-10-15..2040-10-21 month relative none"),
+        Said("다음 주에 섬에 갔다 왔으면 좋겠다", "2040-10-15..2040-10-21 month relative none"),
+        Said("내일은 비가 왔다 갔다 한다", "2040-10-11..2040-10-11 exact relative none"),
         Said("다음 주면 벌써 섬에 갔겠다", "2040-10-15..2040-10-21 month relative none"),
         Said("내일은 누가 이겼는지 볼 거다", "2040-10-11..2040-10-11 exact relative none"),
         // 글의 끝 풀이말은 앞일이다

@@ -223,18 +223,26 @@ extension SpanReader {
         return x.tense == .present && x.isSince
     }
     /// 풀이말이 그 때에 일어난 일을 말하는가 — 앞날의 일도 지난 말끝으로 말한다(「다음 주에 휴가를 냈다 · 시험이 다음 주였다 · 내일은 온다고 들었다 · 다음 주부터 출근하게 됐다」). 그래서 지난 풀이말은 그 날 벌어졌다고밖에
-    ///   읽을 수 없는 것(「결혼했다 · 추웠다 · 비가 왔다」)이 때 바로 뒤나 토씨 붙은 이름씨와 어찌말 뒤에 섰을 때만이다 — 까닭 · 꾸밈말 · 옮긴 말이 끼면(「다음 주에 시험이라 공부했다 · 일찍 일어나게 일찍 잤다」) 그 때는 그 말의 것이고, 때가 임자말이면(「다음 주가 더 좋았다」) 고른 때다. 「갔다 올게 · 왔다 간대」의 갔다는 뒤의 풀이말에 잇는 말이다. 모르는 말은 말한 그대로 둔다.
+    ///   읽을 수 없는 것(「결혼했다 · 추웠다 · 비가 왔다」)이 때 바로 뒤나 이름씨와 어찌말 뒤에 섰을 때만이다 — 까닭 · 꾸밈말 · 옮긴 말이 끼면(「다음 주에 시험이라 공부했다 · 일찍 일어나게 일찍 잤다」) 그 때는 그 말의 것이고, 때가 임자말이면(「다음 주가 더 좋았다」) 고른 때다. 모르는 말은 말한 그대로 둔다.
     ///   앞일의 말끝은 이미 시작해 이어 갈 일(「어제부터 사흘 동안 청소해야 한다 · 지난주부터 걸어 다닐 거다」)만 아니다 — 「어제부터 아파서 병원에 가야 한다」의 어제는 아픈 때다.
     private func isThen(_ x: Stand, in c: Clause) -> Bool {
         guard x.isDeed, x.verb >= 0, !x.isFree, x.tense != .present else { return false }
         let end = c.spots[x.verb].upperBound, at = min(x.time.mask.last!.upperBound, end), near = c.text(at..<end)
         if x.tense == .ahead { return !x.isSince || x.verb < c.last && !Rx.has(c.word(x.verb + 1), p.whenNext) && Rx.has(near, p.ownState) }
-        // 글의 끝 풀이말이 지난 일이 아니면(「내일은 많이 먹었으니까 굶을 거야」) 앞날의 때는 그 풀이말의 것일 수 있다
+        // 글의 끝 풀이말이 지난 일이 아니면(「내일은 많이 먹었으니까 굶을 거야 · 다음 주에 갔다 올게」) 앞날의 때는 그 풀이말의 것일 수 있다
         if x.verb < c.last, spoken(c.text(end..<max(end, c.own.upperBound))[...]) != .past { return false }
+        // 「갔다 왔으면 좋겠다 · 왔다 갔다 한대」의 갔다는 뒤에 잇는 말이다 — 「갔다 왔다」로 끝난 글만 일어난 일이다
+        let next = c.word(x.verb + 1)
+        if Rx.has(c.word(x.verb) + " " + next, p.goAndCome), x.verb + 1 < c.last || !Rx.has(next, p.happened) { return false }
         let (tail, start) = rest(x.time, in: c)
-        guard !Rx.has(tail, p.asSubject), !Rx.has(c.word(x.verb) + " " + c.word(x.verb + 1), p.goAndCome), let deed = Rx.first(near, p.happened)?.range.lowerBound else { return false }
+        guard !Rx.has(tail, p.asSubject), let deed = Rx.first(near, p.happened)?.range.lowerBound else { return false }
         let head = at + near.distance(from: near.startIndex, to: deed)
-        return !c.said.indices.contains { k in k >= start && c.spots[k].upperBound <= head && !c.timed.contains(k) && !(Rx.has(c.said[k], p.plainPart) && adnominal(c.said, k) == nil || Rx.has(c.said[k], p.adverbWord) && !Rx.has(c.said[k], p.soThat)) }
+        return !c.said.indices.contains { k in k >= start && c.spots[k].upperBound <= head && !c.timed.contains(k) && !isPlain(c.said, k) }
+    }
+    /// 낱말 `k` 가 때와 풀이말 사이를 가르지 않는 말인가 — 토씨 붙은 이름씨(「산에」) · 어찌말(「일찍」) · 이음꼴이나 꾸밈말로 읽힐 수 없는 이름씨(「밥 먹었다」)다. 「-게」는 아는 어찌말(「늦게」)만이다.
+    private func isPlain(_ said: [String], _ k: Int) -> Bool {
+        if Rx.has(said[k], p.adverbWord) { return !Rx.has(said[k], p.soThat) }
+        return adnominal(said, k) == nil && (Rx.has(said[k], p.plainPart) || Rx.has(said[k], p.bareNoun) && ![4, 8].contains(SpanReader.coda(said[k][...])))
     }
     /// 낱말 `k` 가 묻거나 정할 일인가(「뭐 할지 정했다 · 누가 오는지 물었다」) — 「가지 않았다」는 아니다.
     private func wonders(_ said: [String], _ k: Int) -> Bool {
