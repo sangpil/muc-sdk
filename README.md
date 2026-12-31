@@ -338,14 +338,14 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **A time still ahead with a verb in the past asks only when the verb can only mean it happened then**: 「내년 오늘 결혼했다」 and 「내일은 추웠다」. People also speak of coming days in the past, about what was arranged, when it is or what they heard, and those are read as said: 「다음 주에 휴가를 냈다」, 「잔치가 다음 주였다」, 「내일은 비가 온다고 들었다」 (8.4.2 asked). A coming time with no particle before a noun, 「내일 휴가를 냈다」, still asks: it may be the time of that noun.
   - **A past time with a plan stays when the plan goes on from it**: ahead, 「어제부터 사흘 동안 배를 탈 거다」 is yesterday and 「아마 작년일 거다」 last year (8.4.2 asked). 「어제부터 아파서 의원에 가야 한다」 asks, since yesterday is when it began to hurt.
   - **A weekday that goes with other words leaves the time beside it alone**: 「어제 토요일에 잔치라 떡을 쪘다」 and 「토요일에 물들인 옷을 어제 말렸다」 are yesterday, and 「작년에 평일엔 떡을 찌고 주말엔 배를 탔다」 is last year (8.4.2 asked). 「어제 토요일에 배를 탔다」 still asks.
-  - **A two-digit year dictated with its month is that year**: 「구십 년 오 월에 태어났다」 is May 2090 (8.4.2: May 2096).
+  - **A two-digit year dictated with its month is that year**: 「구십 년 오 월에 태어났다」 is May 2090 (8.4.2: May 2096). After a word that counts years, 「결혼 십오 년 오 월에 섬에 갔다」 asks: it may be the fifteenth year.
   - **The end of one word is not the start of the next time word**: 「편지 지난주에 부쳤다」 is last week (8.4.2: the week before last), and ahead 「바쁘다 다음 주에 보자」 is next week (8.4.2: the week after next).
 
   SDK 8.4.3 은 8.4.2 가 까닭 없이 묻던 글을 다시 읽고, 한국어 문장 몇 갈래를 더 바로잡는다. 보기는 2096년 10월 10일 수요일에 읽었고, 따로 적지 않으면 지난 일로 읽는다.
   - **앞날의 때에 걸린 지난 풀이말은 그때 벌어졌다고밖에 읽을 수 없을 때만 묻는다** — 「내년 오늘 결혼했다」 · 「내일은 추웠다」. 정해 둔 일 · 그때가 무엇인가 · 들은 말은 앞날의 것도 지난 말끝으로 말하므로 말한 그대로 읽는다 — 「다음 주에 휴가를 냈다」 · 「잔치가 다음 주였다」 · 「내일은 비가 온다고 들었다」(8.4.2 는 물었다). 토씨 없이 이름씨 앞에 선 「내일 휴가를 냈다」는 그대로 묻는다 — 그 이름씨의 때일 수도 있다.
   - **지난 때에서 이어 갈 앞일은 그 때 그대로다** — 앞일의 「어제부터 사흘 동안 배를 탈 거다」 = 어제 · 「아마 작년일 거다」 = 작년(8.4.2 는 물었다). 「어제부터 아파서 의원에 가야 한다」는 묻는다 — 어제는 아프기 시작한 날이다.
   - **다른 말에 걸린 요일은 곁의 때를 막지 않는다** — 「어제 토요일에 잔치라 떡을 쪘다」 · 「토요일에 물들인 옷을 어제 말렸다」 = 어제 · 「작년에 평일엔 떡을 찌고 주말엔 배를 탔다」 = 작년(8.4.2 는 물었다). 「어제 토요일에 배를 탔다」는 그대로 묻는다.
-  - **달과 함께 받아쓴 두 자리 해는 그 해다** — 「구십 년 오 월에 태어났다」 = 2090년 5월(8.4.2 는 2096년 5월).
+  - **달과 함께 받아쓴 두 자리 해는 그 해다** — 「구십 년 오 월에 태어났다」 = 2090년 5월(8.4.2 는 2096년 5월). 햇수를 세는 이름씨 뒤의 「결혼 십오 년 오 월에 섬에 갔다」는 묻는다 — 결혼한 지 열다섯 해일 수 있다.
   - **앞 낱말의 끝 글자는 뒤의 때 낱말에 붙지 않는다** — 「편지 지난주에 부쳤다」 = 지난주(8.4.2 는 지지난주) · 앞일의 「바쁘다 다음 주에 보자」 = 다음 주(8.4.2 는 다다음 주).
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
   형식은 칸 더하기로 자란다 — 모르는 키는 보존해 되쓰고, 열린 낱말은 모르는 낱말도 그대로 든다 · 어느 폼팩터도 필수가 아니다(맥 전용 · iPad 전용 · TV 전용도 형식으로는 선다 — 짓지 못하는 조합(TV 전용 같은)은 프로젝트 도구가 거절할 수 있다).

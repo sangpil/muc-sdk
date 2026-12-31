@@ -41,7 +41,7 @@ import SpokenBase
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
         let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 487)
+        #expect(patterns == 490)
         #expect(w.gates.count == 39 && w.rewordings.count == 50 && w.lunarDays.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
         #expect(w.nowWords.count == 5 && w.steps.count == 14)
@@ -65,6 +65,7 @@ import SpokenBase
             // 앞날의 낱말은 앞일 풀이말에, 나머지는 지난 풀이말에 걸려 홀로도 때다
             let alone = ahead.contains(word) ? said("\(word)에 책을 읽을 거다", direction: .future) : said("\(word)에 책을 읽었다")
             #expect(word == "20일" || !alone.hasPrefix("ask"), "\(word) — 홀로 서면 때로 읽지 않는 낱말이다")
+            #expect(!ahead.contains(word) || said("\(word)에 책을 읽었다") == "ask:noExpression", "\(word) — 앞날의 낱말을 지난 풀이말의 때로 읽었다")
         }
     }
 

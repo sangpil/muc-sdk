@@ -42,6 +42,7 @@ extension RewordedTests {
         Said("편지 지난주에 부쳤다", "2040-10-01..2040-10-07 month relative none"),
         Said("강아지 지난달에 데려왔다", "2040-09-01..2040-09-30 month relative none"),
         Said("배 어디 둘지 지난주에 정했다", "2040-10-01..2040-10-07 month relative none"),
+        Said("A4지 지난주에 샀다", "2040-10-01..2040-10-07 month relative none"),
         Said("편지를 지지난주에 부쳤다", "2040-09-24..2040-09-30 month relative none"),
         Said("바쁘다 다음 주에 보자", "2040-10-15..2040-10-21 month relative none", direction: .future),
         Said("잔치 끝났다 다음 주부터 쉴 거다", "2040-10-15..2040-10-21 month relative none", direction: .future),

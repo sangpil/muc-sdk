@@ -13,6 +13,7 @@ extension SaidRolesTests {
         Said("오늘은 바쁘고 토요일에 만나자", "ask:noExpression"),
         Said("3월분 세금을 금요일에 냈다", "ask:noExpression"),
         Said("작년 사진을 주말에 봤다", "ask:noExpression"),
+        Said("작년에 평일반을 알아봤고 토요일에 배를 탔다", "ask:noExpression"),
         Said("토요일에 작년 여행 사진을 봤다", "ask:noExpression"),
         Said("지난주에 심었는데 금요일에 싹이 났다", "ask:noExpression"),
         Said("3월에 산 배다. 토요일에 탔다", "ask:noExpression"),
@@ -87,6 +88,8 @@ extension SaidRolesTests {
         Said("작년에 산 떡판을 토요일에 은지를 줬다", "ask:noExpression"),
         Said("작년에 산 떡판을 토요일에 김은지를 줬다", "ask:noExpression"),
         Said("작년에 산 붓으로 토요일에 업무일지를 썼다", "ask:noExpression"),
+        Said("작년에 산 붓으로 토요일에 관찰일지 고쳤다", "ask:noExpression"),
+        Said("작년에 산 배로 토요일에 출발지 확인했다", "ask:noExpression"),
     ])
     func aWeekdayOfTheDeedIsNotGivenAway(_ x: Said) { x.check() }
 
