@@ -19,7 +19,11 @@ extension TellingTests {
         ("12월 예약 손님이 많았다", "86-12-01"), ("12월에 살던 집을 팔았다", "86-12-01"), ("12월에 이사할 수 있었다", "86-12-01"), ("12월에 할 수 없이 이사했다", "86-12-01"),
     ]
     /// 벌어진 일은 지난해의 그 달이다 — 해를 넘겨 말해도 같은 때 · 잡아 둔 말과 닮은 말(「비행기로 · 자고 · 엄마라고 · 날 잡고」)도 그렇다.
-    @Test(arguments: deeds) func whatHappened(_ sentence: String, _ want: String) { expect(sentence, .happened, [want, want, want], on: Self.turn) }
+    @Test(arguments: deeds) func whatHappened(_ sentence: String, _ want: String) {
+        expect(sentence, .happened, [want, want, want], on: Self.turn)
+        // 다가오는 그때가 지난 그때보다 가까운 날에도 같다
+        #expect(telling(sentence, .happened, on: "2086-10-07") == (want.dropFirst(3) > "10-07" ? "85" : "86") + want.dropFirst(2), "\(sentence)")
+    }
 
     private static let booked: [(String, String)] = [
         ("결혼식을 5월로 정했어", "05-01"), ("이사를 5월로 미뤘어", "05-01"), ("친구가 5월에 결혼한다고 했어", "05-01"), ("5월에 같이 여행 가자고 했어", "05-01"), ("여름휴가 날짜를 7월로 잡았어", "07-01"),
@@ -89,7 +93,22 @@ extension TellingTests {
     ])
     func itsOwnClause(_ sentence: String, _ want: [String]) { expect(sentence, .happened, want) }
 
-    /// 앞날의 일을 꾸미기만 한 때(「12월에 볼 시험을 준비했다」)는 이 글의 때가 아니라 묻는다 · 계절이 이름씨에 딸린 말도 그렇다.
-    @Test(arguments: ["12월에 볼 시험을 준비했다", "5월에 이사할 집을 봤다", "여름에 산 차를 팔았다"])
+    /// 앞날의 일을 꾸미기만 한 때(「12월에 볼 시험을 준비했다」)는 이 글의 때가 아니라 묻는다 · 계절이 이름씨에 딸린 말, 어느 해의 계절인지를 일로만 말한 것도 그렇다.
+    @Test(arguments: ["12월에 볼 시험을 준비했다", "5월에 이사할 집을 봤다", "여름에 산 차를 팔았다", "닻을 내린 겨울", "그물을 깁던 봄", "중학교 여름 뱃놀이"])
     func notTheDeedsTime(_ sentence: String) { expect(sentence, .happened, ["-", "-", "-", "-"]) }
+
+    /// 끝난 일의 꾸밈말에 딸린 때는 모르는 글에서도 그 일의 때다 — 「바다가」는 이어 한 일(「…다가」)이 아니다.
+    @Test(arguments: ["12월에 본 바다가 그립다", "12월에 본 섬이 그립다"])
+    func whatWasDoneThen(_ sentence: String) { for told in [SpokenReading.Telling.happened, .unknown] { expect(sentence, told, ["86-12-01", "86-12-01", "86-12-01", "87-12-01"]) } }
+
+    /// 「…마다」는 해마다 되풀이한 것이라 때 하나로 읽지 않는다.
+    @Test(arguments: ["여름마다 배를 탔다", "12월마다 배를 탔다", "12월 25일마다 배를 탔다"])
+    func everyYear(_ sentence: String) {
+        for told in [SpokenReading.Telling.happened, .unknown] {
+            for now in Self.days { #expect(SpokenReading.read(sentence, language: "ko", now: day(now), zone: zone, telling: told) == .recurring, "\(now) \(sentence)") }
+        }
+        // 해를 말했거나 다른 때가 있으면 그것이 이 글의 때다
+        expect("2085년 여름마다 배를 탔다", .happened, Array(repeating: "85-06-01", count: 4))
+        expect("10월에 배를 샀다. 12월마다 배를 탔다", .happened, ["86-10-01", "86-10-01", "86-10-01", "87-10-01"])
+    }
 }

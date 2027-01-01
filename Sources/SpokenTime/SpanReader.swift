@@ -130,7 +130,7 @@ struct SpanReader: Sendable {
         if frequency != nil || Rx.has(t, p.recurringWhen) {
             var body = raw
             if let r = frequency { body.replaceSubrange(r, with: " ") }
-            switch readOne(body, now: now, context: context) {
+            switch readOne(withoutEvery(body), now: now, context: context) {
             case .span(let s): return .span(s)
             case .ask(let a) where a.reason == .needsBirth || a.reason == .needsAnchor || a.reason == .conflict: return .ask(a)
             default: return .recurring

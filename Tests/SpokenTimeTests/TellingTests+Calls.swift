@@ -59,6 +59,12 @@ extension TellingTests {
         }
     }
 
+    /// 때마다 해를 고르는 긴 글도 길이만큼만 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배 · 절대 시간은 재지 않는다).
+    @Test(arguments: [SpokenReading.Telling.happened, .unknown]) func longTextGrowsWithLength(_ told: SpokenReading.Telling) {
+        let unit = "12월에 공연을 예약했고 여름마다 섬에 갔고 9월부터 뱃일을 배우고 있고 5월에 배를 타기로 했는데 ", now = day("2087-01-01")
+        expectGrowsWithLength(40, 320, times: 24, told.rawValue) { _ = SpokenReading.read(String(repeating: unit, count: $0) + "쉬었다", language: "ko", now: now, zone: zone, telling: told) }
+    }
+
     static let englishForms: [Form] = [
         Form("in December", ["86-12-01", "86-12-01", "86-12-01", "87-12-01"], ["87-12-01", "87-12-01", "87-12-01", "?87-12-01|88-12-01"], ["?86-12-01|87-12-01", "?86-12-01|87-12-01", "?86-12-01|87-12-01", "?86-12-01|87-12-01|88-12-01"]),
         Form("on May 5", ["86-05-05", "86-05-05", "87-05-05", "87-05-05"], ["87-05-05", "87-05-05", "88-05-05", "88-05-05"], ["?86-05-05|87-05-05", "?86-05-05|87-05-05", "?87-05-05|88-05-05", "?87-05-05|88-05-05"]),

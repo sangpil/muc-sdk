@@ -24,11 +24,29 @@ extension SpanReader {
         for own in sentences(raw) {
             let here = times.filter { own.contains($0.lo) }
             guard here.contains(where: { !yearKeys($0).isEmpty }) else { continue }
-            let clause = Clause(chars, own, times: here)
+            let clause = Clause(chars, own, times: here), around = Around(clause, here, link: p.pastLinkTail)
             for x in reader.stands(here, in: clause) {
-                let one = yearOwn(x, in: clause, among: here)
+                let one = yearOwn(x, in: around)
                 for key in yearKeys(x.time) { year.own[key] = year.own[key].map { $0 == one ? one : YearRule.Own(way: year.way) } ?? one }
             }
+        }
+    }
+    /// 때 하나의 둘레 — 문장 · 그 문장의 때들 · 지난 풀이말로 이은 곳(「…했고 · …했는데」)의 자리. 때가 많은 긴 글도 길이만큼만 걸리게 문장마다 한 번 짓는다.
+    private struct Around {
+        let c: Clause, times: [Mention], links: [Range<Int>]
+        init(_ c: Clause, _ times: [Mention], link: String) {
+            let text = c.text(c.own)
+            (self.c, self.times) = (c, times)
+            links = SpanReader.offsets(text, all: Rx.all(text, link)).map { ($0.lowerBound + c.own.lowerBound)..<($0.upperBound + c.own.lowerBound) }
+        }
+    }
+    /// 맞은 자리 모두의 글자 번호 — 앞에서부터 한 번만 걷는다.
+    private static func offsets(_ s: String, all found: [Range<String.Index>]) -> [Range<Int>] {
+        var (at, count) = (s.startIndex, 0)
+        return found.map { r in
+            let lo = count + s.distance(from: at, to: r.lowerBound)
+            (at, count) = (r.upperBound, lo + s.distance(from: r.lowerBound, to: r.upperBound))
+            return lo..<count
         }
     }
     /// 해를 말하지 않은 때(「이번」이 붙은 것도)의 열쇠 — 달과 날을 말했으면 그 날과 그 달 둘 · 해를 말했으면 없다(「올겨울」은 두 해에 걸쳐 있어 든다).
@@ -47,7 +65,7 @@ extension SpanReader {
         let spot = head.count..<(head.count + said.count), today = d(now)
         let m = Mention(s: S(from: today, to: today, rule: "relative", soft: true, phrase: said, parts: [spot], bare: true), parts: [spot], mask: [spot], life: false)
         guard let own = sentences(raw).first(where: { $0.contains(spot.lowerBound) }), case let clause = Clause(Array(raw), own, times: [m]), let x = stands([m], in: clause).first else { return YearRule.Own(way: year.way) }
-        return yearOwn(x, in: clause, among: [m])
+        return yearOwn(x, in: Around(clause, [m], link: p.pastLinkTail))
     }
 
     /// 구간의 시작과 끝 — `first` = 시작의 글(`said`)을 읽은 것 · `until` = 그 시작에서 읽은 끝.
@@ -68,8 +86,9 @@ extension SpanReader {
         return (first, end)
     }
 
-    /// 때 하나의 해를 고르는 법 — `times` = 그 문장의 때들.
-    private func yearOwn(_ x: Stand, in c: Clause, among times: [Mention]) -> YearRule.Own {
+    /// 때 하나의 해를 고르는 법.
+    private func yearOwn(_ x: Stand, in around: Around) -> YearRule.Own {
+        let (c, times) = (around.c, around.times)
         let usual = YearRule.Own(way: year.way), coming = YearRule.Own(way: .coming, isArranged: true), m = x.time
         let verb = x.verb >= 0 ? c.spots[x.verb].upperBound : m.hi
         // 그때 한 일인지 그때의 일을 잡은 것인지 말만으로는 모르는 때 — 모르는 글이면 둘을 묻는 길(`usual`)이 맡는다. 그 일에서 센 지난 일이 이어지면 그때 한 일이다
@@ -77,7 +96,9 @@ extension SpanReader {
         // 날짜와 함께 말한 요일 · 주(「3월 5일 월요일에 예약했다」)는 잡아 둔 일의 이름씨가 아니다
         let isNoun = x.isNoun && !(x.verb >= 0 && Rx.has(c.text(m.hi..<max(m.hi, c.spots[x.verb].lowerBound)), p.sameDay))
         if x.isDone { return Rx.has(c.text(m.hi..<max(m.hi, verb)), p.plannedModifier) ? near : YearRule.Own(way: .begun) }
-        guard let said = arranged(x, upTo: verb, isNoun: isNoun, in: c, among: times) else { return usual }
+        // 「12월에 본 바다가 그립다」의 「바다가」는 이어 한 일(「…다가」)의 꼴이라 때가 거기 걸린다 — 바로 뒤의 꾸밈말이 끝난 일이면 그때 한 일이다
+        if x.beside, let next = c.spots.firstIndex(where: { $0.lowerBound >= m.hi }), next < x.verb, Rx.has(c.word(next), p.doneWord) { return YearRule.Own(way: .begun) }
+        guard let said = arranged(x, upTo: verb, isNoun: isNoun, in: around) else { return usual }
         if said.isAhead {
             // 계획 뒤의 일을 이어 말했으면(「12월에 만나기로 했는데 못 만났다」) 그때가 이미 지났을 수 있다
             let next = times.filter { $0.lo >= m.hi }.map(\.lo).min() ?? c.own.upperBound
@@ -90,16 +111,16 @@ extension SpanReader {
             // 지금 꼴의 꾸밈말(「5월에 결혼하는 친구를 만났다 · 12월에 열리는 축제에 다녀왔다」)은 어느 쪽인지 말하지 않는다
             return if case .noun(.going) = x.duty { near } else { usual }
         }
-        // 때가 걸린 말이 하려던 일이면(「12월에 이사하려고 집을 알아봤다 · 이사할까 고민했다」) 그 일이 있었는지 모른다
-        let deed = linkedTail(c.text(m.hi..<max(m.hi, verb))[...])
+        // 때가 걸린 말이 하려던 일이면(「12월에 이사하려고 집을 알아봤다 · 이사할까 고민했다」) 그 일이 있었는지 모른다. 연장의 「기로」(「전화기로 얘기했다」)는 하려던 일이 아니다
+        let lead = c.text(m.hi..<max(m.hi, verb)), deed = Rx.has(lead, p.byTool) ? LinkedTail.past : linkedTail(lead[...])
         if x.tense == .ahead, deed == .ahead { return coming }
         if deed == .planned || x.isTold && deed == .ahead { return near }
         if year.way == .begun { return said.isNear && !said.isLinked ? near : usual }
-        return x.isSince && isOngoing(c.after(m)) ? YearRule.Own(way: .begun) : usual
+        return x.isSince && isOngoing(after: m, in: c) ? YearRule.Own(way: .begun) : usual
     }
     /// 잡아 둔 말의 꼴이 이 때에 걸리는가 — `isAhead` = 앞날의 일로 정해진 꼴(「…하기로 했다」) · `isNear` = 그때 한 일인지 모르는 꼴(「예약했다」) · `isLinked` = 마디가 지난 풀이말로 뒤에 이어지는가. 마디가 너무 길면 nil.
-    private func arranged(_ x: Stand, upTo verb: Int, isNoun: Bool, in c: Clause, among times: [Mention]) -> (isAhead: Bool, isNear: Bool, isLinked: Bool)? {
-        let m = x.time, links = Rx.all(c.text(c.own), p.pastLinkTail).map { SpanReader.offsets(c.text(c.own), $0) }.map { ($0.lowerBound + c.own.lowerBound)..<($0.upperBound + c.own.lowerBound) }
+    private func arranged(_ x: Stand, upTo verb: Int, isNoun: Bool, in around: Around) -> (isAhead: Bool, isNear: Bool, isLinked: Bool)? {
+        let (c, times, links) = (around.c, around.times, around.links), m = x.time
         let lo = links.last { $0.upperBound <= m.lo }?.upperBound ?? c.own.lowerBound, link = links.first { $0.lowerBound >= m.hi }
         // 마디의 글 — 지난 풀이말까지(이음말과 끝의 부호는 걷는다)
         var hi = link.map { $0.lowerBound + 1 } ?? c.own.upperBound
@@ -118,8 +139,10 @@ extension SpanReader {
         let isAhead = holds(words.arranged.ahead, true)
         return (isAhead, !isAhead && holds(words.arranged.near, isNoun), link != nil)
     }
-    /// 「부터」 뒤의 글이 지금까지이거나 지금 하고 있는 일인가.
-    private func isOngoing(_ after: String) -> Bool {
+    /// 「부터」 뒤의 글이 지금까지이거나 지금 하고 있는 일인가 — 마디가 너무 길면 아니다.
+    private func isOngoing(after m: Mention, in c: Clause) -> Bool {
+        guard c.own.upperBound - m.hi <= SpanReader.tailReach else { return false }
+        let after = c.after(m)
         if let end = Rx.groups(Rx.strip(after), p.fromUntil)?.first { return words.nowWords.contains(end) }
         return Rx.has(after.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)), p.ongoing)
     }
@@ -130,14 +153,22 @@ extension SpanReader {
         return linkedTail(text[step.range.upperBound...]) == .past
     }
 
-    /// 다른 때 없이 계절만 말한 글(「봄에 이사했다」)의 읽음 — 갈래를 받은 지난 일 · 모름의 글에서만 본다(앞일은 `hit` 이 처음부터 읽는다). 계절이 이름씨에 딸렸으면(「여름에 산 차를 팔았다」) nil.
+    /// 다른 때 없이 계절만 말한 글(「봄에 이사했다」)의 읽음 — 갈래를 받은 지난 일 · 모름의 글에서만 본다(앞일은 `hit` 이 처음부터 읽는다). 계절이 이름씨에 딸렸거나(「여름에 산 차를 팔았다」)
+    ///   어느 해의 것인지를 일로만 말했으면(「닻을 내린 겨울 · 그물을 깁던 봄 · 중학교 여름 뱃놀이」) nil.
     func loneSeason(_ raw: String, now: Date, context: SpokenReading.Context) -> SpokenReading? {
-        guard year.isTold, !year.readsSeason, direction == .past, Rx.has(raw, p.seasonWord) else { return nil }
+        guard year.isTold, !year.readsSeason, direction == .past, let at = Rx.first(raw, p.seasonWord)?.range else { return nil }
+        if let lead = raw[..<at.lowerBound].split(separator: " ").last.map(String.init), Rx.has(lead, p.doneWord) || Rx.has(lead, p.storiedLead) { return nil }
         var reader = self
         reader.year.readsSeason = true
         let said = reader.readOne(raw, now: now, context: context)
         if case .ask(let a) = said, a.reason == .noExpression { return nil }
         return said
+    }
+    /// 해마다 되풀이한 때(「12월마다 · 여름마다」)를 가린 글 — 갈래를 받은 지난 일 · 모름의 글만이다. 해를 말한 것(「2085년 여름마다」)은 그 해의 때다.
+    func withoutEvery(_ raw: String) -> String {
+        guard year.isTold, direction == .past, words.may("everyTime", raw) else { return raw }
+        let found = Rx.all(raw, p.everyTime).filter { !Rx.has(String(raw[..<$0.lowerBound].suffix(SpanReader.originReach)), p.yearBefore) }
+        return SpanReader.gapped(raw, SpanReader.offsets(raw, all: found))
     }
     /// 다른 문장의 해에 이어 읽은 달이 아직 오지 않은 것이면 그 해의 자리(「올해는 힘들었다. 12월에 이사했다」의 「올해」) — 벌어진 일이면 달은 그 해의 것이 아니다.
     func strayYear(_ a: S, _ raw: String, now: Date) -> [Range<Int>]? {
