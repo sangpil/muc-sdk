@@ -86,6 +86,12 @@ extension TellingTests {
     ])
     func inEnglishClauseByClause(_ sentence: String, _ want: String) { #expect(telling(sentence, .happened, on: "2087-01-01", language: "en") == want) }
 
+    /// 영어도 시작을 받지 않은 끝은 같은 갈래로 읽은 구간의 끝이고, 둘을 묻는 글이면 없다.
+    @Test func inEnglishAnEndWithoutAStart() {
+        let end = { (told: SpokenReading.Telling) in SpokenReading.end("We sailed from December to February", language: "en", start: nil, now: day("2087-01-01"), zone: zone, telling: told).map { text($0.date) } }
+        #expect(end(.happened) == "2087-02-01" && end(.unknown) == nil)
+    }
+
     /// 영어의 잡아 둔 말 · 아직 일어나지 않은 일은 벌어진 일로 불러도 좁히지 않는다 · 말한 해와 거리는 그대로다.
     @Test func inEnglishWhatIsNotNarrowed() {
         for sentence in ["We decided to sail in May", "We will sail in May"] { #expect(telling(sentence, .happened, on: "2087-01-01", language: "en") == "?86-05-01|87-05-01", "\(sentence)") }

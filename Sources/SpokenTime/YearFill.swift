@@ -40,10 +40,10 @@ enum YearFill: Sendable {
     /// 앞일로 말한 기간의 시작(「11월 1일부터 열흘 동안 운동할까」) — 이미 시작했을 수 있어, 올해의 것이 왔으면 가까운 쪽이고 아니면 올해의 것이다.
     case since
 
-    /// 해마다 오는 때의 첫 날로 고른 해 — 그 날이 없는 해(평년의 2월 29일)는 건너뛴다. 오늘에 견줄 것이 없는 법이면 nil.
-    func year(_ today: CivilDay, first: (Int) -> CivilDay?) -> Int? {
+    /// 해마다 오는 때의 첫 날로 고른 해 — 그 날이 없는 해(평년의 2월 29일)는 건너뛴다. 오늘에 견줄 것이 없는 법이면 nil. `current` = 올해의 것이 시작한 해(1 · 2월의 겨울은 지난해다).
+    func year(_ today: CivilDay, current: Int? = nil, first: (Int) -> CivilDay?) -> Int? {
         guard self != .this, self != .coming else { return nil }
-        if self == .since, let own = first(today.y), own > today { return today.y }
+        if self == .since, case let own = current ?? today.y, let from = first(own), from > today { return own }
         let begun = (today.y - 8...today.y).last { first($0).map { $0 <= today } ?? false }
         guard self != .begun, let past = begun, let from = first(past), let next = (past + 1...past + 8).first(where: { first($0) != nil }), let to = first(next) else { return begun }
         return to.days(since: today) <= today.days(since: from) ? next : past
@@ -70,12 +70,12 @@ struct YearRule: Sendable {
     var end: CivilDay?
 
     /// 해마다 오는 때의 첫 날로 고른 해 — 오늘에 견줄 것이 없는 법이면 nil.
-    func year(_ own: Own, _ today: CivilDay, first: (Int) -> CivilDay?) -> Int? { own.way.year(end ?? today, first: first) }
+    func year(_ own: Own, _ today: CivilDay, current: Int? = nil, first: (Int) -> CivilDay?) -> Int? { own.way.year(end ?? today, current: current, first: first) }
 
     /// 수식 없는 계절이 시작한 해 — 다가오는 것은 아직 끝나지 않은 가장 가까운 것이다(오늘이 든 계절 포함).
     func year(of s: Words.Season, _ today: CivilDay) -> Int {
         let own = own(s.word)
-        if let chosen = year(own, today, first: { CivilDay($0, s.first, 1) }) { return chosen }
+        if let chosen = year(own, today, current: YearRule.running(s, today), first: { CivilDay($0, s.first, 1) }) { return chosen }
         guard own.way == .coming else { return YearRule.running(s, today) }
         var y = today.y - 1
         while CivilDay(y, s.first, 1).adding(.month, s.months).adding(.day, -1) < today { y += 1 }

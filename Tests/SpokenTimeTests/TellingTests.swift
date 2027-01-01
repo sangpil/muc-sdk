@@ -165,10 +165,10 @@ import Testing
     }
     /// 앞 문장의 「올해」는 뒤 문장의 아직 오지 않은 달을 묶지 않는다 — 한 문장 안의 「올해」는 그대로라 아직 오지 않은 달이면 지난해로 가지 않고 읽지 않는다.
     @Test func anotherSentencesYear() {
-        let days = ["2087-01-10", "2087-03-10"]
-        expect("올해는 힘들었다. 12월에 이사했다", .happened, ["86-12-01", "86-12-01"], on: days)
-        expect("올해는 힘들었다. 2월에 이사했다", .happened, ["86-02-01", "87-02-01"], on: days)
-        expect("올해는 2월에 이사했다. 좋았다", .happened, ["-", "87-02-01"], on: days)
+        let days = ["2087-01-01", "2087-01-10", "2087-03-10"]
+        expect("올해는 힘들었다. 12월에 이사했다", .happened, ["86-12-01", "86-12-01", "86-12-01"], on: days)
+        expect("올해는 힘들었다. 2월에 이사했다", .happened, ["86-02-01", "86-02-01", "87-02-01"], on: days)
+        expect("올해는 2월에 이사했다. 좋았다", .happened, ["-", "-", "87-02-01"], on: days)
     }
     /// 날 둘을 이은 말은 지난해의 둘 가운데를 묻는다 · 이어 말한 일은 뒤의 것이다.
     @Test func twoTimes() {
@@ -181,16 +181,18 @@ import Testing
         // 모르는 글이면 지난해의 둘도 함께 묻는다
         expect("12월 3일이랑 12월 10일 뱃놀이", .unknown, ["?86-12-03|86-12-10|87-12-03|87-12-10", "?87-12-03|87-12-10"], on: ["2087-01-01", "2087-07-15"])
     }
-    /// 시작을 받지 않은 끝은 갈래가 해를 정하지 못하면 답하지 않는다 — `read` 가 둘을 묻는 글이다.
-    @Test func anEndWithoutAStart() {
-        let ends = { (told: SpokenReading.Telling, now: String) -> [String] in
-            let sentence = "12월 24일부터 12월 30일까지 배를 고쳤다", at = day(now)
-            let end = SpokenReading.end(sentence, language: "ko", start: nil, now: at, zone: zone, telling: told)
-            let ending = SpokenReading.ending(sentence, language: "ko", start: nil, now: at, zone: zone, telling: told)
-            return [end, ending?.day].map { $0.map { text($0.date) } ?? "-" }
+    /// 시작을 받지 않은 끝은 같은 갈래로 읽은 시작에서 잇고, `read` 가 둘을 묻는 글이면 답하지 않는다.
+    @Test(arguments: [
+        ("12월 24일부터 12월 30일까지 배를 고쳤다", ["86-12-30", "86-12-30"], ["-", "87-12-30"]), ("12월부터 2월까지 배를 고쳤다", ["87-02-01", "87-02-01"], ["-", "88-02-01"]),
+        ("10월 5일부터 지금까지 배를 고쳤다", ["87-01-01", "87-07-15"], ["87-01-01", "87-07-15"]), ("1월 3일부터 1월 5일까지 쉬었다", ["86-01-05", "87-01-05"], ["87-01-05", "87-01-05"]),
+    ])
+    func anEndWithoutAStart(_ sentence: String, _ happened: [String], _ unknown: [String]) {
+        for (told, want) in [(SpokenReading.Telling.happened, happened), (.unknown, unknown)] {
+            for (now, day) in zip(["2087-01-01", "2087-07-15"].map({ day($0) }), want) {
+                let end = SpokenReading.end(sentence, language: "ko", start: nil, now: now, zone: zone, telling: told)
+                let ending = SpokenReading.ending(sentence, language: "ko", start: nil, now: now, zone: zone, telling: told)
+                #expect([end, ending?.day].map { $0.map { String(text($0.date).dropFirst(2)) } ?? "-" } == (sentence.contains("지금") ? ["-", day] : [day, day]), "\(now) \(told.rawValue)")
+            }
         }
-        #expect(ends(.unknown, "2087-01-01") == ["-", "-"])
-        #expect(ends(.unknown, "2087-07-15") == ["2087-12-30", "2087-12-30"])
-        #expect(ends(.happened, "2087-01-01") == ["2086-12-30", "2086-12-30"])
     }
 }

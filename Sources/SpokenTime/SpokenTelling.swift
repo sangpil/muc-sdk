@@ -39,12 +39,12 @@ extension SpokenReading {
         TimeReaders.all[language]?.day(sentence, now: now, zone: zone, hint: .telling(telling))
     }
 
-    /// 문장이 그 언어로 말한 끝 날 — 시작과 갈래에 맞춘 것. 빠진 해는 시작에서 잇는다(「12월부터 2월까지」의 2월은 시작 뒤로 처음 오는 2월이다). 같은 갈래의 `read` 가 둘을 묻는 글이면 `start` 없이는 nil.
+    /// 문장이 그 언어로 말한 끝 날 — 시작과 갈래에 맞춘 것. 빠진 해는 시작에서 잇는다(「12월부터 2월까지」의 2월은 시작 뒤로 처음 오는 2월이다). `start` 가 nil 이면 벌어진 일 · 모름은 같은 갈래의 `day` 에서 잇고, 그 글이 둘을 묻는 글이면 nil 이다.
     public static func end(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, telling: Telling) -> Day? {
         TimeReaders.all[language]?.end(sentence, start: start, now: now, zone: zone, hint: .telling(telling))
     }
 
-    /// 문장이 그 언어로 말한 기간의 끝 — 시작과 갈래에 맞춘 것. 「지금까지」와 길이는 넘긴 `now` 와 `start` 에서 센다. 같은 갈래의 `read` 가 둘을 묻는 글이면 `start` 없이는 nil.
+    /// 문장이 그 언어로 말한 기간의 끝 — 시작과 갈래에 맞춘 것. 「지금까지」와 길이는 넘긴 `now` 와 `start` 에서 센다. `start` 가 nil 이면 벌어진 일 · 모름은 같은 갈래의 `day` 에서 잇고, 그 글이 둘을 묻는 글이면 nil 이다.
     public static func ending(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, telling: Telling) -> Ending? {
         TimeReaders.all[language]?.ending(sentence, start: start, now: now, zone: zone, hint: .telling(telling))
     }

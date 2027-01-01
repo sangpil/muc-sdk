@@ -147,10 +147,12 @@ extension SpanReader {
     }
     /// 걸린 말 뒤에 선 계획 · 바람(「12월에 A 해서 B 하기로 했다」)이 이 때에도 걸리는가 — 저절로 벌어진 일(「다쳐서 · 헤어져서」)과 그리움의 까닭(「이사해서 친구들이 보고 싶다」)은 이미 벌어졌고,
     ///   까닭일 수도 계획의 한 몫일 수도 있으면(「이사해서 여기서 살기로 했다」) 모르는 것이다. 함께 정한 일(「만나서 여행 가기로 했다」)은 앞날이다.
+    ///   그리움과 글자가 같은 바람(「섬에 가서 고래가 보고 싶다」)은 까닭이 서지 않아 모르는 것이다.
     private func after(_ x: Stand, _ text: String, in c: Clause) -> Booking {
         let deed = c.word(x.verb - 1) + " " + c.word(x.verb)
-        if Rx.has(deed, p.befell) || Rx.has(text, p.missing) { return .done }
-        return Rx.has(deed, p.causeLink) ? .near : .ahead
+        let isCause = Rx.has(deed, p.causeLink), misses = Rx.has(text, p.missing)
+        if Rx.has(deed, p.befell) || isCause && misses { return .done }
+        return isCause || misses ? .near : .ahead
     }
     /// 「부터」 뒤의 글이 지금까지이거나 지금 하고 있는 일인가 — 마디가 너무 길면 아니다.
     private func isOngoing(after m: Mention, in c: Clause) -> Bool {

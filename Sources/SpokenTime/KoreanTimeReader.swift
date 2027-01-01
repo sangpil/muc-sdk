@@ -14,24 +14,27 @@ struct KoreanTimeReader: LanguageTimeReader {
     }
 
     func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Day? {
-        sure(start, hint) { way in
-            let (text, reader) = endText(sentence, now: now, zone: zone, hint: hint, way: way)
-            return reader.day.resolveEnd(text, start: start, now: now, by: reader)
-        }
+        let from = origin(start, of: sentence, now: now, zone: zone, hint: hint)
+        if from.isAsked { return nil }
+        let (text, reader) = endText(sentence, now: now, zone: zone, hint: hint)
+        return reader.day.resolveEnd(text, start: from.day, now: now, by: reader)
     }
 
     func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Ending? {
-        sure(start, hint) { way in
-            let (text, reader) = endText(sentence, now: now, zone: zone, hint: hint, way: way)
-            return reader.day.resolveEnding(text, start: start, now: now, by: reader)
-        }
+        let from = origin(start, of: sentence, now: now, zone: zone, hint: hint)
+        if from.isAsked { return nil }
+        let (text, reader) = endText(sentence, now: now, zone: zone, hint: hint)
+        return reader.day.resolveEnding(text, start: from.day, now: now, by: reader)
     }
 
-    /// 시작을 모르는 끝은 해를 스스로 고른다 — 갈래를 모르는 글에서 가까운 쪽으로 읽은 끝이 다르면 `read` 가 둘을 묻는 때라 정하지 않는다.
-    private func sure<End: Equatable>(_ start: SpokenReading.Day?, _ hint: TimeHint, _ read: (YearFill?) -> End?) -> End? {
-        let said = read(nil)
-        guard start == nil, hint.isUnknown, said != nil else { return said }
-        return read(.near) == said ? said : nil
+    /// 끝을 잇는 시작 — 받지 않았으면 벌어진 일 · 모름의 글은 같은 갈래로 읽은 시작이고(「12월부터 2월까지」의 2월은 그 12월 뒤의 것이다), 그것이 둘을 묻는 글이면(`isAsked`) 끝을 정하지 않는다.
+    private func origin(_ start: SpokenReading.Day?, of sentence: String, now: Date, zone: TimeZone, hint: TimeHint) -> (day: SpokenReading.Day?, isAsked: Bool) {
+        guard start == nil, hint.hasHappened || hint.isUnknown else { return (start, false) }
+        switch read(sentence, now: now, zone: zone, context: .empty, hint: hint, rangeStart: true) {
+        case .span(let s): return (DayReader(zone: zone, words: .shared).make(s.anchor, s.precision), false)
+        case .ask(let a): return (nil, a.reason == .conflict)
+        case .recurring: return (nil, false)
+        }
     }
 
     func hasSpanSignal(_ sentence: String) -> Bool {
@@ -64,9 +67,8 @@ struct KoreanTimeReader: LanguageTimeReader {
     }
 
     /// 끝 날 손이 읽는 글과 그 손 — 「A부터 B까지」의 B 가 앞 사건에서 센 때면 센 토막을 자리표로 바꾼 글과 그 답을 든 손(`day` 와 같은 셈 · 빈 맥락) · 그 밖은 말한 글 그대로.
-    private func endText(_ sentence: String, now: Date, zone: TimeZone, hint: TimeHint, way: YearFill?) -> (text: String, reader: SpanReader) {
+    private func endText(_ sentence: String, now: Date, zone: TimeZone, hint: TimeHint) -> (text: String, reader: SpanReader) {
         var reader = SpanReader(zone: zone, words: .shared, hint: hint)
-        if let way { reader.year.way = way }
         let said = reader.reworded(Hangul.composed(sentence), now: now)
         reader.settleYears(said, now: now)
         let marked = DayReader.masked(said, words: .shared) { reader.countFromEvents($0, now: now, context: .empty) }
