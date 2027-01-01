@@ -4,10 +4,10 @@ import SpokenBase
 /// 한 언어의 때 읽개 — `SpokenReading` 의 공개 함수 다섯이 하는 일을 그 언어의 낱말로 한다.
 /// 결과 형의 뜻은 언어와 무관하다: 날은 기준 시간대의 정오 · 앵커는 구간의 첫 날 · 정밀도는 구간의 폭 · 정하지 못하면 지어내지 않고 묻는다.
 protocol LanguageTimeReader: Sendable {
-    func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading
-    func day(_ sentence: String, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day?
-    func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day?
-    func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Ending?
+    func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, hint: TimeHint) -> SpokenReading
+    func day(_ sentence: String, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Day?
+    func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Day?
+    func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Ending?
     func hasSpanSignal(_ sentence: String) -> Bool
 }
 

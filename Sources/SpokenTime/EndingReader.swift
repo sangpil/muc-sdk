@@ -12,12 +12,12 @@ import SpokenBase
 //   기준 날이 시작보다 앞선 「지금까지」는 nil 이다.
 
 extension DayReader {
-    func resolveEnding(_ text: String, start: SpokenReading.Day?, now: Date, future: Bool, counted: SpanReader? = nil) -> SpokenReading.Ending? {
+    func resolveEnding(_ text: String, start: SpokenReading.Day?, now: Date, by reader: SpanReader) -> SpokenReading.Ending? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
-        if let stated = statedEnd(text, start: start, now: now, future: future, counted: counted) {
+        if let stated = statedEnd(text, start: start, now: now, by: reader) {
             return SpokenReading.Ending(day: stated.day, basis: stated.nights ? .length : .said)
         }
-        let p = words.patterns, reader = counted ?? SpanReader(zone: zone, words: words, direction: future ? .future : .past)
+        let p = words.patterns
         let spaced = reader.settled(text, now: now), t = Rx.strip(spaced)
         if let named = Rx.groups(t, p.fromUntil)?.first {
             guard words.nowWords.contains(named) else { return nil }

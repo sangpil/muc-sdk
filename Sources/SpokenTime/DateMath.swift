@@ -16,6 +16,8 @@ struct CivilDay: Comparable, Hashable, Sendable {
     var weekStart: CivilDay { adding(.day, -weekday) }
     func days(since a: CivilDay) -> Int { CivilDay.utc.dateComponents([.day], from: a.utcNoon, to: utcNoon).day! }
     static func last(_ y: Int, _ m: Int) -> CivilDay { CivilDay(y, m, utc.range(of: .day, in: .month, for: CivilDay(y, m, 1).utcNoon)!.count) }
+    /// 그 해의 그 달 그 날 — 평년의 2월 29일은 없다(nil) · 어느 해에도 없는 날(「4월 31일」)은 달력이 굴린 날이다.
+    static func said(_ y: Int, _ m: Int, _ d: Int) -> CivilDay? { m == 2 && d == 29 && last(y, 2).d == 28 ? nil : CivilDay(y, m, d).adding(.day, 0) }
 }
 
 /// 거리의 단위 — 가는 것이 정밀도를 정한다.

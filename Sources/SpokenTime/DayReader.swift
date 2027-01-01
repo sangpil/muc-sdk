@@ -2,7 +2,7 @@ import Foundation
 import SpokenBase
 
 // 날 하나 셈 — 절대 · 상대 날짜 표현 → 앵커 날 + 정밀도(exact · month · year · circa). 구간 읽기(`SpanReader`)가 그 위에 구간을 세운다 ·
-//   공개 손 `day` 는 이 셈이 아니라 구간 읽기의 저장 꼴이다(`SpanReader.storedDay`) — 이 셈은 구간 읽기 안과 끝 날 읽기의 몫.
+//   공개 손 `day` 는 이 셈이 아니라 구간 읽기의 저장 꼴이다(`KoreanTimeReader.day`) — 이 셈은 구간 읽기 안과 끝 날 읽기의 몫.
 //   상대 날짜는 말한 단위까지: 날 · 주 = exact · 달 · 반년 = month(그 달 1일) · 해 = year(그 해 1월 1일) · 흐림 표지(때 표현 바로 뒤에 붙은 것 · 따로 선 계절 · 이맘때) = circa.
 //   앵커는 늘 그 구간의 첫 날 — 달 초 · 중순 · 말 = 1 · 11 · 21일 · 해 말 = 10월 1일(해 초 = 1월 1일) · 계절 = 그 계절 첫 달 1일 · 이맘때 = 그 해의 이번 달 1일.
 //   날 단위 상대 표현(어제 · N일 전 · 지난주 + 요일 …)이 있으면 그것이 때다 — 같은 문장의 다른 달 표현은 대상이다(더 좁은 것이 이긴다).
@@ -54,17 +54,20 @@ struct DayReader: Sendable, ZoneAnchored {
         return words.seasons.first { $0.word == w }
     }
     /// 「이번 · 올 + 계절」 = 올해의 그 계절(1~2월의 겨울은 오늘이 든 겨울) · 「지난 + 계절」 = 오늘 앞에 끝난 가장 가까운 그 계절 ·
-    /// 「다음 + 계절」 = 오늘 뒤에 시작하는 가장 가까운 그 계절. 그 계절 첫 달 1일.
-    func relativeSeason(_ t: String, now: Date) -> Date? {
+    /// 「다음 + 계절」 = 오늘 뒤에 시작하는 가장 가까운 그 계절. 그 계절 첫 달 1일. 어느 해의 것인지는 `YearRule` 이 고른다(「이번 · 올」).
+    func relativeSeason(_ t: String, now: Date, year: YearRule) -> (day: Date, isArranged: Bool)? {
         guard let g = Rx.groups(t, p.relativeSeason), g.count == 2, let s = words.seasons.first(where: { $0.word == g[1] }) else { return nil }
         let (ny, nm, nd) = ymd(now)
         let today = noon(ny, nm, nd)
         let start = { (y: Int) in noon(y, s.first, 1) }
         let end = { (y: Int) in cal.date(byAdding: DateComponents(month: s.months, day: -1), to: start(y))! }
         let shift = words.seasonShift[g[0]] ?? 1
-        if shift == 0 { return (s.first == 12 && nm <= 2) ? start(ny - 1) : start(ny) }
-        if shift < 0 { var y = ny; while end(y) >= today { y -= 1 }; return start(y) }
-        var y = ny; while start(y) <= today { y += 1 }; return start(y)
+        if shift == 0 {
+            let isThis = words.monthShift.current.contains(g[0])
+            return (start(year.year(ofCurrent: s, isThis: isThis, civil(now))), isThis && year.own(s.word).isArranged)
+        }
+        if shift < 0 { var y = ny; while end(y) >= today { y -= 1 }; return (start(y), false) }
+        var y = ny; while start(y) <= today { y += 1 }; return (start(y), false)
     }
 
     /// 날 하나 셈의 답 — 날 + 맞은 자리(빈칸 뺀 글의 글자 자리) + 흐림(「N년 안에」) + 해를 기준 해로 채웠는가(수식 없는 달 · 계절).
@@ -85,6 +88,8 @@ struct DayReader: Sendable, ZoneAnchored {
         var span: (Date, Date)?
         /// 해 · 달을 말한 때에 맞닿은 날 낱말인가(「작년 오늘」 — `sameDay`).
         var same = false
+        /// 잡아 둔 일의 때라 앞날로 고른 것인가(`YearRule.Own`).
+        var arranged = false
     }
     /// 해 낱말의 작은 단위(계절 · 이맘때 · 초 · 말)에 맞닿은 달이 그 단위 안에 드는가 — 사이 글 · 수식 붙은 달 · 해 낱말의 해 · 오늘의 해 · 달.
     ///   해를 넘는 계절의 1 · 2월은 이듬해 달이다 — 제 해가 해 낱말의 해보다 뒤면 제 해의 달이고(「작년 겨울 올 1월」), 아니면 잇는다.
@@ -112,12 +117,12 @@ struct DayReader: Sendable, ZoneAnchored {
         return lo..<(lo + t.distance(from: r.lowerBound, to: r.upperBound))
     }
 
-    /// 표현 하나(문장 전체)를 기준 시각에서 푼다. 못 풀면 nil. `future` = 앞일 — 수식 없는 달 · 달과 날 · 계절만 오늘 이후로(수식어가 이긴다).
-    func resolve(_ text: String, now: Date, future: Bool = false) -> SpokenReading.Day? { hit(text, now: now, future: future)?.day }
+    /// 표현 하나(문장 전체)를 기준 시각에서 푼다. 못 풀면 nil. `year` = 수식 없는 달 · 달과 날 · 계절의 해를 고르는 법(수식어가 이긴다) — 앞일이면 오늘 이후로.
+    func resolve(_ text: String, now: Date, year: YearRule = YearRule(way: .this)) -> SpokenReading.Day? { hit(text, now: now, year: year)?.day }
 
     /// `resolve` 의 셈 — 맞은 자리와 함께.
-    func hit(_ text: String, now: Date, future: Bool = false) -> Hit? {
-        let t = Rx.strip(text)
+    func hit(_ text: String, now: Date, year: YearRule = YearRule(way: .this)) -> Hit? {
+        let t = Rx.strip(text), future = year.way == .coming
         var parts: [Range<Int>] = []
         // 맞은 꼴 · 낱말의 자리를 적으며 읽는다
         // 달력의 수일 때만 맞은 자리다 — 달력 밖의 수(「99월 5일」)는 낸 글에 싣지 않는다
@@ -154,7 +159,7 @@ struct DayReader: Sendable, ZoneAnchored {
         if Rx.has(t, p.recurring) {
             guard let r = t.range(of: words.from) else { return nil }
             let head = String(text[..<SpanReader.unstripped(text, r, in: t).lowerBound])
-            guard !Rx.has(String(t[..<r.lowerBound]), p.recurring), var s = hit(head, now: now, future: future) else { return nil }
+            guard !Rx.has(String(t[..<r.lowerBound]), p.recurring), var s = hit(head, now: now, year: year) else { return nil }
             if s.day.precision == .month, let m = Rx.first(String(t[r.upperBound...]), p.repeatDay), let d = Int(m.g[0]), DayReader.isMonthDay(s.day.month, d) {
                 let (y, mm, _) = ymd(s.day.date); s.day = make(noon(y, mm, d), .exact)
             }
@@ -231,7 +236,8 @@ struct DayReader: Sendable, ZoneAnchored {
             let past = words.monthShift.past.contains(g[0]), next = words.monthShift.future.contains(g[0])
             let twoBack = g[0] == words.monthShift.twoBack
             // 앞일 + 수식 없음 = 오늘 이후(오늘 · 이번 달 포함) 가장 가까운 그 날 · 그 달
-            let ahead = future && g[0].isEmpty
+            let own = g[0].isEmpty || (year.isTold && words.monthShift.current.contains(g[0])) ? year.own(m, dayNumber) : nil
+            let ahead = own?.way == .coming
             let today = noon(ny, nm, ymd(now).2)
             var y = ny
             var h: Hit
@@ -239,6 +245,9 @@ struct DayReader: Sendable, ZoneAnchored {
                 if past, noon(y, m, d) >= today { y -= 1 }
                 if next, noon(y, m, d) <= today { y += 1 }
                 if ahead, noon(y, m, d) < today { y += 1 }
+                if let own, let chosen = year.year(own, civil(now), first: { CivilDay.said($0, m, d) }) { y = chosen }
+                // 평년에 없는 2월 29일은 그 날이 있는 다음 해다 — 갈래를 받은 글만이다
+                if year.isTold, own != nil { while CivilDay.said(y, m, d) == nil { y += 1 } }
                 if twoBack { y -= 1 }
                 h = done(noon(y, m, d), .exact)
             } else {
@@ -246,9 +255,12 @@ struct DayReader: Sendable, ZoneAnchored {
                 if next, m <= nm { y += 1 }
                 if ahead, m < nm { y += 1 }
                 if twoBack { y -= 1 }
-                h = done(noon(y, m, part(tail.map(Rx.strip) ?? t, fuzzy)), fuzzy ? .circa : .month)
+                let from = part(tail.map(Rx.strip) ?? t, fuzzy)
+                if let own, let chosen = year.year(own, civil(now), first: { CivilDay($0, m, from) }) { y = chosen }
+                h = done(noon(y, m, from), fuzzy ? .circa : .month)
             }
             h.bare = g[0].isEmpty
+            h.arranged = own?.isArranged ?? false
             h.tail = tail
             return h
         }
@@ -260,16 +272,19 @@ struct DayReader: Sendable, ZoneAnchored {
             if let v = dated(o.word + p.dayAfterWord, t, { $0.count == 1 && DayReader.isMonthDay(m, $0[0]) }) { return done(noon(y, m, v[0]), .exact) }
             return done(noon(y, m, part(t, fuzzy)), fuzzy && Rx.has(t, o.word + p.partAfterWord) ? .circa : .month)
         }
-        if let d = relativeSeason(t, now: now) { _ = groups(p.relativeSeason); return done(d, .circa) }
+        if let s = relativeSeason(t, now: now, year: year) {
+            _ = groups(p.relativeSeason)
+            var h = done(s.day, .circa)
+            h.arranged = s.isArranged
+            return h
+        }
         // 앞일 + 수식 없는 계절 = 아직 끝나지 않은 가장 가까운 그 계절(오늘이 든 계절 포함 · 첫 달 1일)
         //   거리에 맞닿은 계절(「4년 뒤 봄」)은 그 거리가 닿는 때의 것이다
         if future, Rx.has(t, p.seasonWord), case let chars = Array(t), let far = words.reach(text, "fromNow", p.fromNow, where: { Rx.has(String(chars[min($0.spot.upperBound, chars.count)...].prefix(SpanReader.near)), p.reachSeason) }) { return counted(far, now: now) }
-        if future, let s = seasonHit() {
-            let today = noon(ny, nm, ymd(now).2)
-            var y = ny - 1
-            while let end = cal.date(byAdding: DateComponents(month: s.months, day: -1), to: noon(y, s.first, 1)), end < today { y += 1 }
-            var h = done(noon(y, s.first, 1), .circa)
+        if future || year.readsSeason, let s = seasonHit() {
+            var h = done(noon(year.year(of: s, civil(now)), s.first, 1), .circa)
             h.bare = true
+            h.arranged = year.own(s.word).isArranged
             return h
         }
         // 상대 — 달 · 해까지 센 거리(날 · 주까지의 거리는 위 `dayRelative` 가 읽었다)

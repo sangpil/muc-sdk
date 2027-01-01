@@ -50,6 +50,6 @@ extension SpokenReading {
 
     /// 문장이 그 언어로 말한 기간의 끝 — 읽을 줄 모르는 언어면 nil(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
     public static func ending(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Ending? {
-        TimeReaders.all[language]?.ending(sentence, start: start, now: now, zone: zone, direction: direction)
+        TimeReaders.all[language]?.ending(sentence, start: start, now: now, zone: zone, hint: .direction(direction))
     }
 }
