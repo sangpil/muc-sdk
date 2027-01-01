@@ -33,7 +33,7 @@ so an exact pin inside a library makes every app above it wait for that library.
 ```swift
 // Package.swift — an app or a tool · 앱 · 도구
 dependencies: [
-    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.4.3"),
+    .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.5.0"),
 ],
 targets: [
     .target(name: "MyScreens", dependencies: [
@@ -75,7 +75,7 @@ let package = Package(
         .trait(name: "ToolBuild", description: "Element marks for the engine's tools"),   // off by default · 기본 꺼짐
     ],
     dependencies: [
-        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.4.3",
+        .package(url: "https://github.com/sangpil/muc-sdk.git", exact: "8.5.0",
                  traits: [.trait(name: "ActiveMarks", condition: .when(traits: ["ToolBuild"]))]),
     ],
     targets: [
@@ -98,7 +98,7 @@ swift build                        # app build — marks are empty modifiers · 
 | `DesignTokens` | contract | Design token shapes — colors, scales, providers, source-of-truth readers · 디자인 토큰의 꼴 |
 | `LaunchTrace` | contract | Window-open timing hook `OpenTrace` · 창 열기 실측 훅 |
 | `PreviewProtocol` | contract | Engine ⟂ preview host messages, framing, protocol version, style schema · 엔진 ⟂ 미리보기 호스트의 말 |
-| `SpokenTime` | contract | Reads the time a Korean or English sentence speaks of — `SpokenReading.read` (a span of days or a question) · `day` (one day) · `end` (the end day) · `ending` (the end day, also when only a length or "until now" is said — and whether the sentence said it) · `hasSpanSignal` · 말한 때 읽기 |
+| `SpokenTime` | contract | Reads the time a Korean or English sentence speaks of — `SpokenReading.read` (a span of days or a question) · `day` (one day) · `end` (the end day) · `ending` (the end day, also when only a length or "until now" is said — and whether the sentence said it) · `hasSpanSignal`; `SpokenReading.Telling` says whether the sentence tells of something past or ahead · 말한 때 읽기 |
 | `SpokenFacts` | contract | Reads the money and the people a Korean sentence speaks of — `SpokenMoney` (amount · cadence · direction · whether it is the speaker's money), `SpokenPeople` (names · kin words, also matched against names a model gave), `SpokenNumber` (one number word) · 말한 돈과 사람 읽기 |
 | `Phrases` | contract | Your app's text in the language the person chose — `phrase(.Garden.title)` from String Catalogs, `CurrentLanguage` (switches without a relaunch), `PhraseTable` (keys that come from data), `KoreanParticle` (을 ⟂ 를 after a filled-in value), `PhraseForm` (checks one catalog text) · 화면의 글을 지금 언어로 |
 | `PreviewWire` | runtime (macOS) | Transport — Unix socket connection, shared memory · 전송 |
@@ -115,8 +115,8 @@ iOS · tvOS 에서 `DesignTokens` · `PreviewProtocol` 은 이 SDK 가 쓰는 �
 
 ### Spoken time words · 말한 때의 낱말
 
-`SpokenTime` keeps every word and pattern it reads in one resource file per language — `Sources/SpokenTime/Resources/words.json` (Korean) and `words.en.json` (English) — and the source code holds none (the gate checks that its code outside comments carries no non-ASCII letter and no `\u{` escape, and that the string literals of the English reader carry no words). The Korean file is one JSON object: `patterns` (name → regular expression; `{name}` inside a pattern is replaced by the pattern of that name), the rule tables `grades` · `events` (one row per life event: context key, the words that date by the event, and the words a count is made from) · `modifiers` (what follows an event word) · `steps` (one step from the time before — 「이튿날 · 이듬해」) · `rewordings` (another way of writing a time → the form the reader knows — 「담주 · 2080/3/5」) · `stages` · `stageRest` · `school`, and the word tables (`weekday` · `seasons` · `yearOffset` · `monthOffset` · `dayOffset` · `nativeDays` · …). The shape belongs to the module, not to the public surface. SwiftPM ships it in the bundle `muc-sdk_SpokenTime`; the value of a number word comes from the table of `SpokenBase` (bundle `muc-sdk_SpokenBase`). A consumer that assembles its own app or tool must carry both bundles next to the binary — without them the first read stops.
-`SpokenTime` 은 읽는 낱말 · 꼴을 언어마다 자원 파일 하나 — `Sources/SpokenTime/Resources/words.json`(한국어) · `words.en.json`(영어) — 에만 둔다. 소스에는 없다(게이트가 소스의 주석 밖 코드에 ASCII 밖 글자 · `\u{` 이스케이프 0 을, 영어 읽개의 글자 리터럴에 낱말 0 을 잰다). 한국어 파일은 JSON 객체 하나다: `patterns`(이름 → 정규식 · 꼴 안의 `{이름}` 은 그 이름의 꼴로 바꿔 끼운다) · 규칙 표 `grades` · `events`(인생 사건마다 한 행 — 맥락 키 · 사건으로 때를 대는 낱말 · 센 때의 앞 낱말) · `modifiers`(사건 낱말 뒤의 수식) · `steps`(앞의 때에서 한 걸음 — 「이튿날 · 이듬해」) · `rewordings`(달리 적은 때 → 읽개가 아는 꼴 — 「담주 · 2080/3/5」) · `stages` · `stageRest` · `school` · 낱말 표(`weekday` · `seasons` · `yearOffset` · `monthOffset` · `dayOffset` · `nativeDays` · …). 꼴은 모듈 안의 약속이다(공개 표면 밖). SwiftPM 이 번들 `muc-sdk_SpokenTime` 으로 싣고, 수 낱말의 값은 `SpokenBase` 의 표(번들 `muc-sdk_SpokenBase`)에서 받는다 — 앱 · 도구를 제 손으로 조립하는 쪽은 두 번들을 실행물 곁에 함께 싣는다(없으면 첫 읽기에서 멈춘다).
+`SpokenTime` keeps every word and pattern it reads in one resource file per language — `Sources/SpokenTime/Resources/words.json` (Korean) and `words.en.json` (English) — and the source code holds none (the gate checks that its code outside comments carries no non-ASCII letter and no `\u{` escape, and that the string literals of the English reader carry no words). The Korean file is one JSON object: `patterns` (name → regular expression; `{name}` inside a pattern is replaced by the pattern of that name), the rule tables `grades` · `events` (one row per life event: context key, the words that date by the event, and the words a count is made from) · `modifiers` (what follows an event word) · `steps` (one step from the time before — 「이튿날 · 이듬해」) · `rewordings` (another way of writing a time → the form the reader knows — 「담주 · 2080/3/5」) · `arranged` (words that only arrange something — 「…하기로 했다」 — so a time said with them is still ahead) · `stages` · `stageRest` · `school`, and the word tables (`weekday` · `seasons` · `yearOffset` · `monthOffset` · `dayOffset` · `nativeDays` · …). The shape belongs to the module, not to the public surface. SwiftPM ships it in the bundle `muc-sdk_SpokenTime`; the value of a number word comes from the table of `SpokenBase` (bundle `muc-sdk_SpokenBase`). A consumer that assembles its own app or tool must carry both bundles next to the binary — without them the first read stops.
+`SpokenTime` 은 읽는 낱말 · 꼴을 언어마다 자원 파일 하나 — `Sources/SpokenTime/Resources/words.json`(한국어) · `words.en.json`(영어) — 에만 둔다. 소스에는 없다(게이트가 소스의 주석 밖 코드에 ASCII 밖 글자 · `\u{` 이스케이프 0 을, 영어 읽개의 글자 리터럴에 낱말 0 을 잰다). 한국어 파일은 JSON 객체 하나다: `patterns`(이름 → 정규식 · 꼴 안의 `{이름}` 은 그 이름의 꼴로 바꿔 끼운다) · 규칙 표 `grades` · `events`(인생 사건마다 한 행 — 맥락 키 · 사건으로 때를 대는 낱말 · 센 때의 앞 낱말) · `modifiers`(사건 낱말 뒤의 수식) · `steps`(앞의 때에서 한 걸음 — 「이튿날 · 이듬해」) · `rewordings`(달리 적은 때 → 읽개가 아는 꼴 — 「담주 · 2080/3/5」) · `arranged`(일을 잡아 두기만 한 말 — 「…하기로 했다」 — 함께 말한 때는 아직 앞날이다) · `stages` · `stageRest` · `school` · 낱말 표(`weekday` · `seasons` · `yearOffset` · `monthOffset` · `dayOffset` · `nativeDays` · …). 꼴은 모듈 안의 약속이다(공개 표면 밖). SwiftPM 이 번들 `muc-sdk_SpokenTime` 으로 싣고, 수 낱말의 값은 `SpokenBase` 의 표(번들 `muc-sdk_SpokenBase`)에서 받는다 — 앱 · 도구를 제 손으로 조립하는 쪽은 두 번들을 실행물 곁에 함께 싣는다(없으면 첫 읽기에서 멈춘다).
 
 ### Spoken facts words · 말한 사실의 낱말
 
@@ -347,6 +347,21 @@ In tests and previews, `CurrentLanguage.$override.withValue(.english) { … }` r
   - **다른 말에 걸린 요일은 곁의 때를 막지 않는다** — 「어제 토요일에 잔치라 떡을 쪘다」 · 「토요일에 물들인 옷을 어제 말렸다」 = 어제 · 「작년에 평일엔 떡을 찌고 주말엔 배를 탔다」 = 작년(8.4.2 는 물었다). 「어제 토요일에 배를 탔다」는 그대로 묻는다.
   - **달과 함께 받아쓴 두 자리 해는 그 해다** — 「구십 년 오 월에 태어났다」 = 2090년 5월(8.4.2 는 2096년 5월). 햇수를 세는 이름씨 뒤의 「결혼 십오 년 오 월에 섬에 갔다」는 묻는다 — 결혼한 지 열다섯 해일 수 있다.
   - **앞 낱말의 끝 글자는 뒤의 때 낱말에 붙지 않는다** — 「편지 지난주에 부쳤다」 = 지난주(8.4.2 는 지지난주) · 앞일의 「바쁘다 다음 주에 보자」 = 다음 주(8.4.2 는 다다음 주).
+- **SDK 8.5.0 takes what a sentence tells of, and settles from it the year the sentence left out.** `SpokenReading.Telling` is `happened`, `ahead` or `unknown` (an open form), and `read(_:language:now:zone:context:telling:)`, `day`, `end` and `ending` take it in place of a direction. A direction never settled that year — its default is past — so on New Year's Day 「12월에 배를 샀다」 was the December still to come. The calls that take a direction answer as 8.4.3 did. The examples are read on January 1, 2087.
+  - **`happened` is the latest one that has begun** — a month, a month and day, a season, a named day or a stretch: 「12월에 배를 샀다」 is December 2086, 「봄에 배를 샀다」 spring 2086, 「어린이날에 배를 탔다」 May 5, 2086, and 「10월 5일부터 지금까지 배를 탔다」 starts on October 5, 2086. When the end of a stretch names its year, the start is the last one before that end: 「12월 30일부터 2087년 1월 2일까지」.
+  - **What was only arranged is still ahead**: 「5월에 배를 타기로 했다」 and 「12월 25일 공연을 예약했다」 are 2087 even as `happened`. Where the words do not say whether the day is that of the booking or of the show (「12월 25일에 공연을 예약했다」) it is the closer of the two.
+  - **`ahead` answers as `.future` does**, and 「이번 5월」 said in December is the next May.
+  - **`unknown` asks about both when last year's is the closer** (`conflict`, the past one first): 「12월 25일 뱃놀이」. In November that is the coming one, and 「5월 3일 뱃놀이」 is May 3, 2087. What began and still goes on (「9월부터 뱃일을 배우고 있다」) is read as `happened`.
+  - **A year that was said does not move**: 「2085년 12월」, 「올해 12월」, 「작년 봄」. 「이번 12월」 names no year and moves with the rest.
+  - **In English** `happened` keeps the past candidate alone (the one under way, when there is one): "We bought a boat in December" is December 2086, where `.past` asks about both. `ahead` keeps the coming one and `unknown` asks.
+
+  SDK 8.5.0 은 글이 말하는 일의 갈래를 받아, 말하지 않은 해를 그것으로 정한다. `SpokenReading.Telling` 은 `happened` · `ahead` · `unknown`(열린 꼴)이고, `read(_:language:now:zone:context:telling:)` · `day` · `end` · `ending` 이 방향 대신 받는다. 방향은 그 해를 정한 적이 없다 — 기본값이 지난 일이라, 새해 첫날의 「12월에 배를 샀다」가 아직 오지 않은 12월이었다. 방향을 받는 손의 답은 8.4.3 과 같다. 보기는 2087년 1월 1일에 읽었다.
+  - **`happened` 는 이미 시작한 마지막 그때다** — 달 · 달과 날 · 계절 · 이름 있는 날 · 구간이 같다. 「12월에 배를 샀다」 = 2086년 12월 · 「봄에 배를 샀다」 = 2086년 봄 · 「어린이날에 배를 탔다」 = 2086년 5월 5일 · 「10월 5일부터 지금까지 배를 탔다」 = 2086년 10월 5일부터. 구간의 끝이 해를 말했으면 시작은 그 끝 앞의 마지막 그때다 — 「12월 30일부터 2087년 1월 2일까지」.
+  - **잡아 두기만 한 일은 앞날이다** — 「5월에 배를 타기로 했다」 · 「12월 25일 공연을 예약했다」는 `happened` 여도 2087년이다. 잡은 날인지 공연의 날인지 말이 정하지 않으면(「12월 25일에 공연을 예약했다」) 가까운 쪽이다.
+  - **`ahead` 는 `.future` 와 같은 답이다** — 12월에 말한 「이번 5월」은 이듬해 5월이다.
+  - **`unknown` 은 지난해의 것이 더 가까우면 둘을 묻는다**(`conflict` · 지난 것 먼저) — 「12월 25일 뱃놀이」. 11월이면 다가오는 그날이고, 「5월 3일 뱃놀이」 = 2087년 5월 3일이다. 시작해서 지금도 하고 있는 일(「9월부터 뱃일을 배우고 있다」)은 `happened` 로 읽는다.
+  - **말한 해는 움직이지 않는다** — 「2085년 12월」 · 「올해 12월」 · 「작년 봄」. 「이번 12월」은 해를 말하지 않아 함께 움직인다.
+  - **영어** — `happened` 는 지난 후보만 남긴다(오늘을 품은 것이 있으면 그것). 「We bought a boat in December」 = 2086년 12월(`.past` 를 넘기면 둘을 묻는다). `ahead` 는 앞의 것만 남기고 `unknown` 은 묻는다.
 - **Formats grow by adding fields**: readers keep unknown keys and write them back (`extra`), open vocabularies (`FormFactor`, `ScaleKind`, …) carry unknown words as they are. No form factor is required — Mac-only, iPad-only and TV-only projects are valid as a format. A project tool may still refuse a combination it cannot build, such as a TV-only project.
   형식은 칸 더하기로 자란다 — 모르는 키는 보존해 되쓰고, 열린 낱말은 모르는 낱말도 그대로 든다 · 어느 폼팩터도 필수가 아니다(맥 전용 · iPad 전용 · TV 전용도 형식으로는 선다 — 짓지 못하는 조합(TV 전용 같은)은 프로젝트 도구가 거절할 수 있다).
 - **A major version freezes the contract**: the public surface a project uses keeps compiling across 8.x (source · file · wire compatibility — the gate diagnoses API breakage against the previous tag). Breaking changes only in the next major version; additions (new types · methods · fields with defaults that do not touch the wire) bump the minor — a new field in a message raises the protocol version, and raising a format version makes the reader refuse files the previous version wrote (a model-words table of the previous version still reads, but SDKs already released refuse the new one): both are major versions; fixes bump the patch.
