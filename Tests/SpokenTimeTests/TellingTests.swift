@@ -104,6 +104,24 @@ import Testing
     func aYearlyWordBeforeADatedEnd(_ time: String, _ want: String) {
         for told in [SpokenReading.Telling.happened, .unknown] { expect(time + " 쉬었다", told, Array(repeating: want, count: 4), whole: true) }
     }
+    /// 음력 명절은 날을 몰라 그 해 전체로 읽는다 — 시작은 그 명절 앞이고, 끝의 명절은 말한 시작의 해(「작년 1월」)를 바꾸지 않는다.
+    @Test func aRangeUntilALunarDay() {
+        let whole = "87-01-01..87-12-31"
+        for told in [SpokenReading.Telling.happened, .unknown] {
+            expect("12월부터 올해 설까지 쉬었다", told, Array(repeating: "86-12-01..87-12-31", count: 4), whole: true)
+            expect("연말부터 2087년 설까지 쉬었다", told, Array(repeating: "86-10-01..87-12-31", count: 4), whole: true)
+            expect("이번 추석부터 올해 설까지 쉬었다", told, Array(repeating: "86-01-01..87-12-31", count: 4), whole: true)
+        }
+        expect("12월부터 이번 설까지 쉬었다", .happened, ["85-12-01..86-12-31", "86-12-01..87-12-31", "86-12-01..87-12-31", "86-12-01..87-12-31"], whole: true)
+        expect("1월부터 이번 설까지 쉬었다", .happened, ["86-01-01..86-12-31", whole, whole, whole], whole: true)
+        expect("작년 1월부터 이번 설까지 쉬었다", .happened, ["86-01-01..86-12-31", "86-01-01..87-12-31", "86-01-01..87-12-31", "86-01-01..87-12-31"], whole: true)
+        expect("올해 1월부터 이번 설까지 쉬었다", .unknown, Array(repeating: whole, count: 4), whole: true)
+        expect("이번 설부터 이번 추석까지 쉬었다", .happened, ["86-01-01..86-12-31", "86-01-01..86-12-31", "86-01-01..86-12-31", whole], whole: true)
+        // 오늘이 든 끝에서도 벌어진 일의 시작은 오늘을 넘지 않는다 — 잡아 둔 일은 다가오는 것
+        expect("5월 20일부터 올봄까지 쉬었다", .happened, ["86-05-20..87-05-31"], on: ["2087-04-13"], whole: true)
+        expect("3월부터 올해까지 일했다", .happened, ["86-03-01..87-12-31", "87-03-01..87-12-31", "87-03-01..87-12-31", "87-03-01..87-12-31"], whole: true)
+        expect("12월부터 올해까지 쉬기로 했다", .happened, Array(repeating: "87-12-01..87-12-31", count: 4), whole: true)
+    }
     @Test func aRangeUntilLastMonth() {
         for told in [SpokenReading.Telling.happened, .unknown] {
             expect("10월부터 지난달까지 쉬었다", told, ["86-10-01..87-09-30", "86-10-01..87-10-31", "87-10-01..87-11-30"], on: ["2087-10-15", "2087-11-15", "2087-12-15"], whole: true)
@@ -177,13 +195,15 @@ import Testing
         expect("2월 29일 뱃놀이", .unknown, Array(repeating: "88-02-29", count: 4))
         expect("2월 29일 공연을 예약했다", .happened, Array(repeating: "88-02-29", count: 4))
     }
-    /// 앞 문장의 「올해」는 뒤 문장의 아직 오지 않은 달을 묶지 않는다 — 한 문장 안의 「올해」는 그대로라 아직 오지 않은 달이면 지난해로 가지 않고 읽지 않는다.
+    /// 다른 문장의 「올해」는 아직 오지 않은 달과 계절을 묶지 않는다 — 한 문장 안의 「올해」는 그대로라 아직 오지 않은 달이면 지난해로 가지 않고 읽지 않는다.
     @Test func anotherSentencesYear() {
         let days = ["2087-01-01", "2087-01-10", "2087-03-10"]
         expect("올해는 힘들었다. 12월에 이사했다", .happened, ["86-12-01", "86-12-01", "86-12-01"], on: days)
         expect("올해는 힘들었다. 2월에 이사했다", .happened, ["86-02-01", "86-02-01", "87-02-01"], on: days)
         expect("올해는 2월에 이사했다. 좋았다", .happened, ["-", "-", "87-02-01"], on: days)
         expect("12월 25일에 산책했다. 올해도 건강하자", .happened, ["86-12-25", "86-12-25", "86-12-25"], on: days)
+        expect("봄에 이사했다. 올해도 건강하자", .happened, ["86-03-01", "86-03-01", "87-03-01"], on: days)
+        expect("겨울에 이사했다. 올해도 건강하자", .happened, ["86-12-01", "86-12-01", "86-12-01"], on: days)
     }
     /// 날 둘을 이은 말은 지난해의 둘 가운데를 묻는다 · 이어 말한 일은 뒤의 것이다.
     @Test func twoTimes() {

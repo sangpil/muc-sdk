@@ -69,20 +69,25 @@ extension SpanReader {
         return yearOwn(x, in: Around(clause, [m], link: p.pastLinkTail))
     }
 
-    /// 구간의 시작과 끝 — `first` = 시작의 글(`said`)을 읽은 것 · `until` = 그 시작에서 읽은 끝.
+    /// 구간의 시작과 끝 — `first` = 시작의 글(`said`)을 읽은 것 · `until` = 그 시작에서 끝의 글(`ending`)을 읽은 것.
     ///   갈래를 받은 지난 일 · 모름의 글에서 끝이 시작에 매이지 않고 제 때를 말했으면(「10월부터 2087년 2월까지 · 가을부터 올봄까지 · 10월부터 지난달까지」) 해 없는 시작은 그 끝 앞의 마지막 그때다.
-    ///   끝이 앞날이면(「3월부터 내년 말까지」) 읽은 시작이 오늘과 끝 사이일 때 그대로 두고, 아니면 올해의 것을 먼저 본다. 끝과 같은 날 시작하는 것은 끝 앞이 아니다(「10월부터 2087년 10월까지」).
-    func start(_ first: SpokenReading.Span, of said: String, now: Date, context: SpokenReading.Context, until: (SpokenReading.Span) -> SpokenReading) -> (from: SpokenReading.Span, end: SpokenReading) {
+    ///   읽은 시작이 오늘과 끝 사이면 그대로 두고(「3월부터 내년 말까지」), 끝이 앞날이면 올해의 것을 먼저 본다. 벌어진 일의 시작은 오늘이 든 끝에서도 오늘을 넘지 않는다.
+    ///   끝과 같은 날 시작하는 것은 끝 앞이 아니다(「10월부터 2087년 10월까지」) — 끝이 한 해 전체면 그 해의 첫날도 된다.
+    ///   음력 명절은 날을 몰라 그 해 전체로 읽는다 — 시작은 그 명절이 올 수 있는 마지막 날 앞이다(「12월부터 올해 설까지」).
+    func start(_ first: SpokenReading.Span, of said: String, to ending: String, now: Date, context: SpokenReading.Context, until: (SpokenReading.Span) -> SpokenReading) -> (from: SpokenReading.Span, end: SpokenReading) {
         let end = until(first)
         guard year.isTold, direction == .past, case .span(let b) = end, case let (from, to, today) = (d(b.from), d(b.to), d(now)), to < from.adding(.year, 1) else { return (first, end) }
-        if from > today, d(first.from) > today, first.from <= b.to, first.from != b.from { return (first, end) }
-        var tries: [(YearFill, D)] = [(.begun, to), (.begun, from.adding(.day, -1))]
+        let isYear = (from, to) == DateMath.year(from.y), lunar = isYear ? words.lunarDays.first { Rx.has(ending + " " + b.phrase, $0.word) } : nil
+        let last = lunar.map { D(from.y, $0.last[0], $0.last[1]) } ?? to
+        let leads = { (a: SpokenReading.Span) in self.d(a.from) <= last && (isYear || a.from != b.from) }
+        if last > today, d(first.from) > today, leads(first) { return (first, end) }
+        var tries: [(YearFill, D)] = [(.begun, from <= today && year.way == .begun ? min(last, today) : last), (.begun, from.adding(.day, -1))]
         if from > today { tries.insert((.this, today), at: 0) }
         for (way, day) in tries {
             var reader = self
             (reader.year.way, reader.year.own, reader.year.end) = (way, [:], day)
             let said = reader.refilled(said, now: now)
-            guard case .span(let back) = reader.readOne(said, now: now, context: context), back.from <= b.to, back.from != b.from else { continue }
+            guard case .span(let back) = reader.readOne(said, now: now, context: context), leads(back) else { continue }
             return back == first || until(back) == end ? (back, end) : (first, end)
         }
         return (first, end)
@@ -194,7 +199,7 @@ extension SpanReader {
             said = reader.readOne(text, now: now, context: context)
         }
         if isUnread(said) { return nil }
-        // 이어 말한 계절(「봄과 가을에」)의 앞 것은 뒤의 것이 이 글의 때일 때만 함께 읽는다 — 「봄과 가을에 피는 꽃을 심었다」의 둘은 이름씨에 딸렸다
+        // 이어 말한 계절(「봄과 가을에」)의 앞 것은 뒤의 것이 이 글의 때일 때만 함께 읽는다 — 「봄과 가을에 타던 배를 여름에 팔았다」는 여름이다
         guard case .span(let s) = said, let last = Rx.groups(text, p.seasonsJoined)?.last, s.phrase.contains(last) else { return said }
         return reader.readOne(seasonsApart(text), now: now, context: context)
     }
@@ -208,10 +213,10 @@ extension SpanReader {
         let found = Rx.all(raw, p.everyTime).filter { !Rx.has(String(raw[..<$0.lowerBound].suffix(SpanReader.originReach)), p.yearBefore) }
         return SpanReader.gapped(raw, SpanReader.offsets(raw, all: found))
     }
-    /// 다른 문장의 해에 이어 읽은 달이 아직 오지 않은 것이면 그 해의 자리(「올해는 힘들었다. 12월에 이사했다」 · 「12월에 이사했다. 올해도 건강하자」의 「올해」) — 벌어진 일이면 달은 그 해의 것이 아니다.
+    /// 다른 문장의 해에 이어 읽은 달 · 계절이 아직 오지 않은 것이면 그 해의 자리(「올해는 힘들었다. 12월에 이사했다」 · 「봄에 이사했다. 올해도 건강하자」의 「올해」) — 벌어진 일이면 그 해의 것이 아니다.
     func strayYear(_ a: S, _ raw: String, now: Date) -> [Range<Int>]? {
         guard year.way == .begun, !a.bare, a.parts.count > 1, a.from > d(now) else { return nil }
-        let chars = Array(raw), dated = a.parts.last { Rx.has(String(chars[$0]), p.anyMonth) } ?? a.parts[a.parts.count - 1]
+        let chars = Array(raw), dated = a.parts.last { Rx.has(String(chars[$0]), p.anyMonth + "|" + p.seasonWord) } ?? a.parts[a.parts.count - 1]
         guard let own = sentences(raw).first(where: { $0.contains(dated.lowerBound) }) else { return nil }
         let out = a.parts.filter { !own.contains($0.lowerBound) }
         return out.isEmpty ? nil : out

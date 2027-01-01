@@ -143,7 +143,7 @@ struct SpanReader: Sendable {
                 return distanceEnd(said, from: d(a.from), through: d(a.to), now: now, context: context)
                     ?? inheritEnd(said, from: d(a.from), exact: a.from == a.to).map { .span(finish($0)) } ?? readOne(said, now: now, context: context)
             }
-            let (a, end) = start(first, of: m.g[0], now: now, context: context, until: until), named = fromStartYear(m.g[1], d(a.from).y)
+            let (a, end) = start(first, of: m.g[0], to: m.g[1], now: now, context: context, until: until), named = fromStartYear(m.g[1], d(a.from).y)
             if case .span(let b) = end, a.from <= b.to {
                 if rangeStart { return .span(a) }
                 let tail = named.map { b.phrase.replacingOccurrences(of: $0.read, with: $0.said) } ?? b.phrase

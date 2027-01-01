@@ -122,7 +122,7 @@ extension SpanReader {
         let rest = String(raw[m.range.upperBound...]), glued = rest.first?.isLetter == true && Rx.has(rest, p.timeEnd)
         let whole = String(raw[..<m.range.lowerBound]) + (bare ? " " : "") + number + unit + (glued ? "" : " " + SpanReader.gap + " ") + rest
         guard case .span(let first) = readOne(whole, now: now, context: context) else { return nil }
-        let (a, until) = start(first, of: whole, now: now, context: context) { a in
+        let (a, until) = start(first, of: whole, to: end, now: now, context: context) { a in
             inheritEnd(end, from: d(a.from)).map { .span(finish($0)) } ?? readOne(end, now: now, context: context)
         }
         let f = d(a.from), e = d(a.to)
