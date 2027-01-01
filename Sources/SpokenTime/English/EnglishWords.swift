@@ -50,6 +50,8 @@ struct EnglishWords: Decodable, Sendable {
         var past: String, future: String
         /// 지난 일 낱말이 곁에 있어도 앞일일 수 있는 낱말(초대 · 약속 · 현재형 일정).
         var prospective: String
+        /// 요일로 잡아 둔 일(「is Saturday · moved to Friday」) — 벌어진 일로 부른 글에서 그 요일을 지난 것으로 좁히지 않는다.
+        var arrangedDay: String
         /// 임자말 없이 시작하는 문장 — 나이를 말한 사람의 것으로 본다.
         var subjectless: String
         /// 「last May · last 3 May」 — 문장이 지난 것을 말했으면 부른 쪽의 「앞일」 힌트를 쓰지 않는다.
@@ -130,6 +132,7 @@ struct EnglishWords: Decodable, Sendable {
         w.leftovers = try w.leftovers.map(fill)
         w.frame.comparedDate = try fill(w.frame.comparedDate)
         w.tense.prospective = try fill(w.tense.prospective)
+        w.tense.arrangedDay = try fill(w.tense.arrangedDay)
         w.tense.lastSaid = try fill(w.tense.lastSaid)
         w.lengths.lengthDoubt = try fill(w.lengths.lengthDoubt)
         w.lengths.nights = try fill(w.lengths.nights)

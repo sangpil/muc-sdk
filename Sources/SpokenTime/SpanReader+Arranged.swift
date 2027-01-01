@@ -88,25 +88,26 @@ extension SpanReader {
 
     /// 때 하나의 해를 고르는 법.
     private func yearOwn(_ x: Stand, in around: Around) -> YearRule.Own {
-        let (c, times) = (around.c, around.times)
-        let usual = YearRule.Own(way: year.way), coming = YearRule.Own(way: .coming, isArranged: true), m = x.time
+        let (c, times) = (around.c, around.times), m = x.time
+        let usual = YearRule.Own(way: year.way), begun = YearRule.Own(way: .begun), coming = YearRule.Own(way: x.isSince ? .since : .coming, isArranged: true)
         let verb = x.verb >= 0 ? c.spots[x.verb].upperBound : m.hi
         // 그때 한 일인지 그때의 일을 잡은 것인지 말만으로는 모르는 때 — 모르는 글이면 둘을 묻는 길(`usual`)이 맡는다. 그 일에서 센 지난 일이 이어지면 그때 한 일이다
         let near = year.way == .begun && !leadsOn(c.chars[max(m.hi, verb)...]) ? YearRule.Own(way: .near, isArranged: true) : usual
         // 날짜와 함께 말한 요일 · 주(「3월 5일 월요일에 예약했다」)는 잡아 둔 일의 이름씨가 아니다
         let isNoun = x.isNoun && !(x.verb >= 0 && Rx.has(c.text(m.hi..<max(m.hi, c.spots[x.verb].lowerBound)), p.sameDay))
-        if x.isDone { return Rx.has(c.text(m.hi..<max(m.hi, verb)), p.plannedModifier) ? near : YearRule.Own(way: .begun) }
+        if x.isDone { return Rx.has(c.text(m.hi..<max(m.hi, verb)), p.plannedModifier) ? near : begun }
         // 「12월에 본 바다가 그립다」의 「바다가」는 이어 한 일(「…다가」)의 꼴이라 때가 거기 걸린다 — 바로 뒤의 꾸밈말이 끝난 일이면 그때 한 일이다
-        if x.beside, let next = c.spots.firstIndex(where: { $0.lowerBound >= m.hi }), next < x.verb, Rx.has(c.word(next), p.doneWord) { return YearRule.Own(way: .begun) }
-        guard let said = arranged(x, upTo: verb, isNoun: isNoun, in: around) else { return usual }
-        if said.isAhead {
+        if x.beside, let next = c.spots.firstIndex(where: { $0.lowerBound >= m.hi }), next < x.verb, Rx.has(c.word(next), p.doneWord) { return begun }
+        guard let (booking, isLinked) = arranged(x, upTo: verb, isNoun: isNoun, in: around) else { return usual }
+        if booking == .done { return begun }
+        if booking == .ahead {
             // 계획 뒤의 일을 이어 말했으면(「12월에 만나기로 했는데 못 만났다」) 그때가 이미 지났을 수 있다
             let next = times.filter { $0.lo >= m.hi }.map(\.lo).min() ?? c.own.upperBound
             return Rx.has(c.text(m.hi..<max(m.hi, next)), p.arrangedTurn) ? near : coming
         }
         if isNoun {
             // 이름씨에 딸린 때는 그 일을 잡아 둔 말에 걸렸으면 그 일의 때고(「12월 25일 공연을 예약했다」), 앞날의 일을 꾸민 말(「12월에 갈 여행」)에 딸렸으면 이 글의 때가 아니다
-            if said.isNear { return said.isLinked ? near : coming }
+            if booking == .near { return isLinked ? near : coming }
             if x.isComing, x.clear == 3 { return YearRule.Own(way: .coming) }
             // 지금 꼴의 꾸밈말(「5월에 결혼하는 친구를 만났다 · 12월에 열리는 축제에 다녀왔다」)은 어느 쪽인지 말하지 않는다
             return if case .noun(.going) = x.duty { near } else { usual }
@@ -115,11 +116,14 @@ extension SpanReader {
         let lead = c.text(m.hi..<max(m.hi, verb)), deed = Rx.has(lead, p.byTool) ? LinkedTail.past : linkedTail(lead[...])
         if x.tense == .ahead, deed == .ahead { return coming }
         if deed == .planned || x.isTold && deed == .ahead { return near }
-        if year.way == .begun { return said.isNear && !said.isLinked ? near : usual }
-        return x.isSince && isOngoing(after: m, in: c) ? YearRule.Own(way: .begun) : usual
+        if year.way == .begun { return booking == .near && !isLinked ? near : usual }
+        return x.isSince && isOngoing(after: m, in: c) ? begun : usual
     }
-    /// 잡아 둔 말의 꼴이 이 때에 걸리는가 — `isAhead` = 앞날의 일로 정해진 꼴(「…하기로 했다」) · `isNear` = 그때 한 일인지 모르는 꼴(「예약했다」) · `isLinked` = 마디가 지난 풀이말로 뒤에 이어지는가. 마디가 너무 길면 nil.
-    private func arranged(_ x: Stand, upTo verb: Int, isNoun: Bool, in around: Around) -> (isAhead: Bool, isNear: Bool, isLinked: Bool)? {
+    /// 잡아 둔 말의 갈래 — 앞날의 일로 정해졌다(「…하기로 했다」) · 그때 한 일인지 모른다(「예약했다」) · 그때의 일은 벌어졌고 잡아 둔 것은 뒤의 일이다(「12월에 다쳐서 쉬기로 했다」).
+    private enum Booking { case ahead, near, done }
+    /// 잡아 둔 말의 꼴이 이 때에 걸리는가 — 걸린 꼴이 없으면 `booking` 이 nil · `isLinked` = 마디가 지난 풀이말로 뒤에 이어지는가. 마디가 너무 길면 nil.
+    ///   옮긴 말의 꼴(「온다고 했다」)은 때가 옮긴 말에 걸렸을 때만이다 — 느낌과 모습을 옮긴 말(「아프다고 했다」)은 그 말을 한 때라 여기 들지 않는다.
+    private func arranged(_ x: Stand, upTo verb: Int, isNoun: Bool, in around: Around) -> (booking: Booking?, isLinked: Bool)? {
         let (c, times, links) = (around.c, around.times, around.links), m = x.time
         let lo = links.last { $0.upperBound <= m.lo }?.upperBound ?? c.own.lowerBound, link = links.first { $0.lowerBound >= m.hi }
         // 마디의 글 — 지난 풀이말까지(이음말과 끝의 부호는 걷는다)
@@ -127,17 +131,26 @@ extension SpanReader {
         while hi > m.hi, !c.chars[hi - 1].isLetter, !c.chars[hi - 1].isNumber { hi -= 1 }
         guard hi - m.hi <= SpanReader.tailReach else { return nil }
         let text = c.text(lo..<hi)
-        // 때에서 시작했거나 걸린 말이 꼴에 닿는다. 걸린 말 뒤에 선 꼴(「만나서 여행 가기로 했다 · 열리는 콘서트를 예매했다」)은 사이에 다른 때가 없을 때만(`far`)이다
-        let holds = { (rows: [String], far: Bool) in
-            rows.contains { row in
-                Rx.all(text, row).contains { r in
-                    let at = lo + SpanReader.offsets(text, r).lowerBound
-                    return at < m.hi || verb > at || (far || x.verb < 0) && !times.contains { m.hi <= $0.lo && $0.lo <= at }
-                }
+        // 꼴이 걸린 말까지 닿으면 true. 걸린 말 뒤에 선 꼴(「만나서 여행 가기로 했다 · 열리는 콘서트를 예매했다」)은 사이에 다른 때가 없을 때만(`far`)이고 false 다
+        let holds = { (rows: [String], far: Bool) -> Bool? in
+            var found: Bool?
+            for at in rows.flatMap({ Rx.all(text, $0) }).map({ lo + SpanReader.offsets(text, $0).lowerBound }) {
+                if at < m.hi || verb > at { return true }
+                if far || x.verb < 0, !times.contains(where: { m.hi <= $0.lo && $0.lo <= at }) { found = false }
             }
+            return found
         }
-        let isAhead = holds(words.arranged.ahead, true)
-        return (isAhead, !isAhead && holds(words.arranged.near, isNoun), link != nil)
+        let rows = words.arranged, quotes = x.isTold || x.isPredicate
+        if let isOwn = holds(rows.ahead, true) ?? (quotes ? holds(rows.toldAhead, true) : nil) { return (isOwn ? .ahead : after(x, text, in: c), link != nil) }
+        let isNear = holds(rows.near, isNoun) ?? (quotes ? holds(rows.toldNear, isNoun) : isNoun && x.clear == 3 ? holds(rows.nounNear, true) : nil)
+        return (isNear.map { _ in .near }, link != nil)
+    }
+    /// 걸린 말 뒤에 선 계획 · 바람(「12월에 A 해서 B 하기로 했다」)이 이 때에도 걸리는가 — 저절로 벌어진 일(「다쳐서 · 헤어져서」)과 그리움의 까닭(「이사해서 친구들이 보고 싶다」)은 이미 벌어졌고,
+    ///   까닭일 수도 계획의 한 몫일 수도 있으면(「이사해서 여기서 살기로 했다」) 모르는 것이다. 함께 정한 일(「만나서 여행 가기로 했다」)은 앞날이다.
+    private func after(_ x: Stand, _ text: String, in c: Clause) -> Booking {
+        let deed = c.word(x.verb - 1) + " " + c.word(x.verb)
+        if Rx.has(deed, p.befell) || Rx.has(text, p.missing) { return .done }
+        return Rx.has(deed, p.causeLink) ? .near : .ahead
     }
     /// 「부터」 뒤의 글이 지금까지이거나 지금 하고 있는 일인가 — 마디가 너무 길면 아니다.
     private func isOngoing(after m: Mention, in c: Clause) -> Bool {
@@ -156,11 +169,13 @@ extension SpanReader {
     /// 다른 때 없이 계절만 말한 글(「봄에 이사했다」)의 읽음 — 갈래를 받은 지난 일 · 모름의 글에서만 본다(앞일은 `hit` 이 처음부터 읽는다). 계절이 이름씨에 딸렸거나(「여름에 산 차를 팔았다」)
     ///   어느 해의 것인지를 일로만 말했으면(「닻을 내린 겨울 · 그물을 깁던 봄 · 중학교 여름 뱃놀이」) nil.
     func loneSeason(_ raw: String, now: Date, context: SpokenReading.Context) -> SpokenReading? {
-        guard year.isTold, !year.readsSeason, direction == .past, let at = Rx.first(raw, p.seasonWord)?.range else { return nil }
+        guard year.isTold, !year.readsSeason, direction == .past, case let seasons = Rx.all(raw, p.loneSeason), let at = seasons.first else { return nil }
         if let lead = raw[..<at.lowerBound].split(separator: " ").last.map(String.init), Rx.has(lead, p.doneWord) || Rx.has(lead, p.storiedLead) { return nil }
         var reader = self
         reader.year.readsSeason = true
-        let said = reader.readOne(raw, now: now, context: context)
+        // 계절이 아닌 글자(「영화 봄 · 손주 돌봄」)는 가리고 읽는다
+        let other = Rx.all(raw, p.seasonWord).filter { r in !seasons.contains { $0.overlaps(r) } }
+        let said = reader.readOne(other.isEmpty ? raw : SpanReader.gapped(raw, SpanReader.offsets(raw, all: other)), now: now, context: context)
         if case .ask(let a) = said, a.reason == .noExpression { return nil }
         return said
     }

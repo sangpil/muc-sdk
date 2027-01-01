@@ -78,6 +78,14 @@ extension TellingTests {
         expect("We will sail " + x.time, .ahead, x.ahead, language: "en")
         expect("A boat trip " + x.time, .unknown, x.unknown, language: "en")
     }
+    /// 영어의 앞일은 그 때의 마디에서 본다 — 벌어진 일로 불러도 앞일을 말하는 마디의 때는 묻고, 다른 마디의 앞일은 지난 일의 때를 막지 않는다.
+    @Test(arguments: [
+        ("I got a new boat and will sail it in May", "?86-05-01|87-05-01"), ("In May, we will sail. We got a new boat", "?86-05-01|87-05-01"), ("We painted the fence and will paint the shed in May", "?86-05-01|87-05-01"),
+        ("We moved in December and will stay here", "86-12-01"), ("We moved in December. I will never forget it", "86-12-01"), ("In December, we moved to the coast. We will stay here", "86-12-01"),
+        ("The race is Saturday", "?86-12-28|87-01-04"), ("The race is on Saturday", "?86-12-28|87-01-04"), ("The race's Saturday", "?86-12-28|87-01-04"), ("We picked Saturday", "?86-12-28|87-01-04"), ("The race was Saturday", "86-12-28"),
+    ])
+    func inEnglishClauseByClause(_ sentence: String, _ want: String) { #expect(telling(sentence, .happened, on: "2087-01-01", language: "en") == want) }
+
     /// 영어의 잡아 둔 말 · 아직 일어나지 않은 일은 벌어진 일로 불러도 좁히지 않는다 · 말한 해와 거리는 그대로다.
     @Test func inEnglishWhatIsNotNarrowed() {
         for sentence in ["We decided to sail in May", "We will sail in May"] { #expect(telling(sentence, .happened, on: "2087-01-01", language: "en") == "?86-05-01|87-05-01", "\(sentence)") }

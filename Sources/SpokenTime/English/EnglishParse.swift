@@ -53,8 +53,12 @@ struct EnglishParse {
     let direction: SpokenReading.Direction?
     /// 부른 쪽이 앞일이라고 했다 — 해 없는 때를 앞의 것 하나로 답한다.
     let callerFuture: Bool
-    /// 부른 쪽이 벌어진 일이라고 했다 — 해 없는 때를 지난 것 하나로 답한다. 앞날의 일을 잡아 둔 말(「booked · tickets · invited」)이나 앞일의 말뿐인 글이면 아니다.
-    let callerPast: Bool
+    /// 부른 쪽이 벌어진 일이라고 한 글의 지금 읽는 토막이 지난 일이다 — 해 없는 때를 지난 것 하나로 답한다.
+    private(set) var callerPast = false
+    /// 벌어진 일로 부른 글 — 앞날의 일을 잡아 둔 말(「booked · tickets · invited · is Saturday」)이 있으면 아니다.
+    private let happened: Bool
+    /// 글에 앞일의 말이 있다 — 그때는 토막마다 제 마디를 본다.
+    private let speaksAhead: Bool
     var text: EnglishText
     var finds: [EnglishFind] = []
     var recurring = false
@@ -77,7 +81,8 @@ struct EnglishParse {
         let past = t.has(words.tense.past), future = t.has(words.tense.future)
         let prospective = t.has(words.tense.prospective)
         callerFuture = hint.direction == .future && !t.has(words.tense.lastSaid)
-        callerPast = hint.hasHappened && !prospective && (past || !future)
+        happened = hint.hasHappened && !prospective && !t.has(words.tense.arrangedDay)
+        speaksAhead = future
         // 영문 밖 숫자 글자는 값을 읽지 못한다 — 읽지 않고 묻는다
         blocked = sentence.unicodeScalars.contains { !$0.isASCII && $0.properties.numericType == .decimal }
         direction = past && !future && !prospective ? .past : future && !past ? .future : callerFuture ? .future : nil
@@ -86,12 +91,26 @@ struct EnglishParse {
 
     private mutating func run() {
         for rule in words.rules {
-            for match in text.matches(rule.shape) { read(rule, match.range, match.groups) }
+            for match in text.matches(rule.shape) {
+                callerPast = happened && (!speaksAhead || tellsPast(match.range))
+                read(rule, match.range, match.groups)
+            }
         }
         finds.sort { $0.range.lowerBound < $1.range.lowerBound }
         compared.sort { $0.lowerBound < $1.lowerBound }
         settle()
         if words.leftovers.contains(where: { text.has($0) }) { blocked = true }
+    }
+
+    /// 그 때의 마디가 지난 일만 말하나(「We moved in December and will stay」) — 시제 없는 마디(「In May, we sailed」)는 다음 마디를 본다.
+    private func tellsPast(_ range: Range<Int>) -> Bool {
+        let end = clauseEnd(after: range.upperBound), next = clauseEnd(after: min(end + 1, plain.count))
+        let own = before(range.lowerBound) + plain.string(range.lowerBound..<min(end, range.upperBound + EnglishParse.near))
+        for clause in [own, plain.string(end..<min(next, end + EnglishParse.near))] {
+            let past = Rx.has(clause, words.tense.past), future = Rx.has(clause, words.tense.future)
+            if past || future { return past && !future }
+        }
+        return false
     }
 
     // ── 말밖 — 고친 말 · 「since」 · 상한 · 흐림 · 다른 것을 꾸미는 때

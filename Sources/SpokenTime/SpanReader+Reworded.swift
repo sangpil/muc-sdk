@@ -136,8 +136,8 @@ extension SpanReader {
               lastEvent(String(before.suffix(SpanReader.originReach)), after: 0, touching: true) == nil else { return nil }
         let today = d(now), yearly = g[1] != words.monthUnit, early = first == 0
         let past = words.monthShift.past.contains(g[0]), next = words.monthShift.future.last == g[0]
-        // 갈래를 받은 글의 연말 — 벌어진 일은 12월이 되어야 올해의 것이고, 그 밖은 연말이 시작하는 10월로 견준다
-        if yearly, !early, !past, !next, let told = toldYear(said, part: g[2], before: before, after: after, now: now, first: { D($1, $0 == .begun ? 12 : 10, 1) }, last: { D($0, 12, 31) }) { return told }
+        // 갈래를 받은 글의 연말 — 벌어진 일은 12월이 되어야 올해의 것이고, 그 밖은 연말이 시작하는 10월로 견준다. 「오는 연말」은 말한 그대로다
+        if yearly, !early, !past, !words.monthShift.future.contains(g[0]), let told = toldYear(said, part: g[2], before: before, after: after, now: now, first: { D($1, $0 == .begun ? 12 : 10, 1) }, last: { D($0, 12, 31) }) { return told }
         // 이 해 · 이 달의 처음이 지나갔는가 · 끝이 아직 먼가
         let gone = yearly ? today.m > 3 : today.d > 10, far = yearly ? today.m < 10 : today.d <= 20
         // 그 토막에 들었지만 어느 해 · 어느 달의 것인지 갈리는가(3월의 「연초에 갈 거야」 · 22일의 「월말에 갔어」)

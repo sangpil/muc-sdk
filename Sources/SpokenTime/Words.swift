@@ -33,7 +33,7 @@ struct Words: Decodable, Sendable {
         let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, duePair, twinWord, numberOnly, verbTail, nounWas, nounIs, asSubject, asTopic, plannedDay, nounEnds, whereTail, atTail, occasion, occasionAt, presentModifier, notThing, objectWord, presentEnd, nounLast: String
         let stepAfter, stepBefore, stepEarly, otherDoer, againstWhat, stepNamed, statedMark, statedBase, statedCompare, comparedBase, statedToday, statedTime, statedVague, ownDay, movedTo, acrossWords, eventFrom, wholeTime, ownTense, reachSeason, namedStep, stepWordEnd, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, distanceLead, correctedNext, stepNarrow, stepDay, partTail, stepWeekday, reunion, firstMeeting, clauseEnd, openVerb, pastPlace, withinDay, nounTime, madeIn, agoThing, agoUnread, loneDay, weekPart, weekName, weekAnd, thatDay, smallTime, seasonEvent, timeCompound, habitTime, yearlyDay, vagueStep, vagueDays, lifeSign, restates, thatIs, changed, stepInstead: String
         let comparedWith, comparedTail, comparedVague, ownYearMonth: String
-        let saidMonth, arrangedEnd, arrangedGap, arrangedTurn, comingStem, saysComing, saysLater, saysCall, toolEnd, notTool, byTool, plannedModifier, ongoing, everyTime, storiedLead, sameDay: String
+        let saidMonth, arrangedEnd, arrangedGap, arrangedTurn, comingStem, saysComing, saysCall, toDo, toldCome, toldTo, asksPlan, ticket, settles, ofPlan, befell, causeLink, missing, toolEnd, notTool, byTool, plannedModifier, ongoing, everyTime, storiedLead, loneSeason, sameDay: String
         let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, freeWord, hourBase, hourCount, minuteCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, planDone, notDeed, stepNth, notDone, strangeEvent, exceptOther, exceptTime, deedEdge, farEdge: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
@@ -110,7 +110,9 @@ struct Words: Decodable, Sendable {
 
     /// 지난 꼴이어도 앞날의 일을 잡아 둔 말의 꼴 — 그 때를 말한 마디에 맞춘다(끝의 부호는 걷는다). `ahead` = 늘 앞날(「…로 정했다 · …기로 했다」) ·
     ///   `near` = 그때 한 일인지 그때의 일을 잡은 것인지 말만으로는 모르는 것(「휴가를 냈다 · 표를 샀다」)이라 가까운 쪽이다. 여기 없는 말은 벌어진 일이다.
-    struct Arranged: Decodable, Sendable { let ahead, near: [String] }
+    ///   그 일을 한 때로 흔히 말하는 것(「당첨됐다 · 통보를 받았다 · 미뤘다」)은 때가 일정에 딸렸을 때만(「12월 공연에 당첨됐다」)이다(`ofPlan`).
+    ///   `nounNear` = 때가 이름씨를 꾸미는 말에 걸렸을 때만(「5월에 이사할 집을 계약했다」) · `toldAhead` · `toldNear` = 옮긴 말(「온다고 했다 · 가자고 했다」)에 걸렸을 때만 보는 것.
+    struct Arranged: Decodable, Sendable { let ahead, toldAhead, near, nounNear, toldNear: [String] }
 
     let patterns: Patterns
     let arranged: Arranged

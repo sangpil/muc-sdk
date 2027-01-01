@@ -37,12 +37,15 @@ enum YearFill: Sendable {
     case begun
     /// 이미 시작한 마지막 것과 그 다음 것 가운데 첫 날이 오늘에 가까운 쪽 — 날의 수가 같으면 다음 것이다.
     case near
+    /// 앞일로 말한 기간의 시작(「11월 1일부터 열흘 동안 운동할까」) — 이미 시작했을 수 있어, 올해의 것이 왔으면 가까운 쪽이고 아니면 올해의 것이다.
+    case since
 
     /// 해마다 오는 때의 첫 날로 고른 해 — 그 날이 없는 해(평년의 2월 29일)는 건너뛴다. 오늘에 견줄 것이 없는 법이면 nil.
     func year(_ today: CivilDay, first: (Int) -> CivilDay?) -> Int? {
-        guard self == .begun || self == .near else { return nil }
+        guard self != .this, self != .coming else { return nil }
+        if self == .since, let own = first(today.y), own > today { return today.y }
         let begun = (today.y - 8...today.y).last { first($0).map { $0 <= today } ?? false }
-        guard self == .near, let past = begun, let from = first(past), let next = (past + 1...past + 8).first(where: { first($0) != nil }), let to = first(next) else { return begun }
+        guard self != .begun, let past = begun, let from = first(past), let next = (past + 1...past + 8).first(where: { first($0) != nil }), let to = first(next) else { return begun }
         return to.days(since: today) <= today.days(since: from) ? next : past
     }
 }

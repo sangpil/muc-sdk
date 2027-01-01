@@ -28,7 +28,7 @@ extension SpokenReading {
 
     /// 문장 하나를 그 언어로, 그 갈래의 글로 읽는다 — 해를 말하지 않은 때의 해를 갈래가 정한다(`Telling`).
     /// 홀로 선 계절(「봄에 이사했다」)과 아직 오지 않은 이름 있는 날(1월의 「어린이날에 놀러 갔다」)도 읽는다. 나머지 인자와 답은 `direction:` 을 받는 `read` 와 같다.
-    /// In English a time said without its year keeps only the past candidate (the one under way, when there is one) for `happened` and only the coming one for `ahead`; `unknown` asks about both.
+    /// In English a time said without its year keeps only the past candidate (the one under way, when there is one) for `happened` and only what is under way or coming for `ahead`; `unknown` asks about both. A clause that tells of something ahead ("I got a boat and will sail it in May", "the party is Saturday") asks even for `happened`.
     public static func read(_ sentence: String, language: String, now: Date, zone: TimeZone, context: Context = .empty, telling: Telling) -> SpokenReading {
         guard let reader = TimeReaders.all[language] else { return .ask(Ask(reason: .unreadLanguage, anchorKey: nil, rule: "none")) }
         return reader.read(sentence, now: now, zone: zone, context: context, hint: .telling(telling))
@@ -39,12 +39,12 @@ extension SpokenReading {
         TimeReaders.all[language]?.day(sentence, now: now, zone: zone, hint: .telling(telling))
     }
 
-    /// 문장이 그 언어로 말한 끝 날 — 시작과 갈래에 맞춘 것. 빠진 해는 시작에서 잇는다(「12월부터 2월까지」의 2월은 시작 뒤로 처음 오는 2월이다).
+    /// 문장이 그 언어로 말한 끝 날 — 시작과 갈래에 맞춘 것. 빠진 해는 시작에서 잇는다(「12월부터 2월까지」의 2월은 시작 뒤로 처음 오는 2월이다). 같은 갈래의 `read` 가 둘을 묻는 글이면 `start` 없이는 nil.
     public static func end(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, telling: Telling) -> Day? {
         TimeReaders.all[language]?.end(sentence, start: start, now: now, zone: zone, hint: .telling(telling))
     }
 
-    /// 문장이 그 언어로 말한 기간의 끝 — 시작과 갈래에 맞춘 것. 「지금까지」와 길이는 넘긴 `now` 와 `start` 에서 센다.
+    /// 문장이 그 언어로 말한 기간의 끝 — 시작과 갈래에 맞춘 것. 「지금까지」와 길이는 넘긴 `now` 와 `start` 에서 센다. 같은 갈래의 `read` 가 둘을 묻는 글이면 `start` 없이는 nil.
     public static func ending(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, telling: Telling) -> Ending? {
         TimeReaders.all[language]?.ending(sentence, start: start, now: now, zone: zone, hint: .telling(telling))
     }
