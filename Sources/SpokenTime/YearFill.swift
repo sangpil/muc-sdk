@@ -66,6 +66,8 @@ struct YearRule: Sendable {
     var own: [String: Own] = [:]
     /// 해의 낱말로 바꿔 읽은 잡아 둔 일의 때(「연말 여행을 예약했어」의 연말 = 「올해 말」) — 빈칸을 뺀 글.
     var arranged: Set<String> = []
+    /// 해의 낱말로 바꿔 읽은, 해를 말하지 않은 때 — 읽은 글(「작년 말」) → 말한 글(「연말」).
+    var filled: [String: String] = [:]
     /// 해를 고를 때 오늘 대신 설 날 — 구간의 시작을 말한 끝에서 거꾸로 셀 때만 둔다(`SpanReader.start`).
     var end: CivilDay?
 

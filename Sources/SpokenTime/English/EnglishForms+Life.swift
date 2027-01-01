@@ -46,7 +46,7 @@ extension EnglishParse {
         return (CivilDay(start + (p == 1 ? 4 : p == 2 ? 7 : 0), 1, 1), CivilDay(start + (p == 0 ? 3 : p == 1 ? 6 : 9), 12, 31))
     }
 
-    /// 두 자리 연대 — 지난 연대는 2000년대 · 지금 연대와 앞으로 마흔 해 안의 것은 두 세기를 함께 묻고 · 그 너머는 1900년대. 부르는 쪽이 앞일이라고 하면 앞의 것, 벌어진 일이라고 하면 아직 시작하지 않은 연대는 뺀다.
+    /// 두 자리 연대 — 지난 연대는 2000년대 · 지금 연대와 앞으로 마흔 해 안의 것은 두 세기를 함께 묻고 · 그 너머는 1900년대. 부르는 쪽이 앞일이라고 하면 앞의 것, 벌어진 일이라고 하면 말한 토막(「late 20s」)이 아직 시작하지 않은 연대는 뺀다.
     private mutating func shortDecade(_ range: Range<Int>, part: String, n: Int) {
         let y = dates.today.y, recent = 2000 + n
         if callerFuture {
@@ -54,7 +54,7 @@ extension EnglishParse {
             return decade(range, part: part, start: recent)
         }
         if recent + 9 < y { return decade(range, part: part, start: recent) }
-        if recent > y + 40 || callerPast && recent > y {
+        if recent > y + 40 || callerPast && decadeSpan(part, recent).0 > dates.today {
             guard direction != .future else { return unclear(range) }
             return decade(range, part: part, start: recent - 100)
         }

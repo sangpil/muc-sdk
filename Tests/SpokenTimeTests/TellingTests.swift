@@ -8,13 +8,15 @@ import Testing
 @Suite struct TellingTests {
     static let days = ["2087-01-01", "2087-03-10", "2087-07-15", "2087-12-31"]
 
-    /// 답의 짧은 글 — 첫 날 · 묻기는 「?」 뒤에 후보의 첫 날 · 되풀이나 후보 없는 묻기는 「-」. `whole` 이면 「첫 날..끝 날」.
+    /// 답의 짧은 글 — 첫 날(이번 세기의 것이면 해의 끝 두 자리만) · 묻기는 「?」 뒤에 후보의 첫 날 · 때를 말하지 않았으면 「-」 · 그 밖의 후보 없는 묻기는 「?」 뒤에 까닭 · 되풀이는 「매」. `whole` 이면 「첫 날..끝 날」.
     func brief(_ reading: SpokenReading, whole: Bool = false) -> String {
-        let one = { (s: SpokenReading.Span) in String(text(s.from).dropFirst(2)) + (whole ? ".." + text(s.to).dropFirst(2) : "") }
+        let short = { (date: Date) in let all = text(date); return all.hasPrefix("20") ? String(all.dropFirst(2)) : all }
+        let one = { (s: SpokenReading.Span) in short(s.from) + (whole ? ".." + short(s.to) : "") }
         return switch reading {
         case .span(let s): one(s)
         case .ask(let a) where !a.candidates.isEmpty: "?" + a.candidates.map(one).joined(separator: "|")
-        default: "-"
+        case .ask(let a): a.reason == .noExpression ? "-" : "?" + a.reason.rawValue
+        case .recurring: "매"
         }
     }
     func telling(_ sentence: String, _ told: SpokenReading.Telling, on now: String, language: String = "ko", whole: Bool = false) -> String {
@@ -94,6 +96,14 @@ import Testing
     func aRangeWithADatedEnd(_ time: String, _ want: String) {
         for told in [SpokenReading.Telling.happened, .unknown] { expect(time + " 쉬었다", told, Array(repeating: want, count: 4), whole: true) }
     }
+    /// 해의 이름을 품은 시작(「연말 · 연초 · 이번 추석」)도 그 끝에서 거꾸로 센다.
+    @Test(arguments: [
+        ("연말부터 2080년 2월까지", "79-10-01..80-02-29"), ("연말부터 작년 2월까지", "85-10-01..86-02-28"), ("연초부터 2080년 3월까지", "80-01-01..80-03-31"), ("연초부터 2080년 1월까지", "79-01-01..80-01-31"),
+        ("이번 추석부터 2080년 11월까지", "80-01-01..80-11-30"),
+    ])
+    func aYearlyWordBeforeADatedEnd(_ time: String, _ want: String) {
+        for told in [SpokenReading.Telling.happened, .unknown] { expect(time + " 쉬었다", told, Array(repeating: want, count: 4), whole: true) }
+    }
     @Test func aRangeUntilLastMonth() {
         for told in [SpokenReading.Telling.happened, .unknown] {
             expect("10월부터 지난달까지 쉬었다", told, ["86-10-01..87-09-30", "86-10-01..87-10-31", "87-10-01..87-11-30"], on: ["2087-10-15", "2087-11-15", "2087-12-15"], whole: true)
@@ -149,8 +159,9 @@ import Testing
             }
         }
     }
-    /// 아직 오지 않은 「올해 · 금년」의 때는 지난해로 가지 않는다.
+    /// 아직 오지 않은 「올해 · 금년」의 때는 지난해로 가지 않는다 — 앞일이면 이미 지난 때도 이듬해로 넘기지 않는다.
     @Test func thisYearStaysThisYear() {
+        expect("금년 8월 공연", .ahead, ["87-08-01", "87-08-01", "87-08-01", "87-08-01"])
         for now in Self.days.prefix(3) {
             for time in ["올해 8월에", "올 8월에", "금년 8월에"] { #expect(telling(time + " 차를 샀다", .happened, on: now) == "87-08-01", "\(now) \(time)") }
         }
@@ -158,10 +169,13 @@ import Testing
         // 두 해에 걸친 「올겨울」은 이미 시작한 쪽이다
         expect("올겨울에 눈이 왔다", .happened, ["86-12-01", "86-12-01", "86-12-01", "87-12-01"])
     }
-    /// 평년에 없는 날은 그 날이 있던 가장 가까운 해다.
+    /// 평년에 없는 날은 그 날이 있던 가장 가까운 해다 — 앞날과 모르는 글이면 그 날이 있는 다음 해다.
     @Test func leapDay() {
         expect("2월 29일에 배를 탔다", .happened, Array(repeating: "84-02-29", count: 4))
         #expect(telling("2월 29일에 배를 탔다", .happened, on: "2088-03-01") == "88-02-29")
+        for sentence in ["2월 29일에 배를 탈 거다", "이번 2월 29일에 배를 탈 거다"] { expect(sentence, .ahead, ["88-02-29", "88-02-29", "88-02-29", "92-02-29"], on: ["2087-01-01", "2087-12-31", "2088-02-29", "2088-03-01"]) }
+        expect("2월 29일 뱃놀이", .unknown, Array(repeating: "88-02-29", count: 4))
+        expect("2월 29일 공연을 예약했다", .happened, Array(repeating: "88-02-29", count: 4))
     }
     /// 앞 문장의 「올해」는 뒤 문장의 아직 오지 않은 달을 묶지 않는다 — 한 문장 안의 「올해」는 그대로라 아직 오지 않은 달이면 지난해로 가지 않고 읽지 않는다.
     @Test func anotherSentencesYear() {
@@ -169,6 +183,7 @@ import Testing
         expect("올해는 힘들었다. 12월에 이사했다", .happened, ["86-12-01", "86-12-01", "86-12-01"], on: days)
         expect("올해는 힘들었다. 2월에 이사했다", .happened, ["86-02-01", "86-02-01", "87-02-01"], on: days)
         expect("올해는 2월에 이사했다. 좋았다", .happened, ["-", "-", "87-02-01"], on: days)
+        expect("12월 25일에 산책했다. 올해도 건강하자", .happened, ["86-12-25", "86-12-25", "86-12-25"], on: days)
     }
     /// 날 둘을 이은 말은 지난해의 둘 가운데를 묻는다 · 이어 말한 일은 뒤의 것이다.
     @Test func twoTimes() {

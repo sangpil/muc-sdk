@@ -55,9 +55,9 @@ struct EnglishParse {
     let callerFuture: Bool
     /// 부른 쪽이 벌어진 일이라고 한 글의 지금 읽는 토막이 지난 일이다 — 해 없는 때를 지난 것 하나로 답한다.
     private(set) var callerPast = false
-    /// 벌어진 일로 부른 글 — 앞날의 일을 잡아 둔 말(「booked · tickets · invited · is Saturday」)이 있으면 아니다.
+    /// 벌어진 일로 부른 글 — 앞날의 일을 잡아 둔 말(「booked · tickets · invited」)이 있으면 아니다.
     private let happened: Bool
-    /// 글에 앞일의 말이 있다 — 그때는 토막마다 제 마디를 본다.
+    /// 글에 앞일의 말(「will · is Saturday」)이 있다 — 그때는 토막마다 제 마디를 본다.
     private let speaksAhead: Bool
     var text: EnglishText
     var finds: [EnglishFind] = []
@@ -81,8 +81,8 @@ struct EnglishParse {
         let past = t.has(words.tense.past), future = t.has(words.tense.future)
         let prospective = t.has(words.tense.prospective)
         callerFuture = hint.direction == .future && !t.has(words.tense.lastSaid)
-        happened = hint.hasHappened && !prospective && !t.has(words.tense.arrangedDay)
-        speaksAhead = future
+        happened = hint.hasHappened && !prospective
+        speaksAhead = future || t.has(words.tense.arrangedDay)
         // 영문 밖 숫자 글자는 값을 읽지 못한다 — 읽지 않고 묻는다
         blocked = sentence.unicodeScalars.contains { !$0.isASCII && $0.properties.numericType == .decimal }
         direction = past && !future && !prospective ? .past : future && !past ? .future : callerFuture ? .future : nil
@@ -107,8 +107,8 @@ struct EnglishParse {
         let end = clauseEnd(after: range.upperBound), next = clauseEnd(after: min(end + 1, plain.count))
         let own = before(range.lowerBound) + plain.string(range.lowerBound..<min(end, range.upperBound + EnglishParse.near))
         for clause in [own, plain.string(end..<min(next, end + EnglishParse.near))] {
-            let past = Rx.has(clause, words.tense.past), future = Rx.has(clause, words.tense.future)
-            if past || future { return past && !future }
+            let past = Rx.has(clause, words.tense.past), ahead = Rx.has(clause, words.tense.future) || Rx.has(clause, words.tense.arrangedDay)
+            if past || ahead { return past && !ahead }
         }
         return false
     }

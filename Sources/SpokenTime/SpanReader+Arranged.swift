@@ -16,7 +16,8 @@ extension SpanReader {
     /// 글의 해 없는 때마다 해를 고르는 법을 정해 이 손에 든다 — 지난 일 · 모름의 글만이다(앞일은 늘 다가오는 것). 같은 달을 두 갈래로 말했으면 글의 갈래를 따른다.
     mutating func settleYears(_ said: String, now: Date) {
         guard year.isTold, direction == .past else { return }
-        let raw = SpanReader.plainSpaces(DayReader.masked(said, words: words))
+        // 고쳐 말한 때(「12월 25일에 봤어. 아니 12월 25일 공연을 예약했어」의 앞의 것)는 이 글의 때가 아니다
+        let raw = seasonsApart(settled(SpanReader.plainSpaces(DayReader.masked(said, words: words)), now: now))
         guard Rx.has(raw, p.anyMonth) || Rx.has(raw, p.seasonWord) else { return }
         var reader = self
         reader.year.readsSeason = true
@@ -80,6 +81,7 @@ extension SpanReader {
         for (way, day) in tries {
             var reader = self
             (reader.year.way, reader.year.own, reader.year.end) = (way, [:], day)
+            let said = reader.refilled(said, now: now)
             guard case .span(let back) = reader.readOne(said, now: now, context: context), back.from <= b.to, back.from != b.from else { continue }
             return back == first || until(back) == end ? (back, end) : (first, end)
         }
@@ -169,28 +171,49 @@ extension SpanReader {
     }
 
     /// 다른 때 없이 계절만 말한 글(「봄에 이사했다」)의 읽음 — 갈래를 받은 지난 일 · 모름의 글에서만 본다(앞일은 `hit` 이 처음부터 읽는다). 계절이 이름씨에 딸렸거나(「여름에 산 차를 팔았다」)
-    ///   어느 해의 것인지를 일로만 말했으면(「닻을 내린 겨울 · 그물을 깁던 봄 · 중학교 여름 뱃놀이」) nil.
+    ///   어느 해의 것인지를 일로만 말한 문장(「닻을 내린 겨울 · 그물을 깁던 봄 · 중학교 여름 뱃놀이」)의 것이면 nil — 다른 문장의 계절은 읽는다.
     func loneSeason(_ raw: String, now: Date, context: SpokenReading.Context) -> SpokenReading? {
-        guard year.isTold, !year.readsSeason, direction == .past, case let seasons = Rx.all(raw, p.loneSeason), let at = seasons.first else { return nil }
-        if let lead = raw[..<at.lowerBound].split(separator: " ").last.map(String.init), Rx.has(lead, p.doneWord) || Rx.has(lead, p.storiedLead) { return nil }
+        guard year.isTold, !year.readsSeason, direction == .past, case let found = Rx.all(raw, p.loneSeason), !found.isEmpty else { return nil }
+        let own = sentences(raw), place = { (r: Range<Int>) in own.end(while: { $0.upperBound <= r.lowerBound }) }
+        let isStoried = { (r: Range<String.Index>) -> Bool in
+            guard let lead = raw[..<r.lowerBound].suffix(SpanReader.originReach).split(separator: " ").last.map(String.init) else { return false }
+            return Rx.has(lead, p.doneWord) || Rx.has(lead, p.storiedLead)
+        }
+        let spots = zip(found, SpanReader.offsets(raw, all: found)), storied = Set(spots.filter { isStoried($0.0) }.map { place($0.1) })
+        let seasons = spots.map(\.1).filter { !storied.contains(place($0)) }
+        guard !seasons.isEmpty else { return nil }
         var reader = self
         reader.year.readsSeason = true
-        // 계절이 아닌 글자(「영화 봄 · 손주 돌봄」)는 가리고 읽는다
-        let other = Rx.all(raw, p.seasonWord).filter { r in !seasons.contains { $0.overlaps(r) } }
-        let said = reader.readOne(other.isEmpty ? raw : SpanReader.gapped(raw, SpanReader.offsets(raw, all: other)), now: now, context: context)
-        if case .ask(let a) = said, a.reason == .noExpression { return nil }
-        return said
+        // 계절이 아닌 글자(「영화 봄 · 손주 돌봄」)와 일로만 말한 계절은 가리고 읽는다
+        let other = SpanReader.offsets(raw, all: Rx.all(raw, p.seasonWord)).filter { r in !seasons.contains { $0.overlaps(r) } }
+        var text = other.isEmpty ? raw : SpanReader.gapped(raw, other), said = reader.readOne(text, now: now, context: context)
+        let isUnread = { (x: SpokenReading) -> Bool in if case .ask(let a) = x { a.reason == .noExpression } else { false } }
+        // 길이로 말한 계절은 다른 때가 없을 때만 이 글의 때다 — 「겨울 내내 집에 있다가 봄에 이사했다」는 봄이다
+        if isUnread(said), Rx.has(text, p.seasonLong) {
+            text = atSeason(text)
+            said = reader.readOne(text, now: now, context: context)
+        }
+        if isUnread(said) { return nil }
+        // 이어 말한 계절(「봄과 가을에」)의 앞 것은 뒤의 것이 이 글의 때일 때만 함께 읽는다 — 「봄과 가을에 피는 꽃을 심었다」의 둘은 이름씨에 딸렸다
+        guard case .span(let s) = said, let last = Rx.groups(text, p.seasonsJoined)?.last, s.phrase.contains(last) else { return said }
+        return reader.readOne(seasonsApart(text), now: now, context: context)
     }
+    /// 계절의 길이로 말한 때(「겨울 내내 · 여름 동안」)를 그 계절에 한 일(「겨울에」)로 적은 글.
+    private func atSeason(_ s: String) -> String { Rx.replacing(s, p.seasonLong, with: "$1" + words.at) }
+    /// 거기에 이어 말한 계절(「봄과 가을에」)도 하나씩 적은 글(「봄에, 가을에」).
+    private func seasonsApart(_ s: String) -> String { Rx.replacing(atSeason(s), p.seasonsJoined, with: "$1" + words.at + ", ") }
     /// 해마다 되풀이한 때(「12월마다 · 여름마다」)를 가린 글 — 갈래를 받은 지난 일 · 모름의 글만이다. 해를 말한 것(「2085년 여름마다」)은 그 해의 때다.
     func withoutEvery(_ raw: String) -> String {
         guard year.isTold, direction == .past, words.may("everyTime", raw) else { return raw }
         let found = Rx.all(raw, p.everyTime).filter { !Rx.has(String(raw[..<$0.lowerBound].suffix(SpanReader.originReach)), p.yearBefore) }
         return SpanReader.gapped(raw, SpanReader.offsets(raw, all: found))
     }
-    /// 다른 문장의 해에 이어 읽은 달이 아직 오지 않은 것이면 그 해의 자리(「올해는 힘들었다. 12월에 이사했다」의 「올해」) — 벌어진 일이면 달은 그 해의 것이 아니다.
+    /// 다른 문장의 해에 이어 읽은 달이 아직 오지 않은 것이면 그 해의 자리(「올해는 힘들었다. 12월에 이사했다」 · 「12월에 이사했다. 올해도 건강하자」의 「올해」) — 벌어진 일이면 달은 그 해의 것이 아니다.
     func strayYear(_ a: S, _ raw: String, now: Date) -> [Range<Int>]? {
-        guard year.way == .begun, !a.bare, a.parts.count > 1, a.from > d(now), let last = a.parts.last, let own = sentences(raw).first(where: { $0.contains(last.lowerBound) }) else { return nil }
-        let out = a.parts.filter { $0.upperBound <= own.lowerBound }
+        guard year.way == .begun, !a.bare, a.parts.count > 1, a.from > d(now) else { return nil }
+        let chars = Array(raw), dated = a.parts.last { Rx.has(String(chars[$0]), p.anyMonth) } ?? a.parts[a.parts.count - 1]
+        guard let own = sentences(raw).first(where: { $0.contains(dated.lowerBound) }) else { return nil }
+        let out = a.parts.filter { !own.contains($0.lowerBound) }
         return out.isEmpty ? nil : out
     }
 }

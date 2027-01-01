@@ -14,27 +14,13 @@ struct KoreanTimeReader: LanguageTimeReader {
     }
 
     func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Day? {
-        let from = origin(start, of: sentence, now: now, zone: zone, hint: hint)
-        if from.isAsked { return nil }
         let (text, reader) = endText(sentence, now: now, zone: zone, hint: hint)
-        return reader.day.resolveEnd(text, start: from.day, now: now, by: reader)
+        return reader.day.resolveEnd(text, start: start, now: now, by: reader)
     }
 
     func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Ending? {
-        let from = origin(start, of: sentence, now: now, zone: zone, hint: hint)
-        if from.isAsked { return nil }
         let (text, reader) = endText(sentence, now: now, zone: zone, hint: hint)
-        return reader.day.resolveEnding(text, start: from.day, now: now, by: reader)
-    }
-
-    /// 끝을 잇는 시작 — 받지 않았으면 벌어진 일 · 모름의 글은 같은 갈래로 읽은 시작이고(「12월부터 2월까지」의 2월은 그 12월 뒤의 것이다), 그것이 둘을 묻는 글이면(`isAsked`) 끝을 정하지 않는다.
-    private func origin(_ start: SpokenReading.Day?, of sentence: String, now: Date, zone: TimeZone, hint: TimeHint) -> (day: SpokenReading.Day?, isAsked: Bool) {
-        guard start == nil, hint.hasHappened || hint.isUnknown else { return (start, false) }
-        switch read(sentence, now: now, zone: zone, context: .empty, hint: hint, rangeStart: true) {
-        case .span(let s): return (DayReader(zone: zone, words: .shared).make(s.anchor, s.precision), false)
-        case .ask(let a): return (nil, a.reason == .conflict)
-        case .recurring: return (nil, false)
-        }
+        return reader.day.resolveEnding(text, start: start, now: now, by: reader)
     }
 
     func hasSpanSignal(_ sentence: String) -> Bool {

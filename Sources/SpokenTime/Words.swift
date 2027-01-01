@@ -33,7 +33,7 @@ struct Words: Decodable, Sendable {
         let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, duePair, twinWord, numberOnly, verbTail, nounWas, nounIs, asSubject, asTopic, plannedDay, nounEnds, whereTail, atTail, occasion, occasionAt, presentModifier, notThing, objectWord, presentEnd, nounLast: String
         let stepAfter, stepBefore, stepEarly, otherDoer, againstWhat, stepNamed, statedMark, statedBase, statedCompare, comparedBase, statedToday, statedTime, statedVague, ownDay, movedTo, acrossWords, eventFrom, wholeTime, ownTense, reachSeason, namedStep, stepWordEnd, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, distanceLead, correctedNext, stepNarrow, stepDay, partTail, stepWeekday, reunion, firstMeeting, clauseEnd, openVerb, pastPlace, withinDay, nounTime, madeIn, agoThing, agoUnread, loneDay, weekPart, weekName, weekAnd, thatDay, smallTime, seasonEvent, timeCompound, habitTime, yearlyDay, vagueStep, vagueDays, lifeSign, restates, thatIs, changed, stepInstead: String
         let comparedWith, comparedTail, comparedVague, ownYearMonth: String
-        let saidMonth, arrangedEnd, arrangedGap, arrangedTurn, comingStem, saysComing, saysCall, toDo, toldCome, toldTo, asksPlan, ticket, settles, ofPlan, befell, causeLink, missing, toolEnd, notTool, byTool, plannedModifier, ongoing, everyTime, storiedLead, loneSeason, sameDay: String
+        let saidMonth, arrangedEnd, arrangedGap, arrangedTurn, comingStem, saysComing, saysCall, toDo, toldCome, toldTo, asksPlan, ticket, settles, ofPlan, befell, causeLink, missing, toolEnd, notTool, byTool, plannedModifier, ongoing, everyTime, storiedLead, loneSeason, seasonLong, seasonsJoined, sameDay: String
         let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, freeWord, hourBase, hourCount, minuteCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, planDone, notDeed, stepNth, notDone, strangeEvent, exceptOther, exceptTime, deedEdge, farEdge: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
@@ -132,7 +132,7 @@ struct Words: Decodable, Sendable {
     let lunarDays: [LunarDay]
     /// 다르게 적은 때를 읽개가 아는 꼴로 바꾸는 표 — 차례대로 이어 본다(`SpanReader+Reworded.swift`).
     let rewordings: [Rewording]
-    let thisTime, from, until, before, dayUnit, dayNoun, monthUnit, weekend, when, yearSuffix, andThen: String
+    let thisTime, from, until, before, at, dayUnit, dayNoun, monthUnit, weekend, when, yearSuffix, andThen: String
     let monthUnits, weekUnits: [String]
     /// 「…부터 지금까지」의 끝 낱말 — 끝이 기준 시각의 날이다.
     let nowWords: [String]

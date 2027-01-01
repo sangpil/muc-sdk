@@ -54,18 +54,29 @@ extension SpanReader {
         case .hours: return now.flatMap { hours(g, most: row.most, before: before, after: after, now: $0) }
         case .nextYear: return now.flatMap { isFromNow(before, after, now: $0) ? row.read : nil }
         case .later: return now.flatMap { isFromNow(before, after, now: $0) && Rx.has(String(before.suffix(SpanReader.near)), p.freeLead) ? row.read.flatMap { filled($0, g) } : nil }
-        case .thisYear: return year.isTold && direction == .past ? row.read : nil
+        case .thisYear: return year.isTold ? row.read : nil
         }
     }
     /// 해마다 오는 때(「연말 · 이번 추석」)를 갈래로 고른 해의 낱말(뒤에 `part` 를 붙인다) — `first` · `last` = 그 해의 그 때가 시작하는 날과 끝나는 날. 갈래를 받지 않았거나 앞일이면 nil.
     private mutating func toldYear(_ said: Substring, part: String = "", before: Substring, after: Substring, now: Date, first: (YearFill, Int) -> D, last: (Int) -> D) -> String? {
         guard year.isTold, direction == .past else { return nil }
         let own = yearOwn(of: String(said), before: before, after: after, now: now), today = d(now)
-        let y = own.way.year(today) { first(own.way, $0) } ?? (own.way == .coming && last(today.y) < today ? today.y + 1 : today.y)
-        guard let read = named(words.yearOffset, y - today.y) else { return nil }
+        let y = year.year(own, today) { first(own.way, $0) } ?? (own.way == .coming && last(today.y) < today ? today.y + 1 : today.y)
+        // 말한 끝에서 거꾸로 센 시작은 이름 붙은 해를 넘어갈 수 있다(「연말부터 2080년 2월까지」)
+        guard let read = named(words.yearOffset, y - today.y) ?? (year.end == nil ? nil : "\(y)" + words.yearSuffix) else { return nil }
         // 말한 해가 아니라 채운 해다 — 모르는 글에서 지난 풀이말에 걸려도(「연말에 여행 갔다」) 어긋난 때로 보지 않는다
         if own.isArranged || year.way != .begun { year.arranged.insert(read + part) }
-        return part.isEmpty ? read : read + " " + part
+        return fill(part.isEmpty ? read : read + " " + part, said)
+    }
+    /// 해를 말하지 않은 때를 해의 낱말로 바꾼 것을 적어 둔다.
+    private mutating func fill(_ read: String, _ said: Substring) -> String {
+        if year.isTold { year.filled[read] = String(said) }
+        return read
+    }
+    /// 해의 낱말로 바꿔 둔 구간의 시작(「작년 말」)을 말한 글(「연말」)로 되돌려, 이 손이 지금 든 해 고르기로 다시 바꾼 것 — 바꿔 둔 것이 없으면 그대로.
+    mutating func refilled(_ start: String, now: Date) -> String {
+        let said = year.filled.reduce(start) { $0.replacingOccurrences(of: $1.key, with: $1.value) }
+        return said == start ? start : String(reworded(said + words.from, now: now).dropLast(words.from.count))
     }
 
     /// 「$1년 #2월」 — `$n` 은 묶음의 글 · `#n` 은 묶음의 수. 수가 아니면 nil.
@@ -137,7 +148,8 @@ extension SpanReader {
         let today = d(now), yearly = g[1] != words.monthUnit, early = first == 0
         let past = words.monthShift.past.contains(g[0]), next = words.monthShift.future.last == g[0]
         // 갈래를 받은 글의 연말 — 벌어진 일은 12월이 되어야 올해의 것이고, 그 밖은 연말이 시작하는 10월로 견준다. 「오는 연말」은 말한 그대로다
-        if yearly, !early, !past, !words.monthShift.future.contains(g[0]), let told = toldYear(said, part: g[2], before: before, after: after, now: now, first: { D($1, $0 == .begun ? 12 : 10, 1) }, last: { D($0, 12, 31) }) { return told }
+        //   말한 끝에서 거꾸로 셀 때는 연초도 그 끝이 정한다
+        if yearly, !early || year.end != nil, !past, !words.monthShift.future.contains(g[0]), let told = toldYear(said, part: g[2], before: before, after: after, now: now, first: { D($1, early ? 1 : $0 == .begun ? 12 : 10, 1) }, last: { D($0, 12, 31) }) { return told }
         // 이 해 · 이 달의 처음이 지나갔는가 · 끝이 아직 먼가
         let gone = yearly ? today.m > 3 : today.d > 10, far = yearly ? today.m < 10 : today.d <= 20
         // 그 토막에 들었지만 어느 해 · 어느 달의 것인지 갈리는가(3월의 「연초에 갈 거야」 · 22일의 「월말에 갔어」)
@@ -147,7 +159,8 @@ extension SpanReader {
         } else {
             past ? -1 : next ? nil : direction == .future || !g[0].isEmpty ? 0 : far ? -1 : torn ? nil : 0
         }
-        return shift.flatMap { named(yearly ? words.yearOffset : words.monthOffset, $0) }.map { $0 + " " + g[2] }
+        guard let read = shift.flatMap({ named(yearly ? words.yearOffset : words.monthOffset, $0) }).map({ $0 + " " + g[2] }) else { return nil }
+        return yearly && g[0].isEmpty ? fill(read, said) : read
     }
     /// 시각으로 센 거리(「두 시간 전 · 30분 뒤 · 아까」) → 그 거리가 닿는 날의 낱말. 지난 일을 읽을 때 「전」, 앞일을 읽을 때 「뒤」만이다.
     ///   수를 어림해 날이 갈리면(새벽 한 시의 「몇 시간 전」) nil.

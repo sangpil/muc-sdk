@@ -246,6 +246,8 @@ struct DayReader: Sendable, ZoneAnchored {
                 if next, noon(y, m, d) <= today { y += 1 }
                 if ahead, noon(y, m, d) < today { y += 1 }
                 if let own, let chosen = year.year(own, civil(now), first: { CivilDay.said($0, m, d) }) { y = chosen }
+                // 평년에 없는 2월 29일은 그 날이 있는 다음 해다 — 갈래를 받은 글만이다
+                if year.isTold, own != nil { while CivilDay.said(y, m, d) == nil { y += 1 } }
                 if twoBack { y -= 1 }
                 h = done(noon(y, m, d), .exact)
             } else {

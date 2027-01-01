@@ -9,7 +9,7 @@ extension TellingTests {
         "5월에 심었다", "5월 3일에 심었다", "12월에 심을 거야", "봄에 심을 거야", "어린이날에 심을 거야", "연말에 만나자", "추석에 만나자", "25일에 만나자", "토요일에 만나자", "11월부터 두 달 동안 배울 거야", "5월 비행기 표를 끊었다", "12월 24일과 25일에 만나자",
     ]
 
-    /// 앞일은 `Direction.future` 와 같은 답이다 — 읽음 · 날 · 끝 모두(「이번 + 달 · 계절 · 이름 있는 날」만 다가오는 것으로 더 본다).
+    /// 앞일은 `Direction.future` 와 같은 답이다 — 읽음 · 날 · 끝 모두(「이번 + 달 · 계절 · 이름 있는 날」과 「금년」, 평년의 2월 29일은 따로 본다).
     @Test func aheadIsTheFutureDirection() {
         for sentence in Self.sentences {
             for now in Self.days.map({ day($0) }) {
@@ -22,7 +22,7 @@ extension TellingTests {
         }
     }
 
-    /// 날 하나는 같은 갈래의 읽음이 낸 저장 꼴이고, 묻는 글이면 없다.
+    /// 날 하나는 같은 갈래의 읽음이 낸 저장 꼴이고, 묻는 글이거나 되풀이면 없다.
     @Test func theDayIsTheReadingsStoredForm() {
         // 「A부터 B까지」의 날은 A 의 것이라 여기서 보지 않는다
         for sentence in Self.sentences.filter({ !$0.contains("까지") && !$0.contains("~") }) + ["12월에 심었다", "12월 25일 뱃놀이", "봄에 심었다"] {
@@ -31,8 +31,7 @@ extension TellingTests {
                     let stored = SpokenReading.day(sentence, language: "ko", now: now, zone: zone, telling: told)
                     switch SpokenReading.read(sentence, language: "ko", now: now, zone: zone, telling: told) {
                     case .span(let s): #expect(stored?.date == s.anchor && stored?.precision == s.precision, "\(sentence)")
-                    case .ask(let a) where a.reason == .conflict: #expect(stored == nil, "\(sentence)")
-                    default: break
+                    case .ask, .recurring: #expect(stored == nil, "\(sentence)")
                     }
                 }
             }
@@ -60,9 +59,12 @@ extension TellingTests {
     }
 
     /// 때마다 해를 고르는 긴 글도 길이만큼만 — 길이가 여덟 배면 시간도 여덟 배 안팎이다(제곱이면 예순네 배 · 절대 시간은 재지 않는다).
-    @Test(arguments: [SpokenReading.Telling.happened, .unknown]) func longTextGrowsWithLength(_ told: SpokenReading.Telling) {
-        let unit = "12월에 공연을 예약했고 여름마다 섬에 갔고 9월부터 뱃일을 배우고 있고 5월에 배를 타기로 했는데 ", now = day("2087-01-01")
-        expectGrowsWithLength(40, 320, times: 24, told.rawValue) { _ = SpokenReading.read(String(repeating: unit, count: $0) + "쉬었다", language: "ko", now: now, zone: zone, telling: told) }
+    @Test(arguments: [SpokenReading.Telling.happened, .unknown], [
+        "12월에 공연을 예약했고 여름마다 섬에 갔고 9월부터 뱃일을 배우고 있고 5월에 배를 타기로 했는데 ", "12월에 배를 탔다. 올해도 건강하자. ", "닻을 내린 겨울. 봄에 배를 탔다. ",
+    ])
+    func longTextGrowsWithLength(_ told: SpokenReading.Telling, _ unit: String) {
+        let now = day("2087-01-01")
+        expectGrowsWithLength(40, 320, times: 24, told.rawValue + " " + unit) { _ = SpokenReading.read(String(repeating: unit, count: $0) + "쉬었다", language: "ko", now: now, zone: zone, telling: told) }
     }
 
     static let englishForms: [Form] = [
@@ -83,13 +85,19 @@ extension TellingTests {
         ("I got a new boat and will sail it in May", "?86-05-01|87-05-01"), ("In May, we will sail. We got a new boat", "?86-05-01|87-05-01"), ("We painted the fence and will paint the shed in May", "?86-05-01|87-05-01"),
         ("We moved in December and will stay here", "86-12-01"), ("We moved in December. I will never forget it", "86-12-01"), ("In December, we moved to the coast. We will stay here", "86-12-01"),
         ("The race is Saturday", "?86-12-28|87-01-04"), ("The race is on Saturday", "?86-12-28|87-01-04"), ("The race's Saturday", "?86-12-28|87-01-04"), ("We picked Saturday", "?86-12-28|87-01-04"), ("The race was Saturday", "86-12-28"),
+        ("We moved on December 25. The best day is Friday", "86-12-25"),
     ])
     func inEnglishClauseByClause(_ sentence: String, _ want: String) { #expect(telling(sentence, .happened, on: "2087-01-01", language: "en") == want) }
 
-    /// 영어도 시작을 받지 않은 끝은 같은 갈래로 읽은 구간의 끝이고, 둘을 묻는 글이면 없다.
-    @Test func inEnglishAnEndWithoutAStart() {
+    /// 시작을 받지 않은 끝은 두 언어에서 같다 — 같은 갈래로 읽은 구간의 끝이고, 둘을 묻는 글이면 없다.
+    @Test func anEndWithoutAStartInEitherLanguage() {
         let end = { (told: SpokenReading.Telling) in SpokenReading.end("We sailed from December to February", language: "en", start: nil, now: day("2087-01-01"), zone: zone, telling: told).map { text($0.date) } }
         #expect(end(.happened) == "2087-02-01" && end(.unknown) == nil)
+        // 길이로 말한 끝도 읽은 시작에서 센다
+        for (sentence, language, want) in [("We camped for 3 days starting May 3, 2085", "en", "2085-05-05"), ("12월 30일부터 2박 3일로 다녀왔다", "ko", "2087-01-01")] {
+            let ending = SpokenReading.ending(sentence, language: language, start: nil, now: day("2087-01-01"), zone: zone, telling: .happened)
+            #expect(ending.map { text($0.day.date) } == want && ending?.basis == .length, "\(sentence)")
+        }
     }
 
     /// 영어의 잡아 둔 말 · 아직 일어나지 않은 일은 벌어진 일로 불러도 좁히지 않는다 · 말한 해와 거리는 그대로다.
@@ -99,7 +107,8 @@ extension TellingTests {
             for now in Self.days { #expect(SpokenReading.read(sentence, language: "en", now: day(now), zone: zone, telling: .happened) == SpokenReading.read(sentence, language: "en", now: day(now), zone: zone), "\(sentence)") }
         }
         // 90년대는 벌어진 일이면 아직 시작하지 않은 것을 뺀다 · 요일은 앞의 것을 뺀다
-        #expect(telling("We sailed in the 90s", .happened, on: "2087-01-01", language: "en") == "90-01-01")
+        #expect(telling("We sailed in the 90s", .happened, on: "2087-01-01", language: "en") == "1990-01-01")
+        expect("We sailed in the late 80s", .happened, ["1987-01-01", "?1987-01-01|87-01-01"], on: ["2086-05-01", "2087-01-01"], language: "en")
         #expect(telling("We sailed on Friday", .happened, on: "2087-01-01", language: "en") == "86-12-27")
     }
 }
