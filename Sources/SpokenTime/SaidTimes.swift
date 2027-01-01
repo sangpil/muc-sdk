@@ -273,9 +273,9 @@ extension SpanReader {
         return out
     }
 
-    /// 지난 일을 읽는데 아직 오지 않은 자리에 놓인 해 없는 때(「8일에 받았다 · 12월에 옮겼다」) — 지금 앞의 마지막 그때다. 그런 때가 아니면 nil.
+    /// 지난 일을 읽는데 아직 오지 않은 자리에 놓인 해 없는 때(「8일에 받았다 · 12월에 옮겼다」) — 지금 앞의 마지막 그때다. 그런 때가 아니면 nil(갈래를 받은 글의 달은 `YearRule` 이 이미 골랐다).
     func lately(_ m: Mention, now: Date) -> S? {
-        guard direction == .past, let s = m.s, s.from > d(now), m.turn != nil || s.bare else { return nil }
+        guard direction == .past, let s = m.s, s.from > d(now), m.turn != nil || s.bare && !year.isTold else { return nil }
         let turn = m.turn ?? yearly(s)
         var known = s
         known.from = if case .month = turn { d(now).adding(.month, -1) } else { d(now).adding(.year, -1) }

@@ -57,11 +57,11 @@ extension EnglishParse {
     mutating func unclear(_ range: Range<Int>) { add(.ask(.conflict, key: nil, rule: EnglishRuleName.conflict.rawValue), range) }
 
     /// 해 없는 때의 후보 — 오늘 앞에 끝난 가장 가까운 것 · 오늘을 품은 것 · 오늘 뒤에 시작하는 가장 가까운 것(이 차례).
-    /// 부르는 쪽이 `.future` 를 넘기면 앞의 것(과 오늘을 품은 것)만 남는다.
+    /// 부르는 쪽이 앞일이라고 하면 앞의 것(과 오늘을 품은 것)만, 벌어진 일이라고 하면 이미 시작한 마지막 것 하나만 남는다.
     func nearest(_ make: (Int) -> (CivilDay, CivilDay)?) -> [(CivilDay, CivilDay)] {
         let t = dates.today, all = (t.y - 9...t.y + 9).compactMap(make)
         let before = all.last { $0.1 < t }, here = all.first { $0.0 <= t && $0.1 >= t }, after = all.first { $0.0 > t }
-        return (callerFuture ? [here, after] : [before, here, after]).compactMap { $0 }
+        return (callerPast ? [here ?? before] : callerFuture ? [here, after] : [before, here, after]).compactMap { $0 }
     }
 
     /// 말이 해를 정한 때(「this May」)가 문장의 시제와 어긋난다 — 시제는 답을 물음으로 바꾸기만 한다.

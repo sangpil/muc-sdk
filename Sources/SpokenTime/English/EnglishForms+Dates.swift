@@ -39,13 +39,14 @@ extension EnglishParse {
         choose(days(m, d), .absolute, range)
     }
 
-    /// 두 자리 해가 가리키는 해 — 올해까지면 그 해 · 앞으로 마흔 해 안이면 두 세기 · 그 너머면 앞 세기. 부르는 쪽이 `.future` 를 넘기면 앞의 것.
+    /// 두 자리 해가 가리키는 해 — 올해까지면 그 해 · 앞으로 마흔 해 안이면 두 세기 · 그 너머면 앞 세기. 부르는 쪽이 앞일이라고 하면 앞의 것, 벌어진 일이라고 하면 지난 것.
     private func shortYears(_ short: Int) -> [Int] {
         let base = dates.today.y, here = base / 100 * 100 + short
         if callerFuture {
             let ahead = here < base ? here + 100 : here
             return ahead - base <= 40 ? [ahead] : []
         }
+        if callerPast { return [here <= base ? here : here - 100] }
         if here <= base { return direction == .future && here < base ? [] : [here] }
         if here - base > 40 { return direction == .future ? [] : [here - 100] }
         return [here - 100, here]

@@ -4,17 +4,17 @@ import SpokenBase
 // 영어의 때 읽개 — 낱말 · 꼴은 `Resources/words.en.json`. 읽는 꼴은 닫혀 있다: 날 낱말 · N일 · 주 · 달 · 해 전 · 뒤 · 지난 · 이번 · 다음 주 · 달 · 해 · 앞말 있는 요일 · 주말 ·
 //   날짜(해가 있거나 방향이 서는 달 · 날) · 달 · 해 · 계절 · 구간 · 나이 · 나잇대 · 연대 · 기준 사건. 문장의 때를 남김없이 설명할 때만 답하고, 남은 때 낱말 · 두 읽기 · 두 때는 묻는다.
 //   해 없는 달 · 달과 날 · 계절 · 앞말 없는 요일 · 두 세기가 서는 두 자리 해는 시제로 정하지 않는다 — 지난 것 · (오늘을 품은 것) · 앞의 것을 후보로 묻고,
-//   부르는 쪽이 `.future` 를 넘기면 앞의 것으로 답한다. 시제는 말이 해를 정한 때(「this May」)와 어긋날 때 묻고 「in N days」 가 길이인지를 가르는 데만 쓴다.
+//   부르는 쪽이 앞일이라고 하면 앞의 것으로, 벌어진 일이라고 하면 지난 것으로 답한다. 시제는 말이 해를 정한 때(「this May」)와 어긋날 때 묻고 「in N days」 가 길이인지를 가르는 데만 쓴다.
 //   되풀이는 시점이 아니고, 따옴표 안 · 견줌 · 길이 · 시각은 때가 아니라 지나친다. 주는 월요일에 시작한다. 학교 · 어린 시절은 묻는다.
 //   앞말 없는 요일은 문장 첫머리 · 「on + 요일」 · 「starts + 요일」 꼴만 답하고, 그 밖의 자리는 후보로 묻기만 한다. 날짜를 함께 말한 명절은 때가 아니라 사건의 이름이다.
 
 struct EnglishTimeReader: LanguageTimeReader {
-    func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction) -> SpokenReading {
-        EnglishParse(sentence, now: now, zone: zone, context: context, direction: direction).reading
+    func read(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, hint: TimeHint) -> SpokenReading {
+        EnglishParse(sentence, now: now, zone: zone, context: context, hint: hint).reading
     }
 
-    func day(_ sentence: String, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day? {
-        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+    func day(_ sentence: String, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Day? {
+        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, hint: hint)
         guard case .span(let s) = p.reading else { return nil }
         if let f = p.finds.first(where: { $0.head != nil }), let head = f.head {
             return p.stored(head)
@@ -22,9 +22,9 @@ struct EnglishTimeReader: LanguageTimeReader {
         return p.made(p.dates.civil(s.anchor), s.precision)
     }
 
-    func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Day? {
+    func end(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Day? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
-        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, hint: hint)
         // 해 없이 말한 끝은 받은 시작이 해를 정한다
         if let start, let said = p.saidEnd { return p.continued(said, from: start).map(p.stored) }
         guard p.spoke else { return nil }
@@ -35,16 +35,16 @@ struct EnglishTimeReader: LanguageTimeReader {
         return nil
     }
 
-    func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, direction: SpokenReading.Direction) -> SpokenReading.Ending? {
+    func ending(_ sentence: String, start: SpokenReading.Day?, now: Date, zone: TimeZone, hint: TimeHint) -> SpokenReading.Ending? {
         if let s = start, !DayReader.inCalendar(s) { return nil }
-        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, direction: direction)
+        let p = EnglishParse(sentence, now: now, zone: zone, context: .empty, hint: hint)
         guard p.spoke || start != nil && p.saidEnd != nil else { return nil }
         if p.finds.contains(where: { $0.open }) || p.runsToNow {
             let today = p.made(p.dates.today, .exact)
             if let s = start, (s.year, s.month, s.day) > (today.year, today.month, today.day) { return nil }
             return SpokenReading.Ending(day: today, basis: .now)
         }
-        if let stated = end(sentence, start: start, now: now, zone: zone, direction: direction) {
+        if let stated = end(sentence, start: start, now: now, zone: zone, hint: hint) {
             return SpokenReading.Ending(day: stated, basis: p.finds.contains { $0.tail != nil || $0.yearless != nil } ? .said : .length)
         }
         guard let s = start, s.precision != .period, !p.negated, let (n, unit) = p.length() else { return nil }

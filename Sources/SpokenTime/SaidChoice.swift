@@ -137,10 +137,14 @@ extension SpanReader {
         return x.clear > 1 && (direction == .past ? x.tense == .past : x.tense != .past) ? 0 : 1
     }
     /// 값이 그 일의 때가 아닌가 — 지난 일의 상한(「일주일 안에 돌아왔다」)은 지금에서 세지 않고, 해 없는 달은 방향에 어긋난 일에 걸리면(앞일을 읽을 때 「3월에 찍은 필름」 · 지난 일을 읽을 때 「12월 여행을 예약했다」) 채운 해가 틀린다. 지난 일에 걸린 앞날의 연대(앞일을 읽을 때 「30년대에 찍은 사진」)도 채운 세기가 틀린다. 지난 일을 읽을 때 해 없는 계절은 채울 해가 없다.
+    ///   벌어진 일의 해 없는 달은 이미 시작한 것이라 앞날의 일을 꾸미는 말(「12월에 갈 여행」)에 딸렸을 때만 틀리고, 잡아 둔 일의 때는 틀리지 않는다.
     private func isLoose(_ x: Stand, today: D) -> Bool {
         guard let s = x.time.s else { return false }
         if s.bound && x.tense == .past || x.time.turn != nil { return true }
-        guard direction == .future else { return s.bare && x.isComing || isSeason(s) }
+        guard direction == .future else {
+            guard !s.arranged else { return false }
+            return s.bare && x.isComing && (year.way != .begun || x.clear == 3) || isSeason(s) && !(year.readsSeason && !x.isNoun)
+        }
         return (s.bare || s.decade && s.from > today) && (x.isDone || x.isDeed && x.tense == .past)
     }
     /// 방향에 어긋난 때인가 — 날을 낼 수 없는 거리(「며칠 전」)도 지난 때다. 홀로 선 요일의 앞뒤는 말끝이 정한다.
@@ -152,7 +156,7 @@ extension SpanReader {
         return misses(s, today: today) && !isSpelled(x) && !x.paired
     }
     /// 지난 일을 읽는데 앞날이거나 앞일을 읽는데 지난 때인가 — 해를 채운 달은 어긋나지 않는다.
-    private func misses(_ s: S, today: D) -> Bool { !s.bare && (direction == .past ? s.from > today : s.from < today && s.to <= today) }
+    private func misses(_ s: S, today: D) -> Bool { !s.bare && !s.arranged && (direction == .past ? s.from > today : s.from < today && s.to <= today) }
     /// 지난 일의 해를 밝혀 말했는가(「2085년에 옮겼다」) — 앞날이어도 말한 그대로다.
     private func isSpelled(_ x: Stand) -> Bool {
         guard direction == .past, x.isDeed, x.clear == 3, let s = x.time.s, !s.bare, s.rule.hasPrefix("absolute") else { return false }
@@ -160,7 +164,7 @@ extension SpanReader {
     }
     /// 말끝과 어긋난 때인가 — 지난 풀이말에 앞날이, 앞일에 지난 때가 걸렸다. 연대는 방향이 세기를 정하니 어긋나지 않는다.
     private func strays(_ x: Stand, today: D) -> Bool {
-        guard let s = x.time.s, !s.bare, !s.decade else { return false }
+        guard let s = x.time.s, !s.bare, !s.arranged, !s.decade else { return false }
         return switch x.tense {
         case .past: s.from > today && !isSpelled(x)
         case .ahead, .present: s.to < today
@@ -236,6 +240,8 @@ extension SpanReader {
             (known.s, known.merged) = (s, true)
         }
         guard let a = known.s else { return .keep([last]) }
+        // 잡아 둔 일의 때는 지금에서 고른 것이라 지나간 앞의 일(「작년에 계약했고 5월에 이사하기로 했다」)에서 세지 않는다
+        if s.arranged, a.to <= today { return nil }
         // 「9일에」는 앞에 말한 날의 달에서 찾는다 — 날까지 말하지 않았으면(「지난달에 냈는데 9일에 돌려받았다」) 어느 달인지 모른다. 아직 오지 않은 날이면 앞의 일보다 앞선 날을 후보로 내지 않는다
         if case .month? = x.time.turn {
             guard a.from == a.to, let next = next(x.time, after: known) else { return nil }

@@ -50,7 +50,7 @@ public enum SpokenReading: Sendable, Hashable {
     ///   나머지 인자와 답은 언어를 받지 않는 `read` 와 같다.
     public static func read(_ sentence: String, language: String, now: Date, zone: TimeZone, context: Context = .empty, direction: Direction = .past) -> SpokenReading {
         guard let reader = TimeReaders.all[language] else { return .ask(Ask(reason: .unreadLanguage, anchorKey: nil, rule: "none")) }
-        return reader.read(sentence, now: now, zone: zone, context: context, direction: direction)
+        return reader.read(sentence, now: now, zone: zone, context: context, hint: .direction(direction))
     }
 
     /// 문장 하나를 날 하나로 읽는다 — 같은 글 · 같은 방향 · 빈 맥락의 `read` 가 낸 저장 꼴(앵커 · 정밀도) 그대로다(셈은 `read` 한 벌):
@@ -63,7 +63,7 @@ public enum SpokenReading: Sendable, Hashable {
 
     /// 문장 하나를 그 언어로 읽은 날 하나 — 읽을 줄 모르는 언어면 nil(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
     public static func day(_ sentence: String, language: String, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        TimeReaders.all[language]?.day(sentence, now: now, zone: zone, direction: direction)
+        TimeReaders.all[language]?.day(sentence, now: now, zone: zone, hint: .direction(direction))
     }
 
     /// 문장이 말한 끝 날 — 말한 끝만(지어내지 않는다): 「A부터 B까지」 = B(빠진 해 · 달은 시작에서 잇고, 이은 끝이 시작보다 앞이면 빠진 쪽의 윗 단위를
@@ -79,7 +79,7 @@ public enum SpokenReading: Sendable, Hashable {
 
     /// 문장이 그 언어로 말한 끝 날 — 읽을 줄 모르는 언어면 nil(그 까닭은 `read` 가 낸다). `language` 는 `read` 와 같은 뜻이다.
     public static func end(_ sentence: String, language: String, start: Day?, now: Date, zone: TimeZone, direction: Direction = .past) -> Day? {
-        TimeReaders.all[language]?.end(sentence, start: start, now: now, zone: zone, direction: direction)
+        TimeReaders.all[language]?.end(sentence, start: start, now: now, zone: zone, hint: .direction(direction))
     }
 
     /// 문장에 기간 신호가 있는가 — 「N박」(낱말 경계 · 빈칸을 뺀 글에서) · 「동안」 · 「…부터 …까지」(빈칸이 있는 글에서 — 「운동 안 했다」는 아니다) ·

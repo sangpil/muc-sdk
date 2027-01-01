@@ -21,7 +21,7 @@ import SpokenBase
         all += w.grades.map(\.pattern) + w.atForms.map(\.form.pattern) + w.modifiers.map(\.pattern) + w.afterForms.map(\.form.pattern)
         all += w.monthOffset.map { $0.word + w.patterns.dayAfterWord }
         all += ["^\\s*" + w.patterns.choiceCount, "^\\s*" + w.patterns.seasonWord]
-        all += (w.steps.map(\.pattern) + w.fixedDays.map(\.word) + w.lunarDays.map(\.word)).map { "^(?:" + $0 + ")$" } + w.rewordings.map(\.pattern)
+        all += (w.steps.map(\.pattern) + w.fixedDays.map(\.word) + w.lunarDays.map(\.word)).map { "^(?:" + $0 + ")$" } + w.rewordings.map(\.pattern) + w.arranged.ahead + w.arranged.near
         for p in all { #expect((try? NSRegularExpression(pattern: p)) != nil, "\(p)") }
         #expect(!all.contains { $0.contains("{") && $0.range(of: #"\{[A-Za-z]+\}"#, options: .regularExpression) != nil }, "풀리지 않은 끼움")
     }
@@ -40,16 +40,16 @@ import SpokenBase
         let numbers: [Int] = [w.weekday.count, w.nativeCount.count, w.sinoCount.count, w.nativeTens.count, w.nativeOnes.count]
         let offsets: [Int] = [w.nativeDays.count, w.weekOffset.count, w.yearOffset.count, w.monthOffset.count, w.dayOffset.count]
         let seasons: [Int] = [w.seasonShift.count, w.seasons.count, w.parts.count, w.fixedDays.count, w.monthUnits.count, w.weekUnits.count]
-        let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.school.entry.count, w.school.graduation.count]
-        #expect(patterns == 491)
-        #expect(w.gates.count == 39 && w.rewordings.count == 50 && w.lunarDays.count == 3)
+        let shifts: [Int] = [w.monthShift.past.count, w.monthShift.future.count, w.monthShift.current.count, w.school.entry.count, w.school.graduation.count]
+        #expect(patterns == 503)
+        #expect(w.gates.count == 39 && w.rewordings.count == 51 && w.lunarDays.count == 3)
         #expect(w.afterForms.count == 12 && w.events.count == 8 && w.approxCounts.count == 11)
-        #expect(w.nowWords.count == 5 && w.steps.count == 14)
+        #expect(w.nowWords.count == 5 && w.steps.count == 14 && w.arranged.ahead.count == 10 && w.arranged.near.count == 18)
         #expect(lists == [3, 11, 9, 6])
         #expect(numbers == [7, 12, 10, 10, 13])
         #expect(offsets == [15, 6, 7, 6, 13])
         #expect(seasons == [6, 6, 5, 21, 2, 2])
-        #expect(shifts == [3, 3, 5, 5])
+        #expect(shifts == [3, 3, 1, 5, 5])
     }
 
     /// 자원의 때 낱말은 하나도 빠짐없이 이름씨를 꾸미는 때로도 읽힌다 — 풀이말의 때(「오늘」)에 진다.

@@ -121,14 +121,17 @@ extension SpanReader {
         // 시작 — 물결부터 끝까지를 걷은 글의 읽음이 그 시작 그대로일 때(끝에 붙은 토씨는 시작에 붙인다)
         let rest = String(raw[m.range.upperBound...]), glued = rest.first?.isLetter == true && Rx.has(rest, p.timeEnd)
         let whole = String(raw[..<m.range.lowerBound]) + (bare ? " " : "") + number + unit + (glued ? "" : " " + SpanReader.gap + " ") + rest
-        guard case .span(let a) = readOne(whole, now: now, context: context) else { return nil }
+        guard case .span(let first) = readOne(whole, now: now, context: context) else { return nil }
+        let (a, until) = start(first, of: whole, now: now, context: context) { a in
+            inheritEnd(end, from: d(a.from)).map { .span(finish($0)) } ?? readOne(end, now: now, context: context)
+        }
         let f = d(a.from), e = d(a.to)
         switch unit {
         case words.dayUnit: guard f == e, f.d == n else { return nil }
         case words.monthUnit: guard f.m == n, (f, e) == DateMath.month(f.y, f.m), !Rx.has(end, p.endDay) else { return nil }
         default: guard (f, e) == DateMath.year(n), Rx.has(Rx.strip(end), "^" + p.anyYear) else { return nil }
         }
-        guard case .span(let b) = inheritEnd(end, from: f).map({ SpokenReading.span(finish($0)) }) ?? readOne(end, now: now, context: context), a.from <= b.to else { return nil }
+        guard case .span(let b) = until, a.from <= b.to else { return nil }
         let from = finish(S(from: f, to: e, rule: a.rule, soft: a.soft || !m.g[8].isEmpty, phrase: bare && a.phrase.hasSuffix(unit) ? String(a.phrase.dropLast(unit.count)) : a.phrase))
         return (from, b, Rx.strip(end))
     }

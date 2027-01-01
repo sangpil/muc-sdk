@@ -33,6 +33,7 @@ struct Words: Decodable, Sendable {
         let deedNoun, comingWord, comingObject, doneWord, goingWord, dueWord, duePair, twinWord, numberOnly, verbTail, nounWas, nounIs, asSubject, asTopic, plannedDay, nounEnds, whereTail, atTail, occasion, occasionAt, presentModifier, notThing, objectWord, presentEnd, nounLast: String
         let stepAfter, stepBefore, stepEarly, otherDoer, againstWhat, stepNamed, statedMark, statedBase, statedCompare, comparedBase, statedToday, statedTime, statedVague, ownDay, movedTo, acrossWords, eventFrom, wholeTime, ownTense, reachSeason, namedStep, stepWordEnd, stepNow, stepBare, stepUntil, stepEnd, stepLength, ownWhen, againWay, closedNoun, stepAgainst, distanceLead, correctedNext, stepNarrow, stepDay, partTail, stepWeekday, reunion, firstMeeting, clauseEnd, openVerb, pastPlace, withinDay, nounTime, madeIn, agoThing, agoUnread, loneDay, weekPart, weekName, weekAnd, thatDay, smallTime, seasonEvent, timeCompound, habitTime, yearlyDay, vagueStep, vagueDays, lifeSign, restates, thatIs, changed, stepInstead: String
         let comparedWith, comparedTail, comparedVague, ownYearMonth: String
+        let saidMonth, arrangedEnd, arrangedGap, arrangedTurn, comingStem, saysComing, saysLater, saysCall, notTool, plannedModifier, ongoing, sameDay: String
         let partEnd, sinoYear, sinoDay, plainDay, dayEnd, monthEnd, monthLead, dayLead, dayAfter, sideTail, unknownYear, writtenDay, freeLead, freeWord, hourBase, hourCount, minuteCount, saidDay, saidDayNext, saidYear, oftenLead, ifNow, planDone, notDeed, stepNth, notDone, strangeEvent, exceptOther, exceptTime, deedEdge, farEdge: String
         let rangeEnd, rangeEndCorrected, calendarDay, lateDay, tilde, calendarTilde, choiceYear, yearHead, choiceCount, dayCount: String
         let ageRange, quotedWhole, quoted, otherCeremony, hangingVerb, timeWord, namedTime, agoTail, yearsCount: String
@@ -89,7 +90,8 @@ struct Words: Decodable, Sendable {
             return out
         }
     }
-    struct Shift: Decodable, Sendable { let past, future, present: [String]; let twoBack: String }
+    /// 달 앞의 수식 — `present` 는 올해라고 밝힌 말(「올」)이고 `current` 는 해를 밝히지 않은 말(「이번」)이다.
+    struct Shift: Decodable, Sendable { let past, future, present, current: [String]; let twoBack: String }
     struct Season: Decodable, Sendable { let word: String; let first: Int; let months: Int }
     /// 양력으로 정해진 날(「어린이날 · 한글날」) — `word` 는 꼴이다.
     struct FixedDay: Decodable, Sendable { let word: String; let month: Int; let day: Int }
@@ -97,7 +99,7 @@ struct Words: Decodable, Sendable {
     struct LunarDay: Decodable, Sendable { let word: String; let first: [Int]; let last: [Int] }
     /// 다르게 적은 때 한 줄 — `holds` 가운데 하나라도 든 글에서 `pattern` 에 맞은 토막을 `read` 로 바꾼다(`$n` = 묶음의 글 · `#n` = 묶음의 수). `by` 가 있으면 그 손이 바꿀 글을 낸다.
     struct Rewording: Decodable, Sendable {
-        enum Hand: String, Decodable, Sendable { case fixedDay, lunarDay, lastDay, part, hours, nextYear, later }
+        enum Hand: String, Decodable, Sendable { case fixedDay, lunarDay, lastDay, part, hours, nextYear, later, thisYear }
         let holds: [String]
         let pattern: String
         let read: String?
@@ -106,7 +108,12 @@ struct Words: Decodable, Sendable {
         let most: Int?
     }
 
+    /// 지난 꼴이어도 앞날의 일을 잡아 둔 말의 꼴 — 그 때를 말한 마디에 맞춘다(끝의 부호는 걷는다). `ahead` = 늘 앞날(「…로 정했다 · …기로 했다」) ·
+    ///   `near` = 그때 한 일인지 그때의 일을 잡은 것인지 말만으로는 모르는 것(「휴가를 냈다 · 표를 샀다」)이라 가까운 쪽이다. 여기 없는 말은 벌어진 일이다.
+    struct Arranged: Decodable, Sendable { let ahead, near: [String] }
+
     let patterns: Patterns
+    let arranged: Arranged
     let grades: [Grade]
     let events: [PriorEvent]
     let modifiers: [Modifier]
@@ -183,6 +190,8 @@ struct Words: Decodable, Sendable {
             }
         }
         for key in ["grades", "modifiers", "rewordings"] { object[key] = try filled(object[key], key) }
+        guard let arranged = object["arranged"] as? [String: [String]] else { throw WordsError.shape("arranged") }
+        object["arranged"] = try arranged.mapValues { rows in try rows.map { try WordPatterns.fill($0, from: slots) } }
         guard let events = object["events"] as? [[String: Any]] else { throw WordsError.shape("events") }
         object["events"] = try events.map { event in
             var event = event

@@ -51,8 +51,10 @@ struct EnglishParse {
     static let near = 400
     /// 문장의 시제 — 해를 정하지 않는다. 말이 해를 정한 때와 어긋나면 묻고, 「in N days」 가 길이인지 때인지를 가른다.
     let direction: SpokenReading.Direction?
-    /// 부른 쪽이 `.future` 를 넘겼다 — 해 없는 때를 앞의 것 하나로 답한다.
+    /// 부른 쪽이 앞일이라고 했다 — 해 없는 때를 앞의 것 하나로 답한다.
     let callerFuture: Bool
+    /// 부른 쪽이 벌어진 일이라고 했다 — 해 없는 때를 지난 것 하나로 답한다. 앞날의 일을 잡아 둔 말(「booked · tickets · invited」)이나 앞일의 말뿐인 글이면 아니다.
+    let callerPast: Bool
     var text: EnglishText
     var finds: [EnglishFind] = []
     var recurring = false
@@ -64,7 +66,7 @@ struct EnglishParse {
     var compared: [Range<Int>] = []
     var vagues: [SpokenReading.Direction?] = []
 
-    init(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, direction: SpokenReading.Direction, words: EnglishWords = .shared) {
+    init(_ sentence: String, now: Date, zone: TimeZone, context: SpokenReading.Context, hint: TimeHint, words: EnglishWords = .shared) {
         self.words = words
         self.context = context
         dates = EnglishDates(zone: zone, now: now)
@@ -73,10 +75,12 @@ struct EnglishParse {
         plain = t
         edges = t.matches(words.frame.clauseEdge).map(\.range)
         let past = t.has(words.tense.past), future = t.has(words.tense.future)
-        callerFuture = direction == .future && !t.has(words.tense.lastSaid)
+        let prospective = t.has(words.tense.prospective)
+        callerFuture = hint.direction == .future && !t.has(words.tense.lastSaid)
+        callerPast = hint.hasHappened && !prospective && (past || !future)
         // 영문 밖 숫자 글자는 값을 읽지 못한다 — 읽지 않고 묻는다
         blocked = sentence.unicodeScalars.contains { !$0.isASCII && $0.properties.numericType == .decimal }
-        self.direction = past && !future && !t.has(words.tense.prospective) ? .past : future && !past ? .future : callerFuture ? .future : nil
+        direction = past && !future && !prospective ? .past : future && !past ? .future : callerFuture ? .future : nil
         run()
     }
 
